@@ -1,0 +1,75 @@
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabaseClient";
+import { S } from "../styles";
+import { useNow } from "../lib/useNow";
+import EstadoOtBadge from "../components/EstadoOtBadge";
+import Header from "../components/Header";
+
+function ultimaOt(auto) {
+  const ots = auto.ordenes_trabajo || [];
+  if (ots.length === 0) return null;
+  return [...ots].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+}
+
+export default function Taller({ onSelectAuto, onNuevoAuto }) {
+  const [autos, setAutos] = useState(null);
+  const [error, setError] = useState(null);
+  const now = useNow();
+
+  useEffect(() => {
+    let activo = true;
+    async function cargar() {
+      const { data, error } = await supabase
+        .from("autos")
+        .select("*, ordenes_trabajo(*, ot_eventos(*))")
+        .order("created_at", { ascending: false });
+      if (!activo) return;
+      if (error) setError(error.message);
+      else setAutos(data);
+    }
+    cargar();
+    return () => { activo = false; };
+  }, []);
+
+  return (
+    <div style={S.app}>
+      <Header title="Autos en el taller" subtitle="Hayden Mecánica" />
+      <div style={S.page}>
+        {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
+
+        {!error && autos === null && (
+          <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+        )}
+
+        {autos && autos.length === 0 && (
+          <div style={S.emptyState}>
+            <p>No hay autos cargados todavía.</p>
+          </div>
+        )}
+
+        {autos && autos.map((auto) => {
+          const ot = ultimaOt(auto);
+          return (
+            <button key={auto.id} style={S.card} onClick={() => onSelectAuto(auto.id)}>
+              <div style={S.cardRow}>
+                <div style={S.patenteBadge}>{auto.patente}</div>
+                <div style={S.cardBody}>
+                  <p style={S.rowTitle}>{auto.marca} {auto.modelo}</p>
+                  <p style={S.rowSub}>{ot ? ot.titulo : "Sin orden de trabajo"}</p>
+                  <p style={S.rowMeta}>{auto.cliente_nombre}</p>
+                  <EstadoOtBadge ot={ot} now={now} />
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      <div style={S.fabBar}>
+        <div style={S.fabInner}>
+          <button style={S.btnPrimary} onClick={onNuevoAuto}>+ Ingresar auto</button>
+        </div>
+      </div>
+    </div>
+  );
+}
