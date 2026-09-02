@@ -2,18 +2,15 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
 import { useNow } from "../lib/useNow";
+import { fmtMoney } from "../lib/dinero";
 import Header from "../components/Header";
 import Cronometro from "../components/Cronometro";
 import BotoneraOt from "../components/BotoneraOt";
 import HistorialEventos from "../components/HistorialEventos";
 import Checkpoints from "../components/Checkpoints";
+import Repuestos from "../components/Repuestos";
 
 const ORIGEN_LABEL = { particular: "Particular", titus: "Titus" };
-
-function fmtMoney(n) {
-  if (n === null || n === undefined) return "-";
-  return `$${Number(n).toLocaleString("es-AR")}`;
-}
 
 export default function DetalleAuto({ autoId, onBack }) {
   const [auto, setAuto] = useState(null);
@@ -27,7 +24,7 @@ export default function DetalleAuto({ autoId, onBack }) {
     async function cargar() {
       const { data, error } = await supabase
         .from("autos")
-        .select("*, ordenes_trabajo(*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)))")
+        .select("*, ordenes_trabajo(*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), repuestos(*))")
         .eq("id", autoId)
         .single();
       if (!activo) return;
@@ -94,6 +91,15 @@ export default function DetalleAuto({ autoId, onBack }) {
     }));
   }
 
+  function handleRepuestosChange(nuevosRepuestos) {
+    setAuto((prev) => ({
+      ...prev,
+      ordenes_trabajo: prev.ordenes_trabajo.map((o) =>
+        o.id === ot.id ? { ...o, repuestos: nuevosRepuestos } : o
+      ),
+    }));
+  }
+
   return (
     <div style={S.app}>
       <Header title={auto ? `${auto.marca} ${auto.modelo}` : "Detalle"} subtitle={auto?.patente} onBack={onBack} />
@@ -118,6 +124,12 @@ export default function DetalleAuto({ autoId, onBack }) {
               otId={ot.id}
               checkpoints={ot.checkpoints || []}
               onChange={handleCheckpointsChange}
+            />
+
+            <Repuestos
+              otId={ot.id}
+              repuestos={ot.repuestos || []}
+              onChange={handleRepuestosChange}
             />
 
             <div style={S.card}>
