@@ -11,6 +11,7 @@ import Checkpoints from "../components/Checkpoints";
 import Repuestos from "../components/Repuestos";
 import Rentabilidad from "../components/Rentabilidad";
 import Recomendaciones from "../components/Recomendaciones";
+import CompartirCliente from "../components/CompartirCliente";
 
 const ORIGEN_LABEL = { particular: "Particular", titus: "Titus" };
 
@@ -120,6 +121,7 @@ export default function DetalleAuto({ autoId, onBack }) {
         {auto && ot && (
           <>
             <p style={S.sectionTitle}>{ot.titulo}</p>
+            <CompartirCliente token={ot.token_publico} auto={auto} />
             <Cronometro ot={ot} now={now} />
 
             <Rentabilidad ot={ot} repuestos={ot.repuestos || []} now={now} />
