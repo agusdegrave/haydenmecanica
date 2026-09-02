@@ -6,6 +6,7 @@ import Header from "../components/Header";
 import Cronometro from "../components/Cronometro";
 import BotoneraOt from "../components/BotoneraOt";
 import HistorialEventos from "../components/HistorialEventos";
+import Checkpoints from "../components/Checkpoints";
 
 const ORIGEN_LABEL = { particular: "Particular", titus: "Titus" };
 
@@ -26,7 +27,7 @@ export default function DetalleAuto({ autoId, onBack }) {
     async function cargar() {
       const { data, error } = await supabase
         .from("autos")
-        .select("*, ordenes_trabajo(*, ot_eventos(*))")
+        .select("*, ordenes_trabajo(*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)))")
         .eq("id", autoId)
         .single();
       if (!activo) return;
@@ -84,6 +85,15 @@ export default function DetalleAuto({ autoId, onBack }) {
     setBusy(false);
   }
 
+  function handleCheckpointsChange(nuevosCheckpoints) {
+    setAuto((prev) => ({
+      ...prev,
+      ordenes_trabajo: prev.ordenes_trabajo.map((o) =>
+        o.id === ot.id ? { ...o, checkpoints: nuevosCheckpoints } : o
+      ),
+    }));
+  }
+
   return (
     <div style={S.app}>
       <Header title={auto ? `${auto.marca} ${auto.modelo}` : "Detalle"} subtitle={auto?.patente} onBack={onBack} />
@@ -103,6 +113,12 @@ export default function DetalleAuto({ autoId, onBack }) {
             <div style={{ marginBottom: 20 }}>
               <BotoneraOt ot={ot} onAccion={handleAccion} busy={busy} />
             </div>
+
+            <Checkpoints
+              otId={ot.id}
+              checkpoints={ot.checkpoints || []}
+              onChange={handleCheckpointsChange}
+            />
 
             <div style={S.card}>
               <p style={S.sectionTitle}>Auto</p>
