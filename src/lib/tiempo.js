@@ -1,5 +1,12 @@
-const EVENTOS_INICIO = ["iniciar", "reanudar", "volver_repuestos"];
-const EVENTOS_FIN = ["pausar", "ir_repuestos", "terminar"];
+// Mapea cada evento al tramo que abre. `terminar` cierra el tramo sin abrir uno nuevo.
+const TRAMO_QUE_ABRE = {
+  iniciar: "trabajo",
+  reanudar: "trabajo",
+  volver_repuestos: "trabajo",
+  pausar: "pausas",
+  ir_repuestos: "repuestos",
+  terminar: null,
+};
 
 export function formatDuracion(ms) {
   if (!ms || ms < 0) ms = 0;
@@ -13,31 +20,73 @@ export function formatDuracion(ms) {
   return `${min}m`;
 }
 
+// HH:MM:SS para el cronómetro grande.
+export function fmtHHMMSS(ms) {
+  if (!ms || ms < 0) ms = 0;
+  const totalSeg = Math.floor(ms / 1000);
+  const h = Math.floor(totalSeg / 3600);
+  const m = Math.floor((totalSeg % 3600) / 60);
+  const s = totalSeg % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(h)}:${pad(m)}:${pad(s)}`;
+}
+
+// M:SS (o H:MM:SS si pasa la hora) para los sub-tiempos de repuestos/pausas.
+export function fmtCorto(ms) {
+  if (!ms || ms < 0) ms = 0;
+  const totalSeg = Math.floor(ms / 1000);
+  const h = Math.floor(totalSeg / 3600);
+  const m = Math.floor((totalSeg % 3600) / 60);
+  const s = totalSeg % 60;
+  const pad = (n) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+// iOS ignora la opción `timeZone` de toLocaleTimeString. Argentina es
+// siempre UTC-3 (sin horario de verano), así que se resta a mano.
+export function fmtHora(fechaISO) {
+  const ms = new Date(fechaISO).getTime() - 3 * 60 * 60 * 1000;
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
 export function tiempoDesde(fechaISO, ahora = Date.now()) {
   return ahora - new Date(fechaISO).getTime();
 }
 
-// Los tiempos no se guardan como contador: se recalculan siempre a partir
-// de los eventos con timestamp, para que nunca queden desincronizados.
-export function tiempoTrabajadoNeto(eventos = [], ahora = Date.now()) {
+// Los tiempos no se guardan como contador: se recalculan siempre recorriendo
+// los eventos con su timestamp, para que nunca queden desincronizados.
+// Devuelve { trabajo, repuestos, pausas } en ms.
+export function computeTramos(eventos = [], ahora = Date.now()) {
   const ordenados = [...eventos].sort(
     (a, b) => new Date(a.created_at) - new Date(b.created_at)
   );
-  let total = 0;
-  let inicio = null;
+
+  const totales = { trabajo: 0, repuestos: 0, pausas: 0 };
+  let tramoActual = null;
+  let inicioTramo = null;
 
   for (const ev of ordenados) {
+    if (ev.tipo === "complicacion") continue; // no abre ni cierra tramo
+
     const t = new Date(ev.created_at).getTime();
-    if (EVENTOS_INICIO.includes(ev.tipo)) {
-      if (inicio === null) inicio = t;
-    } else if (EVENTOS_FIN.includes(ev.tipo)) {
-      if (inicio !== null) {
-        total += t - inicio;
-        inicio = null;
-      }
+    if (tramoActual !== null) {
+      totales[tramoActual] += t - inicioTramo;
     }
+
+    const siguiente = TRAMO_QUE_ABRE[ev.tipo] ?? null;
+    tramoActual = siguiente;
+    inicioTramo = siguiente !== null ? t : null;
   }
 
-  if (inicio !== null) total += ahora - inicio;
-  return total;
+  if (tramoActual !== null) {
+    totales[tramoActual] += ahora - inicioTramo;
+  }
+
+  return totales;
+}
+
+export function tiempoTrabajadoNeto(eventos = [], ahora = Date.now()) {
+  return computeTramos(eventos, ahora).trabajo;
 }
