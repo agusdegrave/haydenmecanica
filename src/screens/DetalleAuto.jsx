@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
 import { useNow } from "../lib/useNow";
-import EstadoOtBadge from "../components/EstadoOtBadge";
 import Header from "../components/Header";
+import Cronometro from "../components/Cronometro";
+import BotoneraOt from "../components/BotoneraOt";
+import HistorialEventos from "../components/HistorialEventos";
 
 const ORIGEN_LABEL = { particular: "Particular", titus: "Titus" };
 
@@ -15,7 +17,9 @@ function fmtMoney(n) {
 export default function DetalleAuto({ autoId, onBack }) {
   const [auto, setAuto] = useState(null);
   const [error, setError] = useState(null);
-  const now = useNow();
+  const [accionError, setAccionError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const now = useNow(1000);
 
   useEffect(() => {
     let activo = true;
@@ -37,6 +41,49 @@ export default function DetalleAuto({ autoId, onBack }) {
     ? [...auto.ordenes_trabajo].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0]
     : null;
 
+  async function handleAccion(tipo, nuevoEstado, notaTexto) {
+    if (!ot || busy) return;
+    setBusy(true);
+    setAccionError(null);
+
+    const { data: evento, error: errEvento } = await supabase
+      .from("ot_eventos")
+      .insert({ ot_id: ot.id, tipo, nota: notaTexto || null })
+      .select()
+      .single();
+
+    if (errEvento) {
+      setAccionError(errEvento.message);
+      setBusy(false);
+      return;
+    }
+
+    let estadoFinal = ot.estado;
+    if (nuevoEstado) {
+      const { error: errEstado } = await supabase
+        .from("ordenes_trabajo")
+        .update({ estado: nuevoEstado })
+        .eq("id", ot.id);
+      if (errEstado) {
+        setAccionError(errEstado.message);
+        setBusy(false);
+        return;
+      }
+      estadoFinal = nuevoEstado;
+    }
+
+    setAuto((prev) => ({
+      ...prev,
+      ordenes_trabajo: prev.ordenes_trabajo.map((o) =>
+        o.id === ot.id
+          ? { ...o, estado: estadoFinal, ot_eventos: [...(o.ot_eventos || []), evento] }
+          : o
+      ),
+    }));
+
+    setBusy(false);
+  }
+
   return (
     <div style={S.app}>
       <Header title={auto ? `${auto.marca} ${auto.modelo}` : "Detalle"} subtitle={auto?.patente} onBack={onBack} />
@@ -46,8 +93,17 @@ export default function DetalleAuto({ autoId, onBack }) {
           <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
         )}
 
-        {auto && (
+        {auto && ot && (
           <>
+            <p style={S.sectionTitle}>{ot.titulo}</p>
+            <Cronometro ot={ot} now={now} />
+
+            {accionError && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
+
+            <div style={{ marginBottom: 20 }}>
+              <BotoneraOt ot={ot} onAccion={handleAccion} busy={busy} />
+            </div>
+
             <div style={S.card}>
               <p style={S.sectionTitle}>Auto</p>
               <p style={S.rowTitle}>{auto.patente} · {auto.marca} {auto.modelo} {auto.anio || ""}</p>
@@ -62,15 +118,16 @@ export default function DetalleAuto({ autoId, onBack }) {
               <p style={S.rowSub}>{auto.cliente_telefono || "-"}</p>
             </div>
 
-            {ot && (
-              <div style={S.card}>
-                <p style={S.sectionTitle}>Orden de trabajo</p>
-                <p style={S.rowTitle}>{ot.titulo}</p>
-                {ot.descripcion && <p style={S.rowSub}>{ot.descripcion}</p>}
-                <p style={S.rowMeta}>Presupuesto: {fmtMoney(ot.presupuesto)}</p>
-                <EstadoOtBadge ot={ot} now={now} />
-              </div>
-            )}
+            <div style={S.card}>
+              <p style={S.sectionTitle}>Orden de trabajo</p>
+              {ot.descripcion && <p style={S.rowSub}>{ot.descripcion}</p>}
+              <p style={S.rowMeta}>Presupuesto: {fmtMoney(ot.presupuesto)}</p>
+            </div>
+
+            <div style={S.card}>
+              <p style={S.sectionTitle}>Historial</p>
+              <HistorialEventos eventos={ot.ot_eventos} />
+            </div>
           </>
         )}
       </div>
