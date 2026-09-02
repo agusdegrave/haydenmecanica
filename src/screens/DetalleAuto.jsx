@@ -10,6 +10,7 @@ import HistorialEventos from "../components/HistorialEventos";
 import Checkpoints from "../components/Checkpoints";
 import Repuestos from "../components/Repuestos";
 import Rentabilidad from "../components/Rentabilidad";
+import Recomendaciones from "../components/Recomendaciones";
 
 const ORIGEN_LABEL = { particular: "Particular", titus: "Titus" };
 
@@ -25,7 +26,9 @@ export default function DetalleAuto({ autoId, onBack }) {
     async function cargar() {
       const { data, error } = await supabase
         .from("autos")
-        .select("*, ordenes_trabajo(*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), repuestos(*))")
+        .select(
+          "*, ordenes_trabajo(*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), repuestos(*)), recomendaciones(*)"
+        )
         .eq("id", autoId)
         .single();
       if (!activo) return;
@@ -101,6 +104,10 @@ export default function DetalleAuto({ autoId, onBack }) {
     }));
   }
 
+  function handleRecomendacionesChange(nuevasRecomendaciones) {
+    setAuto((prev) => ({ ...prev, recomendaciones: nuevasRecomendaciones }));
+  }
+
   return (
     <div style={S.app}>
       <Header title={auto ? `${auto.marca} ${auto.modelo}` : "Detalle"} subtitle={auto?.patente} onBack={onBack} />
@@ -122,6 +129,12 @@ export default function DetalleAuto({ autoId, onBack }) {
             <div style={{ marginBottom: 20 }}>
               <BotoneraOt ot={ot} onAccion={handleAccion} busy={busy} />
             </div>
+
+            <Recomendaciones
+              autoId={auto.id}
+              recomendaciones={auto.recomendaciones || []}
+              onChange={handleRecomendacionesChange}
+            />
 
             <Checkpoints
               otId={ot.id}

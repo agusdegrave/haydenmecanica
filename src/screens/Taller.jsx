@@ -11,6 +11,10 @@ function ultimaOt(auto) {
   return [...ots].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
 }
 
+function tieneRecomendacionUrgente(auto) {
+  return (auto.recomendaciones || []).some((r) => r.urgencia === "urgente" && !r.resuelta);
+}
+
 export default function Taller({ onSelectAuto, onNuevoAuto }) {
   const [autos, setAutos] = useState(null);
   const [error, setError] = useState(null);
@@ -21,7 +25,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto }) {
     async function cargar() {
       const { data, error } = await supabase
         .from("autos")
-        .select("*, ordenes_trabajo(*, ot_eventos(*))")
+        .select("*, ordenes_trabajo(*, ot_eventos(*)), recomendaciones(urgencia, resuelta)")
         .order("created_at", { ascending: false });
       if (!activo) return;
       if (error) setError(error.message);
@@ -50,7 +54,8 @@ export default function Taller({ onSelectAuto, onNuevoAuto }) {
         {autos && autos.map((auto) => {
           const ot = ultimaOt(auto);
           return (
-            <button key={auto.id} style={S.card} onClick={() => onSelectAuto(auto.id)}>
+            <button key={auto.id} style={{ ...S.card, position: "relative" }} onClick={() => onSelectAuto(auto.id)}>
+              {tieneRecomendacionUrgente(auto) && <span style={S.alertaDot} />}
               <div style={S.cardRow}>
                 <div style={S.patenteBadge}>{auto.patente}</div>
                 <div style={S.cardBody}>
