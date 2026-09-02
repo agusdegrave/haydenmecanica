@@ -1,33 +1,102 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Taller from "./screens/Taller";
 import NuevoAuto from "./screens/NuevoAuto";
 import DetalleAuto from "./screens/DetalleAuto";
 
+const HOME = { nombre: "taller" };
+
+function pushHistory(state) {
+  try { window.history.pushState(state, "", window.location.pathname); } catch { /* noop */ }
+}
+function replaceHistory(state) {
+  try { window.history.replaceState(state, "", window.location.pathname); } catch { /* noop */ }
+}
+
 export default function App() {
-  const [pantalla, setPantalla] = useState({ nombre: "taller" });
+  const [pantalla, setPantalla] = useState(HOME);
+
+  useEffect(() => {
+    replaceHistory(HOME);
+    const onPop = (e) => setPantalla(e.state || HOME);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // Swipe-atrás propio desde el borde izquierdo: reemplaza el gesto nativo de
+  // iOS (que en una PWA standalone recarga la app entera en vez de navegar).
+  // Dispara el mismo window.history.back() que usa el botón "Volver".
+  // Mismo enfoque que en Peritajes Titus.
+  useEffect(() => {
+    let sx = null, sy = null, edge = false;
+    const EDGE = 16, THRESHOLD = 65;
+    const excluido = (el) => el && el.closest && el.closest("[data-no-swipe]");
+    const interactivo = (el) =>
+      el && el.closest && el.closest('button, a, input, textarea, select, label, [role="button"]');
+
+    const onStart = (e) => {
+      if (e.touches.length !== 1) { sx = null; return; }
+      const t = e.touches[0];
+      sx = t.clientX; sy = t.clientY; edge = t.clientX <= EDGE;
+      // matar el gesto nativo del borde EN EL ARRANQUE (en touchmove ya es tarde)
+      if (edge && !interactivo(e.target) && !excluido(e.target)) e.preventDefault();
+    };
+    const onMove = (e) => {
+      if (sx === null || !edge) return;
+      const t = e.touches[0];
+      const dx = t.clientX - sx, dy = t.clientY - sy;
+      if (dx > 6 && Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
+    };
+    const onEnd = (e) => {
+      if (sx === null) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - sx, dy = t.clientY - sy;
+      sx = null; edge = false;
+      if (excluido(e.target)) return;
+      if (dx < THRESHOLD || Math.abs(dy) > Math.abs(dx) * 0.8) return;
+      window.history.back();
+    };
+
+    window.addEventListener("touchstart", onStart, { passive: false });
+    window.addEventListener("touchmove", onMove, { passive: false });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onEnd);
+    };
+  }, []);
+
+  function navegarA(nuevaPantalla) {
+    setPantalla(nuevaPantalla);
+    pushHistory(nuevaPantalla);
+  }
+
+  function reemplazarPantalla(nuevaPantalla) {
+    setPantalla(nuevaPantalla);
+    replaceHistory(nuevaPantalla);
+  }
+
+  function volver() {
+    window.history.back();
+  }
 
   if (pantalla.nombre === "nuevoAuto") {
     return (
       <NuevoAuto
-        onCancel={() => setPantalla({ nombre: "taller" })}
-        onCreado={(autoId) => setPantalla({ nombre: "detalle", autoId })}
+        onCancel={volver}
+        onCreado={(autoId) => reemplazarPantalla({ nombre: "detalle", autoId })}
       />
     );
   }
 
   if (pantalla.nombre === "detalle") {
-    return (
-      <DetalleAuto
-        autoId={pantalla.autoId}
-        onBack={() => setPantalla({ nombre: "taller" })}
-      />
-    );
+    return <DetalleAuto autoId={pantalla.autoId} onBack={volver} />;
   }
 
   return (
     <Taller
-      onSelectAuto={(autoId) => setPantalla({ nombre: "detalle", autoId })}
-      onNuevoAuto={() => setPantalla({ nombre: "nuevoAuto" })}
+      onSelectAuto={(autoId) => navegarA({ nombre: "detalle", autoId })}
+      onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
     />
   );
 }
