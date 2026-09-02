@@ -51,6 +51,15 @@ export function fmtHora(fechaISO) {
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
+// Fecha corta (DD/MM) para recomendaciones, que pueden verse días o semanas
+// después. Mismo truco de UTC-3 a mano que fmtHora.
+export function fmtFecha(fechaISO) {
+  const ms = new Date(fechaISO).getTime() - 3 * 60 * 60 * 1000;
+  const d = new Date(ms);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}`;
+}
+
 export function tiempoDesde(fechaISO, ahora = Date.now()) {
   return ahora - new Date(fechaISO).getTime();
 }

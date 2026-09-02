@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabaseClient";
 import { comprimirImagen } from "../lib/imagen";
 import { S } from "../styles";
 import Modal from "./Modal";
+import Lightbox from "./Lightbox";
 
 export default function CheckpointDetalle({ checkpoint, onClose, onUpdate }) {
   const [nota, setNota] = useState(checkpoint.nota || "");
@@ -109,11 +110,7 @@ export default function CheckpointDetalle({ checkpoint, onClose, onUpdate }) {
 
       <button style={S.btnPrimary} onClick={onClose}>Listo</button>
 
-      {fotoAmpliada && (
-        <div style={S.lightbox} onClick={() => setFotoAmpliada(null)}>
-          <img src={fotoAmpliada} style={S.lightboxImg} alt="Foto ampliada" />
-        </div>
-      )}
+      <Lightbox url={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
     </Modal>
   );
 }
