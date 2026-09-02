@@ -9,6 +9,7 @@ import BotoneraOt from "../components/BotoneraOt";
 import HistorialEventos from "../components/HistorialEventos";
 import Checkpoints from "../components/Checkpoints";
 import Repuestos from "../components/Repuestos";
+import Rentabilidad from "../components/Rentabilidad";
 
 const ORIGEN_LABEL = { particular: "Particular", titus: "Titus" };
 
@@ -113,6 +114,8 @@ export default function DetalleAuto({ autoId, onBack }) {
           <>
             <p style={S.sectionTitle}>{ot.titulo}</p>
             <Cronometro ot={ot} now={now} />
+
+            <Rentabilidad ot={ot} repuestos={ot.repuestos || []} now={now} />
 
             {accionError && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
 
