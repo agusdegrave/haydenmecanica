@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Taller from "./screens/Taller";
 import NuevoAuto from "./screens/NuevoAuto";
 import DetalleAuto from "./screens/DetalleAuto";
+import VistaCliente from "./screens/VistaCliente";
 
 const HOME = { nombre: "taller" };
 
@@ -12,7 +13,7 @@ function replaceHistory(state) {
   try { window.history.replaceState(state, "", window.location.pathname); } catch { /* noop */ }
 }
 
-export default function App() {
+function AppInterna() {
   const [pantalla, setPantalla] = useState(HOME);
 
   useEffect(() => {
@@ -99,4 +100,12 @@ export default function App() {
       onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
     />
   );
+}
+
+// La vista pública (/c/:token) es una pantalla aparte, sin login, sin el
+// historial ni el swipe-atrás de la app interna: no tiene a dónde volver.
+export default function App() {
+  const match = window.location.pathname.match(/^\/c\/([^/]+)\/?$/);
+  if (match) return <VistaCliente token={match[1]} />;
+  return <AppInterna />;
 }
