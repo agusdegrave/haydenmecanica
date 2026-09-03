@@ -85,6 +85,18 @@ export const S = {
     letterSpacing: 1.5,
     textTransform: "uppercase",
   },
+  logoutBtn: {
+    background: "transparent",
+    border: `1px solid ${COLORS.inputBorder}`,
+    color: COLORS.textDim,
+    fontSize: 12.5,
+    fontWeight: 700,
+    cursor: "pointer",
+    padding: "8px 12px",
+    borderRadius: 10,
+    fontFamily: "inherit",
+    flexShrink: 0,
+  },
   page: {
     padding: 16,
     paddingBottom: "calc(100px + env(safe-area-inset-bottom))",

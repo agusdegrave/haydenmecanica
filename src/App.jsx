@@ -3,6 +3,10 @@ import Taller from "./screens/Taller";
 import NuevoAuto from "./screens/NuevoAuto";
 import DetalleAuto from "./screens/DetalleAuto";
 import VistaCliente from "./screens/VistaCliente";
+import Login from "./screens/Login";
+import { useSession } from "./lib/useSession";
+import { supabase } from "./lib/supabaseClient";
+import { S } from "./styles";
 
 const HOME = { nombre: "taller" };
 
@@ -14,6 +18,7 @@ function replaceHistory(state) {
 }
 
 function AppInterna() {
+  const session = useSession();
   const [pantalla, setPantalla] = useState(HOME);
 
   useEffect(() => {
@@ -81,6 +86,22 @@ function AppInterna() {
     window.history.back();
   }
 
+  function cerrarSesion() {
+    supabase.auth.signOut();
+  }
+
+  if (session === undefined) {
+    return (
+      <div style={S.app}>
+        <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+      </div>
+    );
+  }
+
+  if (session === null) {
+    return <Login />;
+  }
+
   if (pantalla.nombre === "nuevoAuto") {
     return (
       <NuevoAuto
@@ -98,6 +119,7 @@ function AppInterna() {
     <Taller
       onSelectAuto={(autoId) => navegarA({ nombre: "detalle", autoId })}
       onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
+      onLogout={cerrarSesion}
     />
   );
 }

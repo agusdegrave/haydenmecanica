@@ -15,7 +15,7 @@ function tieneRecomendacionUrgente(auto) {
   return (auto.recomendaciones || []).some((r) => r.urgencia === "urgente" && !r.resuelta);
 }
 
-export default function Taller({ onSelectAuto, onNuevoAuto }) {
+export default function Taller({ onSelectAuto, onNuevoAuto, onLogout }) {
   const [autos, setAutos] = useState(null);
   const [error, setError] = useState(null);
   const now = useNow();
@@ -37,7 +37,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto }) {
 
   return (
     <div style={S.app}>
-      <Header title="Autos en el taller" subtitle="Hayden Mecánica" />
+      <Header title="Autos en el taller" subtitle="Hayden Mecánica" onLogout={onLogout} />
       <div style={S.page}>
         {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
 
