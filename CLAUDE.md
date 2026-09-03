@@ -12,7 +12,8 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 
 - React 18 + Vite, JavaScript (sin TypeScript).
 - Supabase (`@supabase/supabase-js`), cliente en `src/lib/supabaseClient.js`, variables en `.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
-- Sin login por ahora → **RLS desactivado** en las tablas (ver `supabase/schema.sql`). Cuando se agregue autenticación, revisar esto.
+- Login con Supabase Auth (email + contraseña, sin registro público — los usuarios se crean a mano desde el panel de Supabase). Sesión persistente en el navegador. Ver `src/screens/Login.jsx`, `src/lib/useSession.js`.
+- RLS activado en las 7 tablas: cualquier usuario autenticado puede leer y escribir todo (sin roles diferenciados todavía). Ver `supabase/etapa6_login_rls.sql`. La vista pública `/c/:token` no depende de esto: lee los datos a través de la función serverless con la service_role key (ver más abajo).
 - Deploy en Vercel, automático al hacer push a `main`.
 - PWA (manifest + íconos en `public/`), pensada para usarse desde el celular (iPhone) durante el trabajo en el taller.
 
