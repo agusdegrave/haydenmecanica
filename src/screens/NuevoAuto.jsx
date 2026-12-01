@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
 import Header from "../components/Header";
+import MontoInput from "../components/MontoInput";
 
 const initial = {
   patente: "",
@@ -15,7 +16,7 @@ const initial = {
   notas_ingreso: "",
   titulo: "",
   descripcion: "",
-  presupuesto: "",
+  presupuesto: null,
 };
 
 export default function NuevoAuto({ onCancel, onCreado }) {
@@ -62,7 +63,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       auto_id: auto.id,
       titulo: form.titulo.trim(),
       descripcion: form.descripcion.trim(),
-      presupuesto: form.presupuesto ? Number(form.presupuesto) : null,
+      presupuesto: form.presupuesto,
       estado: "en_espera",
     });
 
@@ -149,7 +150,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
 
           <div style={S.field}>
             <label style={S.label}>Presupuesto</label>
-            <input style={S.input} type="number" inputMode="decimal" value={form.presupuesto} onChange={set("presupuesto")} placeholder="150000" />
+            <MontoInput value={form.presupuesto} onChange={(n) => setForm((f) => ({ ...f, presupuesto: n }))} placeholder="150.000" />
           </div>
 
           {error && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{error}</p>}

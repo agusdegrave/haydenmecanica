@@ -3,10 +3,11 @@ import { supabase } from "../lib/supabaseClient";
 import { comprimirImagen } from "../lib/imagen";
 import { S } from "../styles";
 import Modal from "./Modal";
+import MontoInput from "./MontoInput";
 
 export default function AgregarRepuestoModal({ otId, onClose, onCreado }) {
   const [descripcion, setDescripcion] = useState("");
-  const [costo, setCosto] = useState("");
+  const [costo, setCosto] = useState(null);
   const [dondeComprado, setDondeComprado] = useState("");
   const [ticketFile, setTicketFile] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -15,7 +16,7 @@ export default function AgregarRepuestoModal({ otId, onClose, onCreado }) {
 
   async function guardar(e) {
     e.preventDefault();
-    if (!descripcion.trim() || !costo || Number(costo) <= 0) {
+    if (!descripcion.trim() || !costo || costo <= 0) {
       setError("Descripción y costo son obligatorios.");
       return;
     }
@@ -27,7 +28,7 @@ export default function AgregarRepuestoModal({ otId, onClose, onCreado }) {
       .insert({
         ot_id: otId,
         descripcion: descripcion.trim(),
-        costo: Number(costo),
+        costo,
         donde_comprado: dondeComprado.trim() || null,
       })
       .select()
@@ -80,14 +81,7 @@ export default function AgregarRepuestoModal({ otId, onClose, onCreado }) {
 
         <div style={S.field}>
           <label style={S.label}>Costo *</label>
-          <input
-            style={S.input}
-            type="number"
-            inputMode="decimal"
-            value={costo}
-            onChange={(e) => setCosto(e.target.value)}
-            placeholder="85000"
-          />
+          <MontoInput value={costo} onChange={setCosto} placeholder="85.000" />
         </div>
 
         <div style={S.field}>
