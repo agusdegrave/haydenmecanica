@@ -39,6 +39,13 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 - `ordenes_trabajo`: 1 auto puede tener varias OTs a lo largo del tiempo (hoy solo se crea una al ingresar el auto).
 - `ot_eventos`: bitácora de eventos (`iniciar`, `pausar`, `reanudar`, `ir_repuestos`, `volver_repuestos`, `complicacion`, `terminar`) con timestamp. De ahí se calcula el tiempo trabajado neto.
 
+- `origenes`: opciones del origen del auto (editable desde la app). `autos.origen_id` apunta acá; la columna de texto `autos.origen` es vieja y no se usa.
+- En `ordenes_trabajo`, lo que se cobra es `mano_obra` + `repuestos_cobrados` (ver `totalOt` en `src/lib/dinero.js`). La columna `presupuesto` es vieja y no se usa.
+
+## Dinero
+
+- **Todo campo de plata usa `<MontoInput>`** (`src/components/MontoInput.jsx`), nunca `<input type="number">`: el punto de miles se interpretaba como decimal y se guardaban montos absurdos. MontoInput muestra "250.000" y entrega 250000 (o null si está vacío).
+
 ## Reglas de trabajo
 
 1. Hacé SOLO lo que se pide. No refactorices de paso.
