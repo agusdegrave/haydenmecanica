@@ -15,6 +15,16 @@ import CompartirCliente from "../components/CompartirCliente";
 
 const ORIGEN_LABEL = { particular: "Particular", titus: "Titus" };
 
+function traerAuto(autoId) {
+  return supabase
+    .from("autos")
+    .select(
+      "*, ordenes_trabajo(*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), repuestos(*)), recomendaciones(*)"
+    )
+    .eq("id", autoId)
+    .single();
+}
+
 export default function DetalleAuto({ autoId, onBack }) {
   const [auto, setAuto] = useState(null);
   const [error, setError] = useState(null);
@@ -22,23 +32,24 @@ export default function DetalleAuto({ autoId, onBack }) {
   const [busy, setBusy] = useState(false);
   const now = useNow(1000);
 
+  function aplicar({ data, error }) {
+    if (error) setError(error.message);
+    else {
+      setError(null);
+      setAuto(data);
+    }
+  }
+
   useEffect(() => {
     let activo = true;
-    async function cargar() {
-      const { data, error } = await supabase
-        .from("autos")
-        .select(
-          "*, ordenes_trabajo(*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), repuestos(*)), recomendaciones(*)"
-        )
-        .eq("id", autoId)
-        .single();
-      if (!activo) return;
-      if (error) setError(error.message);
-      else setAuto(data);
-    }
-    cargar();
+    traerAuto(autoId).then((res) => { if (activo) aplicar(res); });
     return () => { activo = false; };
   }, [autoId]);
+
+  // Recarga manual (después de un error a medias, o al tirar para actualizar).
+  async function cargar() {
+    aplicar(await traerAuto(autoId));
+  }
 
   const ot = auto?.ordenes_trabajo
     ? [...auto.ordenes_trabajo].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0]
@@ -49,31 +60,30 @@ export default function DetalleAuto({ autoId, onBack }) {
     setBusy(true);
     setAccionError(null);
 
-    const { data: evento, error: errEvento } = await supabase
-      .from("ot_eventos")
-      .insert({ ot_id: ot.id, tipo, nota: notaTexto || null })
-      .select()
-      .single();
+    // El evento y el cambio de estado se mandan a la vez (antes uno esperaba
+    // al otro): una sola espera en vez de dos.
+    const [resEvento, resEstado] = await Promise.all([
+      supabase
+        .from("ot_eventos")
+        .insert({ ot_id: ot.id, tipo, nota: notaTexto || null })
+        .select()
+        .single(),
+      nuevoEstado
+        ? supabase.from("ordenes_trabajo").update({ estado: nuevoEstado }).eq("id", ot.id)
+        : Promise.resolve({ error: null }),
+    ]);
+    const { data: evento, error: errEvento } = resEvento;
+    const errEstado = resEstado.error;
 
-    if (errEvento) {
-      setAccionError(errEvento.message);
+    if (errEvento || errEstado) {
+      setAccionError((errEvento || errEstado).message);
+      // Si una de las dos se guardó y la otra no, traer el estado real.
+      if (!errEvento || !errEstado) cargar();
       setBusy(false);
       return;
     }
 
-    let estadoFinal = ot.estado;
-    if (nuevoEstado) {
-      const { error: errEstado } = await supabase
-        .from("ordenes_trabajo")
-        .update({ estado: nuevoEstado })
-        .eq("id", ot.id);
-      if (errEstado) {
-        setAccionError(errEstado.message);
-        setBusy(false);
-        return;
-      }
-      estadoFinal = nuevoEstado;
-    }
+    const estadoFinal = nuevoEstado || ot.estado;
 
     setAuto((prev) => ({
       ...prev,

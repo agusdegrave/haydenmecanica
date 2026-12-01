@@ -37,9 +37,13 @@ export default function NuevoAuto({ onCancel, onCreado }) {
     setGuardando(true);
     setError(null);
 
-    const { data: auto, error: errAuto } = await supabase
+    // El id se genera acá para no tener que pedirle a la base que devuelva la
+    // fila recién creada (una vuelta menos al servidor).
+    const autoId = crypto.randomUUID();
+    const { error: errAuto } = await supabase
       .from("autos")
       .insert({
+        id: autoId,
         patente: form.patente.trim().toUpperCase(),
         marca: form.marca.trim(),
         modelo: form.modelo.trim(),
@@ -49,9 +53,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
         cliente_telefono: form.cliente_telefono.trim(),
         origen: form.origen,
         notas_ingreso: form.notas_ingreso.trim(),
-      })
-      .select()
-      .single();
+      });
 
     if (errAuto) {
       setError(errAuto.message);
@@ -60,7 +62,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
     }
 
     const { error: errOt } = await supabase.from("ordenes_trabajo").insert({
-      auto_id: auto.id,
+      auto_id: autoId,
       titulo: form.titulo.trim(),
       descripcion: form.descripcion.trim(),
       presupuesto: form.presupuesto,
@@ -74,7 +76,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
     }
 
     setGuardando(false);
-    onCreado(auto.id);
+    onCreado(autoId);
   }
 
   return (

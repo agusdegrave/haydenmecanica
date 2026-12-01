@@ -29,30 +29,34 @@ export default function CheckpointDetalle({ checkpoint, onClose, onUpdate }) {
     setSubiendo(true);
     setError(null);
 
-    let actuales = fotos;
-    for (const archivo of archivos) {
-      try {
+    // Todas las fotos se comprimen y suben a la vez (antes iban de a una), y
+    // después se registran en la base con un solo insert.
+    const resultados = await Promise.allSettled(
+      archivos.map(async (archivo) => {
         const blob = await comprimirImagen(archivo);
         const path = `${checkpoint.ot_id}/${checkpoint.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-
         const { error: errUpload } = await supabase.storage
           .from("checkpoint-fotos")
           .upload(path, blob, { contentType: "image/jpeg" });
         if (errUpload) throw errUpload;
+        return supabase.storage.from("checkpoint-fotos").getPublicUrl(path).data.publicUrl;
+      })
+    );
 
-        const { data: pub } = supabase.storage.from("checkpoint-fotos").getPublicUrl(path);
+    const urls = resultados.filter((r) => r.status === "fulfilled").map((r) => r.value);
+    if (urls.length < archivos.length) {
+      const fallo = resultados.find((r) => r.status === "rejected");
+      setError(fallo?.reason?.message || "No se pudo subir una de las fotos");
+    }
 
-        const { data: fila, error: errInsert } = await supabase
-          .from("checkpoint_fotos")
-          .insert({ checkpoint_id: checkpoint.id, url: pub.publicUrl })
-          .select()
-          .single();
-        if (errInsert) throw errInsert;
-
-        actuales = [...actuales, fila];
-      } catch (err) {
-        setError(err.message || "No se pudo subir una de las fotos");
-      }
+    let actuales = fotos;
+    if (urls.length > 0) {
+      const { data: filas, error: errInsert } = await supabase
+        .from("checkpoint_fotos")
+        .insert(urls.map((url) => ({ checkpoint_id: checkpoint.id, url })))
+        .select();
+      if (errInsert) setError(errInsert.message);
+      else actuales = [...actuales, ...filas];
     }
 
     onUpdate({ ...checkpoint, checkpoint_fotos: actuales });

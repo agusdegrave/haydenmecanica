@@ -15,8 +15,19 @@ function tieneRecomendacionUrgente(auto) {
   return (auto.recomendaciones || []).some((r) => r.urgencia === "urgente" && !r.resuelta);
 }
 
+// Última lista cargada: al volver del detalle se muestra al instante y se
+// refresca por detrás, en vez de dejar la pantalla en "Cargando..." cada vez.
+let cacheAutos = null;
+
+// Solo las columnas que usa la lista (antes traía todo, incluidas las notas
+// de cada evento de cada OT de cada auto).
+const SELECT_LISTA =
+  "id, patente, marca, modelo, cliente_nombre, created_at, " +
+  "ordenes_trabajo(id, titulo, estado, created_at, ot_eventos(tipo, created_at)), " +
+  "recomendaciones(urgencia, resuelta)";
+
 export default function Taller({ onSelectAuto, onNuevoAuto, onLogout }) {
-  const [autos, setAutos] = useState(null);
+  const [autos, setAutos] = useState(cacheAutos);
   const [error, setError] = useState(null);
   const now = useNow();
 
@@ -25,11 +36,14 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout }) {
     async function cargar() {
       const { data, error } = await supabase
         .from("autos")
-        .select("*, ordenes_trabajo(*, ot_eventos(*)), recomendaciones(urgencia, resuelta)")
+        .select(SELECT_LISTA)
         .order("created_at", { ascending: false });
       if (!activo) return;
       if (error) setError(error.message);
-      else setAutos(data);
+      else {
+        cacheAutos = data;
+        setAutos(data);
+      }
     }
     cargar();
     return () => { activo = false; };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { comprimirImagen } from "../lib/imagen";
 import { S } from "../styles";
@@ -13,6 +13,7 @@ export default function AgregarRepuestoModal({ otId, onClose, onCreado }) {
   const [guardando, setGuardando] = useState(false);
   const [subiendoTicket, setSubiendoTicket] = useState(false);
   const [error, setError] = useState(null);
+  const ticketComprimido = useRef(null);
 
   async function guardar(e) {
     e.preventDefault();
@@ -23,13 +24,41 @@ export default function AgregarRepuestoModal({ otId, onClose, onCreado }) {
     setGuardando(true);
     setError(null);
 
+    // Antes: insertar → comprimir foto → subir → actualizar la fila (4 pasos
+    // en fila). Ahora la foto ya se comprimió al sacarla, se sube primero con
+    // un id generado acá, y la fila se inserta una sola vez con su ticket_url.
+    const repuestoId = crypto.randomUUID();
+
+    let ticket_url = null;
+    if (ticketFile) {
+      setSubiendoTicket(true);
+      try {
+        const blob = await (ticketComprimido.current || comprimirImagen(ticketFile));
+        const path = `${otId}/${repuestoId}.jpg`;
+
+        const { error: errUpload } = await supabase.storage
+          .from("tickets")
+          .upload(path, blob, { contentType: "image/jpeg" });
+        if (errUpload) throw errUpload;
+
+        const { data: pub } = supabase.storage.from("tickets").getPublicUrl(path);
+        ticket_url = pub.publicUrl;
+      } catch (err) {
+        // Igual que antes: si falla la foto, el repuesto se guarda sin ticket.
+        console.error("No se pudo subir el ticket", err);
+      }
+      setSubiendoTicket(false);
+    }
+
     const { data: repuesto, error: errInsert } = await supabase
       .from("repuestos")
       .insert({
+        id: repuestoId,
         ot_id: otId,
         descripcion: descripcion.trim(),
         costo,
         donde_comprado: dondeComprado.trim() || null,
+        ticket_url,
       })
       .select()
       .single();
@@ -40,29 +69,16 @@ export default function AgregarRepuestoModal({ otId, onClose, onCreado }) {
       return;
     }
 
-    let ticket_url = null;
-    if (ticketFile) {
-      setSubiendoTicket(true);
-      try {
-        const blob = await comprimirImagen(ticketFile);
-        const path = `${otId}/${repuesto.id}.jpg`;
-
-        const { error: errUpload } = await supabase.storage
-          .from("tickets")
-          .upload(path, blob, { contentType: "image/jpeg" });
-        if (errUpload) throw errUpload;
-
-        const { data: pub } = supabase.storage.from("tickets").getPublicUrl(path);
-        ticket_url = pub.publicUrl;
-        await supabase.from("repuestos").update({ ticket_url }).eq("id", repuesto.id);
-      } catch (err) {
-        setError(err.message || "No se pudo subir el ticket");
-      }
-      setSubiendoTicket(false);
-    }
-
     setGuardando(false);
-    onCreado({ ...repuesto, ticket_url });
+    onCreado(repuesto);
+  }
+
+  function elegirTicket(e) {
+    const file = e.target.files?.[0] || null;
+    setTicketFile(file);
+    // Empezar a comprimir ya, mientras se completa el resto del formulario.
+    ticketComprimido.current = file ? comprimirImagen(file) : null;
+    ticketComprimido.current?.catch(() => {}); // si falla, se reintenta al guardar
   }
 
   return (
@@ -101,7 +117,7 @@ export default function AgregarRepuestoModal({ otId, onClose, onCreado }) {
             type="file"
             accept="image/*"
             capture="environment"
-            onChange={(e) => setTicketFile(e.target.files?.[0] || null)}
+            onChange={elegirTicket}
             style={{ display: "none" }}
           />
           <label
