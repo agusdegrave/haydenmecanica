@@ -3,6 +3,7 @@ import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
 import Header from "../components/Header";
 import MontoInput from "../components/MontoInput";
+import SelectorOrigen from "../components/SelectorOrigen";
 
 const initial = {
   patente: "",
@@ -12,7 +13,7 @@ const initial = {
   km_ingreso: "",
   cliente_nombre: "",
   cliente_telefono: "",
-  origen: "particular",
+  origen_id: null,
   notas_ingreso: "",
   titulo: "",
   descripcion: "",
@@ -51,7 +52,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
         km_ingreso: form.km_ingreso ? Number(form.km_ingreso) : null,
         cliente_nombre: form.cliente_nombre.trim(),
         cliente_telefono: form.cliente_telefono.trim(),
-        origen: form.origen,
+        origen_id: form.origen_id,
         notas_ingreso: form.notas_ingreso.trim(),
       });
 
@@ -125,13 +126,10 @@ export default function NuevoAuto({ onCancel, onCreado }) {
             <input style={S.input} type="tel" inputMode="tel" value={form.cliente_telefono} onChange={set("cliente_telefono")} placeholder="11 2345 6789" />
           </div>
 
-          <div style={S.field}>
-            <label style={S.label}>Origen</label>
-            <select style={S.select} value={form.origen} onChange={set("origen")}>
-              <option value="particular">Particular</option>
-              <option value="titus">Titus</option>
-            </select>
-          </div>
+          <SelectorOrigen
+            value={form.origen_id}
+            onChange={(id) => setForm((f) => ({ ...f, origen_id: id }))}
+          />
 
           <div style={S.field}>
             <label style={S.label}>Notas de ingreso</label>

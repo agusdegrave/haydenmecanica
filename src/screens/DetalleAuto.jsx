@@ -15,13 +15,11 @@ import CompartirCliente from "../components/CompartirCliente";
 import PullIndicador from "../components/PullIndicador";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 
-const ORIGEN_LABEL = { particular: "Particular", titus: "Titus" };
-
 function traerAuto(autoId) {
   return supabase
     .from("autos")
     .select(
-      "*, ordenes_trabajo(*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), repuestos(*)), recomendaciones(*)"
+      "*, origenes(nombre), ordenes_trabajo(*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), repuestos(*)), recomendaciones(*)"
     )
     .eq("id", autoId)
     .single();
@@ -169,7 +167,7 @@ export default function DetalleAuto({ autoId, onBack }) {
               <p style={S.sectionTitle}>Auto</p>
               <p style={S.rowTitle}>{auto.patente?.toUpperCase()} · {auto.marca} {auto.modelo} {auto.anio || ""}</p>
               <p style={S.rowSub}>Km de ingreso: {auto.km_ingreso ?? "-"}</p>
-              <p style={S.rowSub}>Origen: {ORIGEN_LABEL[auto.origen] || auto.origen}</p>
+              <p style={S.rowSub}>Origen: {auto.origenes?.nombre || "-"}</p>
               {auto.notas_ingreso && <p style={S.rowMeta}>Notas: {auto.notas_ingreso}</p>}
             </div>
 
