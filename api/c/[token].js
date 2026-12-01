@@ -28,7 +28,7 @@ export default async function handler(req, res) {
   const { data: ot, error: errOt } = await supabase
     .from("ordenes_trabajo")
     .select(
-      "titulo, presupuesto, estado, auto_id, checkpoints(titulo, nota, completado, orden, created_at, checkpoint_fotos(url))"
+      "titulo, mano_obra, repuestos_cobrados, estado, auto_id, checkpoints(titulo, nota, completado, orden, created_at, checkpoint_fotos(url))"
     )
     .eq("token_publico", token)
     .single();
@@ -60,7 +60,13 @@ export default async function handler(req, res) {
     auto: auto || {},
     ot: {
       titulo: ot.titulo,
-      presupuesto: ot.presupuesto,
+      // Lo que se le cobra al cliente. El costo real de los repuestos NO se manda.
+      mano_obra: ot.mano_obra,
+      repuestos_cobrados: ot.repuestos_cobrados,
+      total:
+        ot.mano_obra == null && ot.repuestos_cobrados == null
+          ? null
+          : Number(ot.mano_obra || 0) + Number(ot.repuestos_cobrados || 0),
       estado_cliente: ESTADO_CLIENTE[ot.estado] || ot.estado,
     },
     checkpoints,

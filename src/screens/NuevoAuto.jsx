@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
+import { fmtMoney, totalOt } from "../lib/dinero";
 import Header from "../components/Header";
 import MontoInput from "../components/MontoInput";
 import SelectorOrigen from "../components/SelectorOrigen";
@@ -17,7 +18,8 @@ const initial = {
   notas_ingreso: "",
   titulo: "",
   descripcion: "",
-  presupuesto: null,
+  mano_obra: null,
+  repuestos_cobrados: null,
 };
 
 export default function NuevoAuto({ onCancel, onCreado }) {
@@ -66,7 +68,8 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       auto_id: autoId,
       titulo: form.titulo.trim(),
       descripcion: form.descripcion.trim(),
-      presupuesto: form.presupuesto,
+      mano_obra: form.mano_obra,
+      repuestos_cobrados: form.repuestos_cobrados,
       estado: "en_espera",
     });
 
@@ -149,8 +152,18 @@ export default function NuevoAuto({ onCancel, onCreado }) {
           </div>
 
           <div style={S.field}>
-            <label style={S.label}>Presupuesto</label>
-            <MontoInput value={form.presupuesto} onChange={(n) => setForm((f) => ({ ...f, presupuesto: n }))} placeholder="150.000" />
+            <label style={S.label}>Mano de obra</label>
+            <MontoInput value={form.mano_obra} onChange={(n) => setForm((f) => ({ ...f, mano_obra: n }))} placeholder="150.000" />
+          </div>
+
+          <div style={S.field}>
+            <label style={S.label}>Repuestos cobrados</label>
+            <MontoInput value={form.repuestos_cobrados} onChange={(n) => setForm((f) => ({ ...f, repuestos_cobrados: n }))} placeholder="80.000" />
+          </div>
+
+          <div style={{ ...S.totalRow, marginBottom: 16 }}>
+            <span>Total</span>
+            <span>{fmtMoney(totalOt(form) ?? 0)}</span>
           </div>
 
           {error && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{error}</p>}

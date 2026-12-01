@@ -110,7 +110,18 @@ export default function VistaCliente({ token }) {
 
             <div style={S.card}>
               <p style={S.sectionTitle}>Presupuesto</p>
-              <p style={S.rowTitle}>{fmtMoney(datos.ot.presupuesto)}</p>
+              <div style={{ display: "flex", justifyContent: "space-between", ...S.rowSub }}>
+                <span>Mano de obra</span>
+                <span>{fmtMoney(datos.ot.mano_obra)}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", ...S.rowSub, marginTop: 6 }}>
+                <span>Repuestos</span>
+                <span>{fmtMoney(datos.ot.repuestos_cobrados)}</span>
+              </div>
+              <div style={S.totalRow}>
+                <span>Total</span>
+                <span>{fmtMoney(datos.ot.total)}</span>
+              </div>
             </div>
           </>
         )}

@@ -3,6 +3,13 @@ export function fmtMoney(n) {
   return `$${Number(n).toLocaleString("es-AR")}`;
 }
 
+// Total que se le cobra al cliente: mano de obra + repuestos cobrados.
+// (La columna vieja `presupuesto` ya no se usa; quedó solo como historial.)
+export function totalOt(ot) {
+  if (ot?.mano_obra == null && ot?.repuestos_cobrados == null) return null;
+  return Number(ot.mano_obra || 0) + Number(ot.repuestos_cobrados || 0);
+}
+
 // ── Input de moneda ─────────────────────────────────────────────────────────
 // En Argentina el punto es separador de MILES ("250.000" = doscientos
 // cincuenta mil). Los <input type="number"> lo interpretan como decimal según

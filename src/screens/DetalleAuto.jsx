@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
 import { useNow } from "../lib/useNow";
-import { fmtMoney } from "../lib/dinero";
+import { fmtMoney, totalOt } from "../lib/dinero";
 import Header from "../components/Header";
 import Cronometro from "../components/Cronometro";
 import BotoneraOt from "../components/BotoneraOt";
@@ -180,7 +180,12 @@ export default function DetalleAuto({ autoId, onBack }) {
             <div style={S.card}>
               <p style={S.sectionTitle}>Orden de trabajo</p>
               {ot.descripcion && <p style={S.rowSub}>{ot.descripcion}</p>}
-              <p style={S.rowMeta}>Presupuesto: {fmtMoney(ot.presupuesto)}</p>
+              <p style={S.rowMeta}>Mano de obra: {fmtMoney(ot.mano_obra)}</p>
+              <p style={S.rowMeta}>Repuestos: {fmtMoney(ot.repuestos_cobrados)}</p>
+              <div style={S.totalRow}>
+                <span>Total</span>
+                <span>{fmtMoney(totalOt(ot))}</span>
+              </div>
             </div>
 
             <div style={S.card}>
