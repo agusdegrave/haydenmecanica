@@ -12,6 +12,8 @@ import Repuestos from "../components/Repuestos";
 import Rentabilidad from "../components/Rentabilidad";
 import Recomendaciones from "../components/Recomendaciones";
 import CompartirCliente from "../components/CompartirCliente";
+import PullIndicador from "../components/PullIndicador";
+import { usePullToRefresh } from "../lib/usePullToRefresh";
 
 const ORIGEN_LABEL = { particular: "Particular", titus: "Titus" };
 
@@ -50,6 +52,8 @@ export default function DetalleAuto({ autoId, onBack }) {
   async function cargar() {
     aplicar(await traerAuto(autoId));
   }
+
+  const pull = usePullToRefresh(cargar);
 
   const ot = auto?.ordenes_trabajo
     ? [...auto.ordenes_trabajo].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0]
@@ -122,6 +126,7 @@ export default function DetalleAuto({ autoId, onBack }) {
   return (
     <div style={S.app}>
       <Header title={auto ? `${auto.marca} ${auto.modelo}` : "Detalle"} subtitle={auto?.patente?.toUpperCase()} onBack={onBack} />
+      <PullIndicador {...pull} />
       <div style={S.page}>
         {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
         {!error && !auto && (

@@ -4,6 +4,8 @@ import { S } from "../styles";
 import { useNow } from "../lib/useNow";
 import EstadoOtBadge from "../components/EstadoOtBadge";
 import Header from "../components/Header";
+import PullIndicador from "../components/PullIndicador";
+import { usePullToRefresh } from "../lib/usePullToRefresh";
 
 function ultimaOt(auto) {
   const ots = auto.ordenes_trabajo || [];
@@ -26,32 +28,36 @@ const SELECT_LISTA =
   "ordenes_trabajo(id, titulo, estado, created_at, ot_eventos(tipo, created_at)), " +
   "recomendaciones(urgencia, resuelta)";
 
+function traerAutos() {
+  return supabase.from("autos").select(SELECT_LISTA).order("created_at", { ascending: false });
+}
+
 export default function Taller({ onSelectAuto, onNuevoAuto, onLogout }) {
   const [autos, setAutos] = useState(cacheAutos);
   const [error, setError] = useState(null);
   const now = useNow();
 
+  function aplicar({ data, error }) {
+    if (error) setError(error.message);
+    else {
+      setError(null);
+      cacheAutos = data;
+      setAutos(data);
+    }
+  }
+
   useEffect(() => {
     let activo = true;
-    async function cargar() {
-      const { data, error } = await supabase
-        .from("autos")
-        .select(SELECT_LISTA)
-        .order("created_at", { ascending: false });
-      if (!activo) return;
-      if (error) setError(error.message);
-      else {
-        cacheAutos = data;
-        setAutos(data);
-      }
-    }
-    cargar();
+    traerAutos().then((res) => { if (activo) aplicar(res); });
     return () => { activo = false; };
   }, []);
+
+  const pull = usePullToRefresh(async () => aplicar(await traerAutos()));
 
   return (
     <div style={S.app}>
       <Header title="Autos en el taller" subtitle="Hayden Mecánica" onLogout={onLogout} />
+      <PullIndicador {...pull} />
       <div style={S.page}>
         {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
 
