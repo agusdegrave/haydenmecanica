@@ -49,7 +49,7 @@ export default function VistaCliente({ token }) {
           <>
             <div style={S.card}>
               <p style={S.sectionTitle}>
-                {datos.auto.patente} · {datos.auto.marca} {datos.auto.modelo}
+                {datos.auto.patente?.toUpperCase()} · {datos.auto.marca} {datos.auto.modelo}
               </p>
               <p style={S.rowTitle}>{datos.ot.titulo}</p>
               <span style={S.badge(`${COLORS.accent}22`, COLORS.accent)}>{datos.ot.estado_cliente}</span>

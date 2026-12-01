@@ -88,7 +88,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
 
           <div style={S.field}>
             <label style={S.label}>Patente *</label>
-            <input style={S.input} value={form.patente} onChange={set("patente")} placeholder="AB123CD" />
+            <input style={S.input} value={form.patente} onChange={(e) => setForm((f) => ({ ...f, patente: e.target.value.toUpperCase() }))} autoCapitalize="characters" placeholder="AB123CD" />
           </div>
 
           <div style={{ display: "flex", gap: 10 }}>

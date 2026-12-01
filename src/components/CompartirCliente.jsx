@@ -7,7 +7,7 @@ export default function CompartirCliente({ token, auto }) {
   if (!token) return null;
 
   const link = `${window.location.origin}/c/${token}`;
-  const mensaje = `Hola! Te paso el link para ver el estado de tu ${auto.marca} ${auto.modelo} (${auto.patente}) en Hayden Mecánica: ${link}`;
+  const mensaje = `Hola! Te paso el link para ver el estado de tu ${auto.marca} ${auto.modelo} (${auto.patente?.toUpperCase()}) en Hayden Mecánica: ${link}`;
 
   async function compartir() {
     try {

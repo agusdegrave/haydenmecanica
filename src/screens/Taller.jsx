@@ -71,7 +71,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout }) {
             <button key={auto.id} style={{ ...S.card, position: "relative" }} onClick={() => onSelectAuto(auto.id)}>
               {tieneRecomendacionUrgente(auto) && <span style={S.alertaDot} />}
               <div style={S.cardRow}>
-                <div style={S.patenteBadge}>{auto.patente}</div>
+                <div style={S.patenteBadge}>{auto.patente?.toUpperCase()}</div>
                 <div style={S.cardBody}>
                   <p style={S.rowTitle}>{auto.marca} {auto.modelo}</p>
                   <p style={S.rowSub}>{ot ? ot.titulo : "Sin orden de trabajo"}</p>

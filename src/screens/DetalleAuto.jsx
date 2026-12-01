@@ -121,7 +121,7 @@ export default function DetalleAuto({ autoId, onBack }) {
 
   return (
     <div style={S.app}>
-      <Header title={auto ? `${auto.marca} ${auto.modelo}` : "Detalle"} subtitle={auto?.patente} onBack={onBack} />
+      <Header title={auto ? `${auto.marca} ${auto.modelo}` : "Detalle"} subtitle={auto?.patente?.toUpperCase()} onBack={onBack} />
       <div style={S.page}>
         {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
         {!error && !auto && (
@@ -162,7 +162,7 @@ export default function DetalleAuto({ autoId, onBack }) {
 
             <div style={S.card}>
               <p style={S.sectionTitle}>Auto</p>
-              <p style={S.rowTitle}>{auto.patente} · {auto.marca} {auto.modelo} {auto.anio || ""}</p>
+              <p style={S.rowTitle}>{auto.patente?.toUpperCase()} · {auto.marca} {auto.modelo} {auto.anio || ""}</p>
               <p style={S.rowSub}>Km de ingreso: {auto.km_ingreso ?? "-"}</p>
               <p style={S.rowSub}>Origen: {ORIGEN_LABEL[auto.origen] || auto.origen}</p>
               {auto.notas_ingreso && <p style={S.rowMeta}>Notas: {auto.notas_ingreso}</p>}
