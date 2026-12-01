@@ -116,7 +116,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
           <p style={S.sectionTitle}>Cliente</p>
 
           <div style={S.field}>
-            <label style={S.label}>Nombre</label>
+            <label style={S.label}>Nombre y apellido</label>
             <input style={S.input} value={form.cliente_nombre} onChange={set("cliente_nombre")} placeholder="Juan Pérez" />
           </div>
 
