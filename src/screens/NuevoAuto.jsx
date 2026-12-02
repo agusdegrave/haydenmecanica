@@ -47,7 +47,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       .from("autos")
       .insert({
         id: autoId,
-        patente: form.patente.trim().toUpperCase(),
+        patente: form.patente.toUpperCase().replace(/\s+/g, ""),
         marca: form.marca.trim(),
         modelo: form.modelo.trim(),
         anio: form.anio ? Number(form.anio) : null,
@@ -92,7 +92,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
 
           <div style={S.field}>
             <label style={S.label}>Patente *</label>
-            <input style={S.input} value={form.patente} onChange={(e) => setForm((f) => ({ ...f, patente: e.target.value.toUpperCase() }))} autoCapitalize="characters" placeholder="AB123CD" />
+            <input style={S.input} value={form.patente} onChange={(e) => setForm((f) => ({ ...f, patente: e.target.value.toUpperCase().replace(/\s+/g, "") }))} autoCapitalize="characters" placeholder="AB123CD" />
           </div>
 
           <div style={{ display: "flex", gap: 10 }}>
