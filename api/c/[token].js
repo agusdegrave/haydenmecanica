@@ -4,14 +4,26 @@ import { createClient } from "@supabase/supabase-js";
 // SIN el prefijo VITE_. Si tuviera ese prefijo, Vite la metería en el bundle
 // del navegador y cualquiera podría leer y escribir toda la base de datos.
 // Esta función corre en el servidor: el navegador del cliente nunca la ve.
+//
+// El token es de una OT, pero el link muestra el AUTO entero con TODAS sus
+// OTs (cualquier token de cualquier OT del auto lleva al mismo lugar).
+//
+// LISTA BLANCA: la respuesta se arma a mano campo por campo. NUNCA se manda:
+// costo real de repuestos, tickets, tiempos (ot_eventos), complicaciones,
+// descripción interna de la OT, datos del cliente, ids ni tokens.
 
 const ESTADO_CLIENTE = {
   en_espera: "En espera",
   en_trabajo: "En trabajo",
   pausada: "En trabajo",
   comprando_repuestos: "Esperando repuestos",
-  terminada: "Terminado — listo para retirar",
+  terminada: "Terminado",
 };
+
+function totalDe(ot) {
+  if (ot.mano_obra == null && ot.repuestos_cobrados == null) return null;
+  return Number(ot.mano_obra || 0) + Number(ot.repuestos_cobrados || 0);
+}
 
 export default async function handler(req, res) {
   const { token } = req.query;
@@ -25,51 +37,65 @@ export default async function handler(req, res) {
     process.env.SUPABASE_SERVICE_ROLE_KEY
   );
 
-  const { data: ot, error: errOt } = await supabase
+  const { data: otDelToken, error: errToken } = await supabase
     .from("ordenes_trabajo")
-    .select(
-      "titulo, mano_obra, repuestos_cobrados, estado, auto_id, checkpoints(titulo, nota, completado, orden, created_at, checkpoint_fotos(url))"
-    )
+    .select("auto_id")
     .eq("token_publico", token)
     .single();
 
-  if (errOt || !ot) {
+  if (errToken || !otDelToken) {
     res.status(404).json({ error: "No encontramos este link" });
     return;
   }
 
-  const [{ data: auto }, { data: recomendaciones }] = await Promise.all([
-    supabase.from("autos").select("patente, marca, modelo").eq("id", ot.auto_id).single(),
+  const autoId = otDelToken.auto_id;
+
+  const [{ data: auto }, { data: ots }, { data: recomendaciones }] = await Promise.all([
+    supabase.from("autos").select("patente, marca, modelo, anio").eq("id", autoId).single(),
+    supabase
+      .from("ordenes_trabajo")
+      .select(
+        "titulo, mano_obra, repuestos_cobrados, estado, created_at, checkpoints(titulo, nota, completado, orden, created_at, checkpoint_fotos(url))"
+      )
+      .eq("auto_id", autoId)
+      .order("created_at", { ascending: true }),
     supabase
       .from("recomendaciones")
       .select("texto, urgencia")
-      .eq("auto_id", ot.auto_id)
+      .eq("auto_id", autoId)
       .eq("resuelta", false),
   ]);
 
-  const checkpoints = (ot.checkpoints || [])
-    .sort((a, b) => a.orden - b.orden || new Date(a.created_at) - new Date(b.created_at))
-    .map((cp) => ({
-      titulo: cp.titulo,
-      nota: cp.nota,
-      completado: cp.completado,
-      fotos: (cp.checkpoint_fotos || []).map((f) => f.url),
-    }));
+  const trabajos = (ots || []).map((ot) => ({
+    titulo: ot.titulo,
+    // Lo que se le cobra al cliente. El costo real de los repuestos NO se manda.
+    mano_obra: ot.mano_obra,
+    repuestos_cobrados: ot.repuestos_cobrados,
+    total: totalDe(ot),
+    estado_cliente: ESTADO_CLIENTE[ot.estado] || "En espera",
+    terminado: ot.estado === "terminada",
+    checkpoints: (ot.checkpoints || [])
+      .sort((a, b) => a.orden - b.orden || new Date(a.created_at) - new Date(b.created_at))
+      .map((cp) => ({
+        titulo: cp.titulo,
+        nota: cp.nota,
+        completado: cp.completado,
+        fotos: (cp.checkpoint_fotos || []).map((f) => f.url),
+      })),
+  }));
+
+  const conMonto = trabajos.filter((t) => t.total != null);
+  const total = conMonto.length === 0 ? null : conMonto.reduce((acc, t) => acc + t.total, 0);
 
   res.status(200).json({
-    auto: auto || {},
-    ot: {
-      titulo: ot.titulo,
-      // Lo que se le cobra al cliente. El costo real de los repuestos NO se manda.
-      mano_obra: ot.mano_obra,
-      repuestos_cobrados: ot.repuestos_cobrados,
-      total:
-        ot.mano_obra == null && ot.repuestos_cobrados == null
-          ? null
-          : Number(ot.mano_obra || 0) + Number(ot.repuestos_cobrados || 0),
-      estado_cliente: ESTADO_CLIENTE[ot.estado] || ot.estado,
+    auto: {
+      patente: auto?.patente ?? null,
+      marca: auto?.marca ?? null,
+      modelo: auto?.modelo ?? null,
+      anio: auto?.anio ?? null,
     },
-    checkpoints,
-    recomendaciones: recomendaciones || [],
+    trabajos,
+    total,
+    recomendaciones: (recomendaciones || []).map((r) => ({ texto: r.texto, urgencia: r.urgencia })),
   });
 }

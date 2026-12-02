@@ -9,6 +9,14 @@ const URGENCIA_INFO = {
   sugerido: { label: "Sugerido", color: COLORS.textDim },
 };
 
+const filaMonto = {
+  display: "flex",
+  justifyContent: "space-between",
+  gap: 12,
+  ...S.rowSub,
+  marginTop: 6,
+};
+
 export default function VistaCliente({ token }) {
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
@@ -30,6 +38,8 @@ export default function VistaCliente({ token }) {
     return () => { activo = false; };
   }, [token]);
 
+  const auto = datos?.auto;
+
   return (
     <div style={S.app}>
       <div style={S.header}>
@@ -48,12 +58,72 @@ export default function VistaCliente({ token }) {
         {datos && (
           <>
             <div style={S.card}>
-              <p style={S.sectionTitle}>
-                {datos.auto.patente?.toUpperCase()} · {datos.auto.marca} {datos.auto.modelo}
+              <p style={{ ...S.sectionTitle, marginBottom: 6 }}>Tu auto</p>
+              <p style={S.rowTitle}>
+                {[auto.marca, auto.modelo, auto.anio].filter(Boolean).join(" ")}
               </p>
-              <p style={S.rowTitle}>{datos.ot.titulo}</p>
-              <span style={S.badge(`${COLORS.accent}22`, COLORS.accent)}>{datos.ot.estado_cliente}</span>
+              <p style={S.rowSub}>{auto.patente?.toUpperCase()}</p>
             </div>
+
+            {datos.trabajos.map((t, i) => (
+              <div key={i} style={S.card}>
+                <p style={{ ...S.sectionTitle, marginBottom: 6 }}>
+                  Trabajo {datos.trabajos.length > 1 ? `${i + 1} de ${datos.trabajos.length}` : ""}
+                </p>
+                <p style={S.rowTitle}>{t.titulo}</p>
+                <span
+                  style={S.badge(
+                    `${t.terminado ? COLORS.green : COLORS.accent}22`,
+                    t.terminado ? COLORS.green : COLORS.accent
+                  )}
+                >
+                  {t.terminado ? "✓ " : ""}{t.estado_cliente}
+                </span>
+
+                {t.checkpoints.length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    {t.checkpoints.map((cp, j) => (
+                      <div
+                        key={j}
+                        style={{ padding: "12px 0", borderBottom: `1px solid ${COLORS.cardBorder}` }}
+                      >
+                        <p style={{ display: "flex", alignItems: "center", gap: 8, margin: 0, minWidth: 0 }}>
+                          <span style={{ color: cp.completado ? COLORS.green : COLORS.textFaint, fontWeight: 800, flexShrink: 0 }}>
+                            {cp.completado ? "✓" : "○"}
+                          </span>
+                          <span style={S.rowTitle}>{cp.titulo}</span>
+                        </p>
+                        {cp.nota && (
+                          <p style={{ ...S.rowSub, whiteSpace: "normal", marginTop: 6 }}>{cp.nota}</p>
+                        )}
+                        {cp.fotos.length > 0 && (
+                          <div style={S.fotoGrid}>
+                            {cp.fotos.map((url, k) => (
+                              <img
+                                key={k}
+                                src={url}
+                                style={S.fotoThumb}
+                                onClick={() => setFotoAmpliada(url)}
+                                alt="Foto del trabajo realizado"
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ ...filaMonto, marginTop: 12 }}>
+                  <span>Mano de obra</span>
+                  <span style={{ flexShrink: 0 }}>{fmtMoney(t.mano_obra)}</span>
+                </div>
+                <div style={filaMonto}>
+                  <span>Repuestos</span>
+                  <span style={{ flexShrink: 0 }}>{fmtMoney(t.repuestos_cobrados)}</span>
+                </div>
+              </div>
+            ))}
 
             {datos.recomendaciones.length > 0 && (
               <div style={S.card}>
@@ -73,54 +143,16 @@ export default function VistaCliente({ token }) {
             )}
 
             <div style={S.card}>
-              <p style={S.sectionTitle}>Lo que hicimos</p>
-              {datos.checkpoints.length === 0 && (
-                <p style={S.rowMeta}>Todavía no hay pasos registrados.</p>
-              )}
-              {datos.checkpoints.map((cp, i) => (
-                <div
-                  key={i}
-                  style={{ padding: "14px 0", borderBottom: `1px solid ${COLORS.cardBorder}` }}
-                >
-                  <p style={{ display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
-                    <span style={{ color: cp.completado ? COLORS.green : COLORS.textFaint, fontWeight: 800 }}>
-                      {cp.completado ? "✓" : "○"}
-                    </span>
-                    <span style={S.rowTitle}>{cp.titulo}</span>
-                  </p>
-                  {cp.nota && (
-                    <p style={{ ...S.rowSub, whiteSpace: "normal", marginTop: 6 }}>{cp.nota}</p>
-                  )}
-                  {cp.fotos.length > 0 && (
-                    <div style={S.fotoGrid}>
-                      {cp.fotos.map((url, j) => (
-                        <img
-                          key={j}
-                          src={url}
-                          style={S.fotoThumb}
-                          onClick={() => setFotoAmpliada(url)}
-                          alt="Foto del trabajo realizado"
-                        />
-                      ))}
-                    </div>
-                  )}
+              <p style={S.sectionTitle}>Presupuesto</p>
+              {datos.trabajos.map((t, i) => (
+                <div key={i} style={filaMonto}>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{t.titulo}</span>
+                  <span style={{ flexShrink: 0 }}>{fmtMoney(t.total)}</span>
                 </div>
               ))}
-            </div>
-
-            <div style={S.card}>
-              <p style={S.sectionTitle}>Presupuesto</p>
-              <div style={{ display: "flex", justifyContent: "space-between", ...S.rowSub }}>
-                <span>Mano de obra</span>
-                <span>{fmtMoney(datos.ot.mano_obra)}</span>
-              </div>
-              <div style={{ display: "flex", justifyContent: "space-between", ...S.rowSub, marginTop: 6 }}>
-                <span>Repuestos</span>
-                <span>{fmtMoney(datos.ot.repuestos_cobrados)}</span>
-              </div>
               <div style={S.totalRow}>
                 <span>Total</span>
-                <span>{fmtMoney(datos.ot.total)}</span>
+                <span>{fmtMoney(datos.total)}</span>
               </div>
             </div>
           </>
