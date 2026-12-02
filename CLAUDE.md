@@ -23,9 +23,16 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 - `src/lib/supabaseClient.js` — cliente Supabase.
 - `src/lib/tiempo.js` — cálculo de tiempos a partir de eventos (`tiempoTrabajadoNeto`, `tiempoDesde`, `formatDuracion`). **Los tiempos nunca se guardan como contador**, siempre se recalculan de los timestamps de `ot_eventos` para que no se desincronicen.
 - `src/lib/useNow.js` — hook que fuerza re-render periódico para que los contadores en vivo avancen.
-- `src/components/` — piezas chicas reutilizables (`Header`, `EstadoOtBadge`).
-- `src/screens/` — una pantalla por archivo (`Taller`, `NuevoAuto`, `DetalleAuto`).
-- `src/App.jsx` — navegación por estado (`useState`), sin react-router.
+- `src/lib/estadoAuto.js` — estado general del auto a partir de sus OTs (`estadoAuto`), resumen de trabajos ("Enfriador de aceite + 4 más"), tiempo en el taller (`msEnTaller`), etiquetas de estado de cada OT (`ESTADO_OT`).
+- `src/lib/formAuto.js` — valores del formulario del auto y armado de la fila (`camposAuto`, `limpiarPatente`). `src/lib/fotoAuto.js` sube la foto principal al bucket `autos-fotos`.
+- `src/lib/cacheTaller.js` — última lista de autos (se borra al entregar o eliminar un auto).
+- `src/components/` — piezas chicas reutilizables (`Header`, `AutoCard`, `FormAuto`, `OtFormModal`, ...).
+- `src/screens/` — una pantalla por archivo:
+  - `Taller` — lista de autos con pestañas **En el taller** / **Entregados** (card visual con foto, datos, titular, trabajos, estado general y tiempo en el taller).
+  - `FichaAuto` — ficha del auto: foto, datos, fechas, lista de sus OTs, resumen total de plata, recomendaciones, compartir, entregar y eliminar.
+  - `DetalleOt` — una OT: cronómetro, botonera, checkpoints, repuestos, editar/eliminar la OT.
+  - `NuevoAuto` (ingreso con varias OTs desde el arranque), `EditarAuto`, `VistaCliente`, `Login`.
+- `src/App.jsx` — navegación por estado (`useState`), sin react-router: Taller → FichaAuto → DetalleOt (y EditarAuto desde la ficha).
 
 ## Diseño
 
@@ -35,12 +42,20 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 
 ## Modelo de datos (Supabase)
 
-- `autos`: datos del vehículo y del cliente al ingresar.
-- `ordenes_trabajo`: 1 auto puede tener varias OTs a lo largo del tiempo (hoy solo se crea una al ingresar el auto).
+**El AUTO es el centro; cada OT es un trabajo dentro del auto.** Un auto entra con varios trabajos (ej.: enfriador de aceite, óptica, service, taco de motor, diálisis de la caja), cada uno con su presupuesto, y cada uno se trabaja por separado (su propio cronómetro, checkpoints y repuestos).
+
+- `autos`: datos del vehículo y del titular. `fecha_ingreso` (cuándo entró; default now()), `fecha_egreso` (cuándo se lo llevó el cliente; vacía mientras está en el taller), `color`, `foto_url` (foto principal, bucket `autos-fotos`). Con `fecha_egreso` el auto pasa a "Entregados"; solo se puede entregar con todas sus OTs terminadas.
+- Estado general del auto (no se guarda, se calcula de sus OTs en `estadoAuto`): En espera / En trabajo / Esperando repuestos / Listo para entregar / Entregado.
+- `ordenes_trabajo`: varias por auto (`auto_id`). Se pueden cargar varias al ingresar y agregar más en cualquier momento. Se editan título, descripción y montos; se puede eliminar una OT solo si nunca arrancó (en espera y sin eventos). Borrar un auto borra en cascada sus OTs, eventos, checkpoints, fotos, repuestos y recomendaciones.
 - `ot_eventos`: bitácora de eventos (`iniciar`, `pausar`, `reanudar`, `ir_repuestos`, `volver_repuestos`, `complicacion`, `terminar`) con timestamp. De ahí se calcula el tiempo trabajado neto.
 
 - `origenes`: opciones del origen del auto (editable desde la app). `autos.origen_id` apunta acá; la columna de texto `autos.origen` es vieja y no se usa.
 - En `ordenes_trabajo`, lo que se cobra es `mano_obra` + `repuestos_cobrados` (ver `totalOt` en `src/lib/dinero.js`). La columna `presupuesto` es vieja y no se usa.
+
+## Link del cliente (`/c/:token`)
+
+- El token es de una OT (`ordenes_trabajo.token_publico`), pero el link muestra el **auto entero con todas sus OTs** (estado, checkpoints y fotos de cada una) y el total a cobrar. Desde la ficha se comparte el token de la primera OT del auto.
+- `api/c/[token].js` arma la respuesta con **lista blanca**, campo por campo. Nunca mandar: costo real de repuestos, tickets, tiempos/eventos, complicaciones, descripción interna, datos del cliente, ids ni tokens.
 
 ## Dinero
 
@@ -50,7 +65,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 
 1. Hacé SOLO lo que se pide. No refactorices de paso.
 2. Cambios chicos, un commit + push por cambio verificable.
-3. Las tareas de SQL en Supabase (nuevas tablas, políticas) las corre Agustín a mano en el SQL Editor con el script que le pases — Claude Code no tiene acceso directo a este proyecto de Supabase.
+3. Las tareas de SQL en Supabase (nuevas tablas, políticas) se guardan en `supabase/*.sql` y NO se corren desde Claude Code: las corre Agustín (o otro chat con el conector). El código que depende de ese SQL va en una rama aparte y se pasa a `main` (que publica) recién cuando Agustín confirma que el SQL corrió.
 4. Al terminar, resumir en pocas líneas qué cambió y qué verificar.
 
 ## Idioma
