@@ -341,6 +341,8 @@ export const S = {
     boxSizing: "border-box",
     border: `1px solid ${COLORS.cardBorder}`,
     borderBottom: "none",
+    maxHeight: "90svh",
+    overflowY: "auto",
   },
   modalTitle: {
     fontSize: 17,

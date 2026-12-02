@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import Taller from "./screens/Taller";
 import NuevoAuto from "./screens/NuevoAuto";
-import DetalleAuto from "./screens/DetalleAuto";
+import FichaAuto from "./screens/FichaAuto";
+import DetalleOt from "./screens/DetalleOt";
 import VistaCliente from "./screens/VistaCliente";
 import Login from "./screens/Login";
 import { useSession } from "./lib/useSession";
@@ -28,9 +29,9 @@ function AppInterna() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  // Swipe-atrás propio desde el borde izquierdo: reemplaza el gesto nativo de
+  // Swipe-atrÃ¡s propio desde el borde izquierdo: reemplaza el gesto nativo de
   // iOS (que en una PWA standalone recarga la app entera en vez de navegar).
-  // Dispara el mismo window.history.back() que usa el botón "Volver".
+  // Dispara el mismo window.history.back() que usa el botÃ³n "Volver".
   // Mismo enfoque que en Peritajes Titus.
   useEffect(() => {
     let sx = null, sy = null, edge = false;
@@ -106,26 +107,38 @@ function AppInterna() {
     return (
       <NuevoAuto
         onCancel={volver}
-        onCreado={(autoId) => reemplazarPantalla({ nombre: "detalle", autoId })}
+        onCreado={(autoId) => reemplazarPantalla({ nombre: "ficha", autoId })}
       />
     );
   }
 
-  if (pantalla.nombre === "detalle") {
-    return <DetalleAuto autoId={pantalla.autoId} onBack={volver} />;
+  // "detalle" era el nombre viejo de la ficha (puede quedar en el historial).
+  if (pantalla.nombre === "ficha" || pantalla.nombre === "detalle") {
+    return (
+      <FichaAuto
+        key={pantalla.autoId}
+        autoId={pantalla.autoId}
+        onBack={volver}
+        onAbrirOt={(otId) => navegarA({ nombre: "ot", autoId: pantalla.autoId, otId })}
+      />
+    );
+  }
+
+  if (pantalla.nombre === "ot") {
+    return <DetalleOt key={pantalla.otId} otId={pantalla.otId} onBack={volver} onEliminada={volver} />;
   }
 
   return (
     <Taller
-      onSelectAuto={(autoId) => navegarA({ nombre: "detalle", autoId })}
+      onSelectAuto={(autoId) => navegarA({ nombre: "ficha", autoId })}
       onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
       onLogout={cerrarSesion}
     />
   );
 }
 
-// La vista pública (/c/:token) es una pantalla aparte, sin login, sin el
-// historial ni el swipe-atrás de la app interna: no tiene a dónde volver.
+// La vista pÃºblica (/c/:token) es una pantalla aparte, sin login, sin el
+// historial ni el swipe-atrÃ¡s de la app interna: no tiene a dÃ³nde volver.
 export default function App() {
   const match = window.location.pathname.match(/^\/c\/([^/]+)\/?$/);
   if (match) return <VistaCliente token={match[1]} />;

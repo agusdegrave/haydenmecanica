@@ -25,6 +25,15 @@ export const ESTADOS = {
   entregado: { clave: "entregado", label: "Entregado", color: COLORS.textFaint },
 };
 
+// Estado de UNA orden de trabajo, para las filas de la ficha del auto.
+export const ESTADO_OT = {
+  en_espera: { label: "En espera", color: COLORS.textDim },
+  en_trabajo: { label: "● En trabajo", color: COLORS.accent },
+  pausada: { label: "❙❙ Pausada", color: COLORS.amber },
+  comprando_repuestos: { label: "Comprando repuestos", color: COLORS.blue },
+  terminada: { label: "✓ Terminada", color: COLORS.green },
+};
+
 // OTs ordenadas como se cargaron (la primera es la del ingreso).
 export function otsOrdenadas(auto) {
   return [...(auto.ordenes_trabajo || [])].sort(

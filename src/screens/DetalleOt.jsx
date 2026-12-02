@@ -1,0 +1,206 @@
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabaseClient";
+import { S, COLORS } from "../styles";
+import { useNow } from "../lib/useNow";
+import { fmtMoney, totalOt } from "../lib/dinero";
+import Header from "../components/Header";
+import Cronometro from "../components/Cronometro";
+import BotoneraOt from "../components/BotoneraOt";
+import HistorialEventos from "../components/HistorialEventos";
+import Checkpoints from "../components/Checkpoints";
+import Repuestos from "../components/Repuestos";
+import Rentabilidad from "../components/Rentabilidad";
+import PullIndicador from "../components/PullIndicador";
+import Modal from "../components/Modal";
+import OtFormModal from "../components/OtFormModal";
+import { usePullToRefresh } from "../lib/usePullToRefresh";
+
+// Pantalla de UNA orden de trabajo (un trabajo dentro del auto): cronómetro,
+// botonera, checkpoints, repuestos. Se llega desde la ficha del auto.
+function traerOt(otId) {
+  return supabase
+    .from("ordenes_trabajo")
+    .select("*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), repuestos(*), autos(id, patente, marca, modelo)")
+    .eq("id", otId)
+    .single();
+}
+
+export default function DetalleOt({ otId, onBack, onEliminada }) {
+  const [ot, setOt] = useState(null);
+  const [error, setError] = useState(null);
+  const [accionError, setAccionError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [confirmarEliminar, setConfirmarEliminar] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
+  const now = useNow(1000);
+
+  function aplicar({ data, error }) {
+    if (error) setError(error.message);
+    else {
+      setError(null);
+      setOt(data);
+    }
+  }
+
+  useEffect(() => {
+    let activo = true;
+    traerOt(otId).then((res) => { if (activo) aplicar(res); });
+    return () => { activo = false; };
+  }, [otId]);
+
+  // Recarga manual (después de un error a medias, o al tirar para actualizar).
+  async function cargar() {
+    aplicar(await traerOt(otId));
+  }
+
+  const pull = usePullToRefresh(cargar);
+
+  async function handleAccion(tipo, nuevoEstado, notaTexto) {
+    if (!ot || busy) return;
+    setBusy(true);
+    setAccionError(null);
+
+    // El evento y el cambio de estado se mandan a la vez: una sola espera.
+    const [resEvento, resEstado] = await Promise.all([
+      supabase
+        .from("ot_eventos")
+        .insert({ ot_id: ot.id, tipo, nota: notaTexto || null })
+        .select()
+        .single(),
+      nuevoEstado
+        ? supabase.from("ordenes_trabajo").update({ estado: nuevoEstado }).eq("id", ot.id)
+        : Promise.resolve({ error: null }),
+    ]);
+    const { data: evento, error: errEvento } = resEvento;
+    const errEstado = resEstado.error;
+
+    if (errEvento || errEstado) {
+      setAccionError((errEvento || errEstado).message);
+      // Si una de las dos se guardó y la otra no, traer el estado real.
+      if (!errEvento || !errEstado) cargar();
+      setBusy(false);
+      return;
+    }
+
+    setOt((prev) => ({
+      ...prev,
+      estado: nuevoEstado || prev.estado,
+      ot_eventos: [...(prev.ot_eventos || []), evento],
+    }));
+    setBusy(false);
+  }
+
+  async function eliminar() {
+    setEliminando(true);
+    setAccionError(null);
+    const { error: err } = await supabase.from("ordenes_trabajo").delete().eq("id", ot.id);
+    if (err) {
+      setAccionError(err.message);
+      setEliminando(false);
+      setConfirmarEliminar(false);
+      return;
+    }
+    onEliminada();
+  }
+
+  // Solo se puede eliminar un trabajo que no arrancó nunca.
+  const sePuedeEliminar = ot && ot.estado === "en_espera" && (ot.ot_eventos || []).length === 0;
+  const auto = ot?.autos;
+
+  return (
+    <div style={S.app}>
+      <Header
+        title={ot ? ot.titulo : "Orden de trabajo"}
+        subtitle={auto ? `${auto.patente?.toUpperCase()} · ${auto.marca || ""} ${auto.modelo || ""}` : null}
+        onBack={onBack}
+      />
+      <PullIndicador {...pull} />
+      <div style={S.page}>
+        {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
+        {!error && !ot && (
+          <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+        )}
+
+        {ot && (
+          <>
+            <Cronometro ot={ot} now={now} />
+
+            <Rentabilidad ot={ot} repuestos={ot.repuestos || []} now={now} />
+
+            {accionError && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
+
+            <div style={{ marginBottom: 20 }}>
+              <BotoneraOt ot={ot} onAccion={handleAccion} busy={busy} />
+            </div>
+
+            <Checkpoints
+              otId={ot.id}
+              checkpoints={ot.checkpoints || []}
+              onChange={(checkpoints) => setOt((prev) => ({ ...prev, checkpoints }))}
+            />
+
+            <Repuestos
+              otId={ot.id}
+              repuestos={ot.repuestos || []}
+              onChange={(repuestos) => setOt((prev) => ({ ...prev, repuestos }))}
+            />
+
+            <div style={S.card}>
+              <div style={S.recoHead}>
+                <p style={{ ...S.sectionTitle, marginBottom: 0 }}>Orden de trabajo</p>
+                <button style={S.linkBtn} onClick={() => setEditando(true)}>✎ Editar</button>
+              </div>
+              <p style={S.rowTitle}>{ot.titulo}</p>
+              {ot.descripcion && <p style={{ ...S.rowSub, whiteSpace: "normal" }}>{ot.descripcion}</p>}
+              <p style={S.rowMeta}>Mano de obra: {fmtMoney(ot.mano_obra)}</p>
+              <p style={S.rowMeta}>Repuestos: {fmtMoney(ot.repuestos_cobrados)}</p>
+              <div style={S.totalRow}>
+                <span>Total</span>
+                <span>{fmtMoney(totalOt(ot))}</span>
+              </div>
+            </div>
+
+            <div style={S.card}>
+              <p style={S.sectionTitle}>Historial</p>
+              <HistorialEventos eventos={ot.ot_eventos} />
+            </div>
+
+            {sePuedeEliminar && (
+              <button style={S.btnPeligro} onClick={() => setConfirmarEliminar(true)}>
+                Eliminar este trabajo
+              </button>
+            )}
+          </>
+        )}
+      </div>
+
+      {editando && (
+        <OtFormModal
+          ot={ot}
+          onClose={() => setEditando(false)}
+          onGuardado={(campos) => {
+            setOt((prev) => ({ ...prev, ...campos }));
+            setEditando(false);
+          }}
+        />
+      )}
+
+      {confirmarEliminar && (
+        <Modal title="¿Eliminar este trabajo?" onClose={() => !eliminando && setConfirmarEliminar(false)}>
+          <p style={{ ...S.rowSub, whiteSpace: "normal" }}>
+            Se va a borrar «{ot.titulo}» con sus checkpoints, fotos y repuestos cargados. No se puede deshacer.
+          </p>
+          <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+            <button style={S.btnSecondary} onClick={() => setConfirmarEliminar(false)} disabled={eliminando}>
+              Cancelar
+            </button>
+            <button style={{ ...S.btnPrimary, background: COLORS.danger }} onClick={eliminar} disabled={eliminando}>
+              {eliminando ? "Eliminando..." : "Sí, eliminar"}
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
