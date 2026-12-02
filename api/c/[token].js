@@ -51,7 +51,7 @@ export default async function handler(req, res) {
   const autoId = otDelToken.auto_id;
 
   const [{ data: auto }, { data: ots }, { data: recomendaciones }] = await Promise.all([
-    supabase.from("autos").select("patente, marca, modelo, anio").eq("id", autoId).single(),
+    supabase.from("autos").select("patente, marca, modelo, anio, color, foto_url").eq("id", autoId).single(),
     supabase
       .from("ordenes_trabajo")
       .select(
@@ -93,6 +93,8 @@ export default async function handler(req, res) {
       marca: auto?.marca ?? null,
       modelo: auto?.modelo ?? null,
       anio: auto?.anio ?? null,
+      color: auto?.color ?? null,
+      foto_url: auto?.foto_url ?? null,
     },
     trabajos,
     total,

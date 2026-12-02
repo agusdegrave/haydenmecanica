@@ -57,12 +57,23 @@ export default function VistaCliente({ token }) {
 
         {datos && (
           <>
+            {auto.foto_url && (
+              <img
+                src={auto.foto_url}
+                style={S.fotoGrande}
+                alt="Foto del auto"
+                onClick={() => setFotoAmpliada(auto.foto_url)}
+              />
+            )}
+
             <div style={S.card}>
               <p style={{ ...S.sectionTitle, marginBottom: 6 }}>Tu auto</p>
               <p style={S.rowTitle}>
                 {[auto.marca, auto.modelo, auto.anio].filter(Boolean).join(" ")}
               </p>
-              <p style={S.rowSub}>{auto.patente?.toUpperCase()}</p>
+              <p style={S.rowSub}>
+                {[auto.patente?.toUpperCase(), auto.color].filter(Boolean).join(" · ")}
+              </p>
             </div>
 
             {datos.trabajos.map((t, i) => (
