@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { S } from "../styles";
 import { comprimirImagen } from "../lib/imagen";
 import { limpiarPatente } from "../lib/formAuto";
@@ -9,18 +9,19 @@ import SelectorOrigen from "./SelectorOrigen";
 // iniciales y el armado de la fila están en src/lib/formAuto.js.
 
 function FotoAuto({ form, setForm }) {
+  // Vista previa de la foto nueva (URL temporal del navegador). Se crea al
+  // elegirla y se libera al cambiarla, quitarla o salir de la pantalla.
   const [preview, setPreview] = useState(null);
-  useEffect(() => {
-    if (!form.fotoArchivo) {
-      setPreview(null);
-      return;
-    }
-    const url = URL.createObjectURL(form.fotoArchivo);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [form.fotoArchivo]);
+  const previewRef = useRef(null);
+  useEffect(() => () => { if (previewRef.current) URL.revokeObjectURL(previewRef.current); }, []);
 
-  const mostrar = preview || form.foto_url;
+  function cambiarPreview(url) {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = url;
+    setPreview(url);
+  }
+
+  const mostrar = (form.fotoArchivo && preview) || form.foto_url;
 
   function elegir(e) {
     const file = e.target.files?.[0] || null;
@@ -28,10 +29,12 @@ function FotoAuto({ form, setForm }) {
     if (!file) return;
     const comprimida = comprimirImagen(file);
     comprimida.catch(() => {}); // si falla, se avisa al guardar
+    cambiarPreview(URL.createObjectURL(file));
     setForm((f) => ({ ...f, fotoArchivo: file, fotoComprimida: comprimida }));
   }
 
   function quitarNueva() {
+    cambiarPreview(null);
     setForm((f) => ({ ...f, fotoArchivo: null, fotoComprimida: null }));
   }
 
