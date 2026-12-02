@@ -11,7 +11,9 @@ import CompartirCliente from "../components/CompartirCliente";
 import PullIndicador from "../components/PullIndicador";
 import Lightbox from "../components/Lightbox";
 import OtFormModal from "../components/OtFormModal";
+import Modal from "../components/Modal";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
+import { olvidarCacheTaller } from "../lib/cacheTaller";
 
 // Ficha del AUTO: el auto es el centro y cada orden de trabajo es un trabajo
 // dentro de él. Desde acá se abre cada OT (cronómetro, checkpoints, repuestos).
@@ -37,11 +39,14 @@ function Dato({ label, valor }) {
   );
 }
 
-export default function FichaAuto({ autoId, onBack, onAbrirOt }) {
+export default function FichaAuto({ autoId, onBack, onAbrirOt, onEliminado }) {
   const [auto, setAuto] = useState(() => cacheFichas.get(autoId) || null);
   const [error, setError] = useState(null);
   const [agregandoOt, setAgregandoOt] = useState(false);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
+  const [modal, setModal] = useState(null); // "entregar" | "eliminar" | null
+  const [procesando, setProcesando] = useState(false);
+  const [accionError, setAccionError] = useState(null);
   const now = useNow();
 
   function aplicar({ data, error }) {
@@ -82,6 +87,41 @@ export default function FichaAuto({ autoId, onBack, onAbrirOt }) {
   const ganancia = totalCobrar - costoRepuestos;
 
   const titulo = auto ? [auto.marca, auto.modelo].filter(Boolean).join(" ") || "Auto" : "Auto";
+
+  // Solo se entrega si todos los trabajos están terminados.
+  const faltan = ots.filter((o) => o.estado !== "terminada");
+
+  async function entregar() {
+    setProcesando(true);
+    setAccionError(null);
+    const fecha_egreso = new Date().toISOString();
+    const { error: err } = await supabase.from("autos").update({ fecha_egreso }).eq("id", autoId);
+    setProcesando(false);
+    setModal(null);
+    if (err) {
+      setAccionError(err.message);
+      return;
+    }
+    olvidarCacheTaller();
+    setAuto((prev) => ({ ...prev, fecha_egreso }));
+  }
+
+  async function eliminarAuto() {
+    setProcesando(true);
+    setAccionError(null);
+    // Las OTs, eventos, checkpoints, fotos, repuestos y recomendaciones se
+    // borran solas con el auto (on delete cascade en la base).
+    const { error: err } = await supabase.from("autos").delete().eq("id", autoId);
+    if (err) {
+      setProcesando(false);
+      setModal(null);
+      setAccionError(err.message);
+      return;
+    }
+    olvidarCacheTaller();
+    cacheFichas.delete(autoId);
+    onEliminado();
+  }
 
   return (
     <div style={S.app}>
@@ -216,9 +256,79 @@ export default function FichaAuto({ autoId, onBack, onAbrirOt }) {
               recomendaciones={auto.recomendaciones || []}
               onChange={(recomendaciones) => setAuto((prev) => ({ ...prev, recomendaciones }))}
             />
+
+            {accionError && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
+
+            {!entregado && (
+              <button
+                style={{ ...S.btnPrimary, background: COLORS.green, marginBottom: 12 }}
+                onClick={() => setModal("entregar")}
+              >
+                ✓ Entregar auto
+              </button>
+            )}
+
+            <button style={S.btnPeligro} onClick={() => setModal("eliminar")}>
+              Eliminar auto
+            </button>
           </>
         )}
       </div>
+
+      {modal === "entregar" && faltan.length > 0 && (
+        <Modal title="Todavía no se puede entregar" onClose={() => setModal(null)}>
+          <p style={{ ...S.rowSub, whiteSpace: "normal", marginBottom: 10 }}>
+            {faltan.length === 1 ? "Falta terminar este trabajo:" : `Faltan terminar estos ${faltan.length} trabajos:`}
+          </p>
+          {faltan.map((o) => {
+            const info = ESTADO_OT[o.estado] || ESTADO_OT.en_espera;
+            return (
+              <div key={o.id} style={{ ...S.checkpointRow, gap: 10 }}>
+                <span style={{ ...S.rowTitle, flex: 1 }}>{o.titulo}</span>
+                <span style={{ ...S.badge(`${info.color}22`, info.color), marginTop: 0, flexShrink: 0 }}>
+                  {info.label}
+                </span>
+              </div>
+            );
+          })}
+          <button style={{ ...S.btnPrimary, marginTop: 16 }} onClick={() => setModal(null)}>Entendido</button>
+        </Modal>
+      )}
+
+      {modal === "entregar" && faltan.length === 0 && (
+        <Modal title="¿Entregar el auto?" onClose={() => !procesando && setModal(null)}>
+          <p style={{ ...S.rowSub, whiteSpace: "normal" }}>
+            Se guarda la fecha y hora de egreso (ahora) y el auto pasa a la lista de Entregados.
+          </p>
+          <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+            <button style={S.btnSecondary} onClick={() => setModal(null)} disabled={procesando}>Cancelar</button>
+            <button style={{ ...S.btnPrimary, background: COLORS.green }} onClick={entregar} disabled={procesando}>
+              {procesando ? "Guardando..." : "Sí, entregar"}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {modal === "eliminar" && (
+        <Modal title="¿Eliminar el auto?" onClose={() => !procesando && setModal(null)}>
+          <p style={{ ...S.rowSub, whiteSpace: "normal" }}>
+            Se va a borrar el auto {auto.patente?.toUpperCase()}
+            {ots.length === 0
+              ? " (no tiene órdenes de trabajo)"
+              : ` junto con ${ots.length === 1 ? "su orden de trabajo" : `sus ${ots.length} órdenes de trabajo`} (checkpoints, fotos, repuestos y tiempos)`}
+            {" "}y sus recomendaciones.
+          </p>
+          <p style={{ ...S.rowSub, whiteSpace: "normal", color: COLORS.danger, fontWeight: 700, marginTop: 8 }}>
+            No se puede deshacer.
+          </p>
+          <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+            <button style={S.btnSecondary} onClick={() => setModal(null)} disabled={procesando}>Cancelar</button>
+            <button style={{ ...S.btnPrimary, background: COLORS.danger }} onClick={eliminarAuto} disabled={procesando}>
+              {procesando ? "Eliminando..." : "Sí, eliminar"}
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {agregandoOt && (
         <OtFormModal

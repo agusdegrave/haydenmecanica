@@ -120,6 +120,7 @@ function AppInterna() {
         autoId={pantalla.autoId}
         onBack={volver}
         onAbrirOt={(otId) => navegarA({ nombre: "ot", autoId: pantalla.autoId, otId })}
+        onEliminado={volver}
       />
     );
   }
