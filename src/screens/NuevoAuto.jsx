@@ -1,62 +1,84 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabaseClient";
-import { S } from "../styles";
+import { S, COLORS } from "../styles";
 import { fmtMoney, totalOt } from "../lib/dinero";
+import { comprimirImagen } from "../lib/imagen";
+import { subirFotoAuto } from "../lib/fotoAuto";
+import { AUTO_VACIO, camposAuto } from "../lib/formAuto";
 import Header from "../components/Header";
+import FormAuto from "../components/FormAuto";
 import MontoInput from "../components/MontoInput";
-import SelectorOrigen from "../components/SelectorOrigen";
 
-const initial = {
-  patente: "",
-  marca: "",
-  modelo: "",
-  anio: "",
-  km_ingreso: "",
-  cliente_nombre: "",
-  cliente_telefono: "",
-  origen_id: null,
-  notas_ingreso: "",
-  titulo: "",
-  descripcion: "",
-  mano_obra: null,
-  repuestos_cobrados: null,
-};
+const TRABAJO_VACIO = { titulo: "", mano_obra: null, repuestos_cobrados: null };
+
+function trabajoVacio(t) {
+  return !t.titulo.trim() && t.mano_obra == null && t.repuestos_cobrados == null;
+}
 
 export default function NuevoAuto({ onCancel, onCreado }) {
-  const [form, setForm] = useState(initial);
+  const [form, setForm] = useState(AUTO_VACIO);
+  const [trabajos, setTrabajos] = useState([TRABAJO_VACIO]);
   const [guardando, setGuardando] = useState(false);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [error, setError] = useState(null);
 
-  function set(campo) {
-    return (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
+  function setTrabajo(i, campo, valor) {
+    setTrabajos((ts) => ts.map((t, j) => (j === i ? { ...t, [campo]: valor } : t)));
   }
+
+  function agregarTrabajo() {
+    setTrabajos((ts) => [...ts, TRABAJO_VACIO]);
+  }
+
+  function quitarTrabajo(i) {
+    setTrabajos((ts) => ts.filter((_, j) => j !== i));
+  }
+
+  const totalGeneral = trabajos.reduce((acc, t) => acc + (totalOt(t) ?? 0), 0);
 
   async function guardar(e) {
     e.preventDefault();
-    if (!form.patente.trim() || !form.titulo.trim()) {
-      setError("Patente y título de la orden son obligatorios.");
+    if (!form.patente.trim()) {
+      setError("La patente es obligatoria.");
+      return;
+    }
+    // Las filas que quedaron totalmente vacías se ignoran.
+    const cargados = trabajos.filter((t) => !trabajoVacio(t));
+    const sinTitulo = trabajos.findIndex((t) => !trabajoVacio(t) && !t.titulo.trim());
+    if (sinTitulo >= 0) {
+      setError(`Falta el título del trabajo ${sinTitulo + 1}.`);
+      return;
+    }
+    if (cargados.length === 0) {
+      setError("Cargá al menos un trabajo con su título.");
       return;
     }
     setGuardando(true);
     setError(null);
 
-    // El id se genera acá para no tener que pedirle a la base que devuelva la
-    // fila recién creada (una vuelta menos al servidor).
+    // El id se genera acá: sirve para la carpeta de la foto y evita pedirle
+    // a la base que devuelva la fila recién creada.
     const autoId = crypto.randomUUID();
+
+    let foto_url = null;
+    if (form.fotoArchivo) {
+      setSubiendoFoto(true);
+      try {
+        const blob = await (form.fotoComprimida || comprimirImagen(form.fotoArchivo));
+        foto_url = await subirFotoAuto(autoId, blob);
+      } catch (err) {
+        console.error("No se pudo subir la foto del auto", err);
+        setSubiendoFoto(false);
+        setGuardando(false);
+        setError("No se pudo subir la foto. Probá de nuevo, o tocá «Quitar» y guardá sin foto (se puede agregar después).");
+        return;
+      }
+      setSubiendoFoto(false);
+    }
+
     const { error: errAuto } = await supabase
       .from("autos")
-      .insert({
-        id: autoId,
-        patente: form.patente.toUpperCase().replace(/\s+/g, ""),
-        marca: form.marca.trim(),
-        modelo: form.modelo.trim(),
-        anio: form.anio ? Number(form.anio) : null,
-        km_ingreso: form.km_ingreso ? Number(form.km_ingreso) : null,
-        cliente_nombre: form.cliente_nombre.trim(),
-        cliente_telefono: form.cliente_telefono.trim(),
-        origen_id: form.origen_id,
-        notas_ingreso: form.notas_ingreso.trim(),
-      });
+      .insert({ id: autoId, ...camposAuto(form), foto_url });
 
     if (errAuto) {
       setError(errAuto.message);
@@ -64,18 +86,27 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       return;
     }
 
-    const { error: errOt } = await supabase.from("ordenes_trabajo").insert({
-      auto_id: autoId,
-      titulo: form.titulo.trim(),
-      descripcion: form.descripcion.trim(),
-      mano_obra: form.mano_obra,
-      repuestos_cobrados: form.repuestos_cobrados,
-      estado: "en_espera",
-    });
+    // Todas las OTs en un solo insert. created_at separado 1 ms entre cada una
+    // para que la ficha las muestre en el mismo orden en que se cargaron.
+    const t0 = Date.now();
+    const { error: errOt } = await supabase.from("ordenes_trabajo").insert(
+      cargados.map((t, i) => ({
+        auto_id: autoId,
+        titulo: t.titulo.trim(),
+        descripcion: "",
+        mano_obra: t.mano_obra,
+        repuestos_cobrados: t.repuestos_cobrados,
+        estado: "en_espera",
+        created_at: new Date(t0 + i).toISOString(),
+      }))
+    );
 
     if (errOt) {
-      setError(errOt.message);
+      // El auto ya quedó guardado: se va a su ficha y desde ahí se agregan
+      // los trabajos (así no se duplica el auto al reintentar).
+      console.error("No se pudieron guardar las órdenes de trabajo", errOt);
       setGuardando(false);
+      onCreado(autoId);
       return;
     }
 
@@ -88,88 +119,57 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       <Header title="Ingresar auto" onBack={onCancel} />
       <div style={S.page}>
         <form onSubmit={guardar}>
-          <p style={S.sectionTitle}>Datos del auto</p>
+          <FormAuto form={form} setForm={setForm} />
 
-          <div style={S.field}>
-            <label style={S.label}>Patente *</label>
-            <input style={S.input} value={form.patente} onChange={(e) => setForm((f) => ({ ...f, patente: e.target.value.toUpperCase().replace(/\s+/g, "") }))} autoCapitalize="characters" placeholder="AB123CD" />
-          </div>
+          <p style={S.sectionTitle}>Trabajos a realizar</p>
 
-          <div style={{ display: "flex", gap: 10 }}>
-            <div style={{ ...S.field, flex: 1 }}>
-              <label style={S.label}>Marca</label>
-              <input style={S.input} value={form.marca} onChange={set("marca")} placeholder="Ford" />
+          {trabajos.map((t, i) => (
+            <div key={i} style={{ ...S.card, cursor: "default", padding: 14 }}>
+              <div style={{ ...S.recoHead, marginBottom: 10 }}>
+                <span style={{ ...S.rowSub, margin: 0, fontWeight: 700 }}>Trabajo {i + 1}</span>
+                {trabajos.length > 1 && (
+                  <button type="button" style={{ ...S.linkBtn, color: COLORS.danger }} onClick={() => quitarTrabajo(i)}>
+                    ✕ Quitar
+                  </button>
+                )}
+              </div>
+
+              <div style={S.field}>
+                <label style={S.label}>Título{i === 0 ? " *" : ""}</label>
+                <input
+                  style={S.input}
+                  value={t.titulo}
+                  onChange={(e) => setTrabajo(i, "titulo", e.target.value)}
+                  placeholder={i === 0 ? "Cambio de enfriador de aceite" : "Service"}
+                />
+              </div>
+
+              <div style={{ display: "flex", gap: 10 }}>
+                <div style={{ ...S.field, flex: 1, minWidth: 0, marginBottom: 0 }}>
+                  <label style={S.label}>Mano de obra</label>
+                  <MontoInput value={t.mano_obra} onChange={(n) => setTrabajo(i, "mano_obra", n)} placeholder="150.000" />
+                </div>
+                <div style={{ ...S.field, flex: 1, minWidth: 0, marginBottom: 0 }}>
+                  <label style={S.label}>Repuestos</label>
+                  <MontoInput value={t.repuestos_cobrados} onChange={(n) => setTrabajo(i, "repuestos_cobrados", n)} placeholder="80.000" />
+                </div>
+              </div>
             </div>
-            <div style={{ ...S.field, flex: 1 }}>
-              <label style={S.label}>Modelo</label>
-              <input style={S.input} value={form.modelo} onChange={set("modelo")} placeholder="Focus" />
-            </div>
-          </div>
+          ))}
 
-          <div style={{ display: "flex", gap: 10 }}>
-            <div style={{ ...S.field, flex: 1 }}>
-              <label style={S.label}>Año</label>
-              <input style={S.input} type="number" inputMode="numeric" value={form.anio} onChange={set("anio")} placeholder="2018" />
-            </div>
-            <div style={{ ...S.field, flex: 1 }}>
-              <label style={S.label}>Km de ingreso</label>
-              <input style={S.input} type="number" inputMode="numeric" value={form.km_ingreso} onChange={set("km_ingreso")} placeholder="85000" />
-            </div>
-          </div>
-
-          <p style={S.sectionTitle}>Cliente</p>
-
-          <div style={S.field}>
-            <label style={S.label}>Nombre y apellido</label>
-            <input style={S.input} value={form.cliente_nombre} onChange={set("cliente_nombre")} placeholder="Juan Pérez" />
-          </div>
-
-          <div style={S.field}>
-            <label style={S.label}>Teléfono</label>
-            <input style={S.input} type="tel" inputMode="tel" value={form.cliente_telefono} onChange={set("cliente_telefono")} placeholder="11 2345 6789" />
-          </div>
-
-          <SelectorOrigen
-            value={form.origen_id}
-            onChange={(id) => setForm((f) => ({ ...f, origen_id: id }))}
-          />
-
-          <div style={S.field}>
-            <label style={S.label}>Notas de ingreso</label>
-            <textarea style={S.textarea} value={form.notas_ingreso} onChange={set("notas_ingreso")} placeholder="Rayón en puerta trasera, radio no funciona..." />
-          </div>
-
-          <p style={S.sectionTitle}>Orden de trabajo</p>
-
-          <div style={S.field}>
-            <label style={S.label}>Título *</label>
-            <input style={S.input} value={form.titulo} onChange={set("titulo")} placeholder="Cambio de embrague" />
-          </div>
-
-          <div style={S.field}>
-            <label style={S.label}>Descripción</label>
-            <textarea style={S.textarea} value={form.descripcion} onChange={set("descripcion")} placeholder="Detalle del trabajo a realizar..." />
-          </div>
-
-          <div style={S.field}>
-            <label style={S.label}>Mano de obra</label>
-            <MontoInput value={form.mano_obra} onChange={(n) => setForm((f) => ({ ...f, mano_obra: n }))} placeholder="150.000" />
-          </div>
-
-          <div style={S.field}>
-            <label style={S.label}>Repuestos cobrados</label>
-            <MontoInput value={form.repuestos_cobrados} onChange={(n) => setForm((f) => ({ ...f, repuestos_cobrados: n }))} placeholder="80.000" />
-          </div>
+          <button type="button" style={{ ...S.btnSecondary, marginBottom: 12 }} onClick={agregarTrabajo}>
+            + Agregar otro trabajo
+          </button>
 
           <div style={{ ...S.totalRow, marginBottom: 16 }}>
-            <span>Total</span>
-            <span>{fmtMoney(totalOt(form) ?? 0)}</span>
+            <span>Total general</span>
+            <span>{fmtMoney(totalGeneral)}</span>
           </div>
 
           {error && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{error}</p>}
 
           <button style={S.btnPrimary} type="submit" disabled={guardando}>
-            {guardando ? "Guardando..." : "Guardar"}
+            {subiendoFoto ? "Subiendo foto..." : guardando ? "Guardando..." : "Guardar"}
           </button>
         </form>
       </div>

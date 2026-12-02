@@ -3,6 +3,7 @@ import Taller from "./screens/Taller";
 import NuevoAuto from "./screens/NuevoAuto";
 import FichaAuto from "./screens/FichaAuto";
 import DetalleOt from "./screens/DetalleOt";
+import EditarAuto from "./screens/EditarAuto";
 import VistaCliente from "./screens/VistaCliente";
 import Login from "./screens/Login";
 import { useSession } from "./lib/useSession";
@@ -121,8 +122,13 @@ function AppInterna() {
         onBack={volver}
         onAbrirOt={(otId) => navegarA({ nombre: "ot", autoId: pantalla.autoId, otId })}
         onEliminado={volver}
+        onEditar={() => navegarA({ nombre: "editarAuto", autoId: pantalla.autoId })}
       />
     );
+  }
+
+  if (pantalla.nombre === "editarAuto") {
+    return <EditarAuto autoId={pantalla.autoId} onCancel={volver} onGuardado={volver} />;
   }
 
   if (pantalla.nombre === "ot") {

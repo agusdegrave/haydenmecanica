@@ -39,7 +39,7 @@ function Dato({ label, valor }) {
   );
 }
 
-export default function FichaAuto({ autoId, onBack, onAbrirOt, onEliminado }) {
+export default function FichaAuto({ autoId, onBack, onAbrirOt, onEliminado, onEditar }) {
   const [auto, setAuto] = useState(() => cacheFichas.get(autoId) || null);
   const [error, setError] = useState(null);
   const [agregandoOt, setAgregandoOt] = useState(false);
@@ -143,10 +143,10 @@ export default function FichaAuto({ autoId, onBack, onAbrirOt, onEliminado }) {
                 onClick={() => setFotoAmpliada(auto.foto_url)}
               />
             ) : (
-              <div style={{ ...S.fotoGrandeVacia, cursor: "default" }}>
+              <button type="button" style={S.fotoGrandeVacia} onClick={onEditar}>
                 <span style={{ fontSize: 44 }}>🚗</span>
-                <span>Sin foto</span>
-              </div>
+                <span>+ Agregar foto</span>
+              </button>
             )}
 
             <div style={S.card}>
@@ -172,6 +172,8 @@ export default function FichaAuto({ autoId, onBack, onAbrirOt, onEliminado }) {
                 <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 8 }}>Notas: {auto.notas_ingreso}</p>
               )}
             </div>
+
+            <button style={{ ...S.btnSecondary, marginBottom: 12 }} onClick={onEditar}>✎ Editar datos</button>
 
             <CompartirCliente token={ots[0]?.token_publico} auto={auto} />
 
