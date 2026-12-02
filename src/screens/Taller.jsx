@@ -2,46 +2,37 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
 import { useNow } from "../lib/useNow";
-import EstadoOtBadge from "../components/EstadoOtBadge";
 import Header from "../components/Header";
+import AutoCard from "../components/AutoCard";
 import PullIndicador from "../components/PullIndicador";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
+import { guardarCacheTaller, leerCacheTaller } from "../lib/cacheTaller";
 
-function ultimaOt(auto) {
-  const ots = auto.ordenes_trabajo || [];
-  if (ots.length === 0) return null;
-  return [...ots].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
-}
-
-function tieneRecomendacionUrgente(auto) {
-  return (auto.recomendaciones || []).some((r) => r.urgencia === "urgente" && !r.resuelta);
-}
-
-// Última lista cargada: al volver del detalle se muestra al instante y se
-// refresca por detrás, en vez de dejar la pantalla en "Cargando..." cada vez.
-let cacheAutos = null;
-
-// Solo las columnas que usa la lista (antes traía todo, incluidas las notas
-// de cada evento de cada OT de cada auto).
+// Solo las columnas que usa la lista. El estado general del auto sale del
+// estado de cada OT; para la lista no hacen falta los eventos.
 const SELECT_LISTA =
-  "id, patente, marca, modelo, cliente_nombre, created_at, " +
-  "ordenes_trabajo(id, titulo, estado, created_at, ot_eventos(tipo, created_at)), " +
+  "id, patente, marca, modelo, anio, color, foto_url, cliente_nombre, fecha_ingreso, fecha_egreso, created_at, " +
+  "ordenes_trabajo(id, titulo, estado, created_at), " +
   "recomendaciones(urgencia, resuelta)";
 
 function traerAutos() {
-  return supabase.from("autos").select(SELECT_LISTA).order("created_at", { ascending: false });
+  return supabase.from("autos").select(SELECT_LISTA).order("fecha_ingreso", { ascending: false });
 }
 
+// La pestaña elegida se recuerda al ir y volver de la ficha.
+let pestanaGuardada = "taller";
+
 export default function Taller({ onSelectAuto, onNuevoAuto, onLogout }) {
-  const [autos, setAutos] = useState(cacheAutos);
+  const [autos, setAutos] = useState(leerCacheTaller);
   const [error, setError] = useState(null);
+  const [pestana, setPestana] = useState(pestanaGuardada);
   const now = useNow();
 
   function aplicar({ data, error }) {
     if (error) setError(error.message);
     else {
       setError(null);
-      cacheAutos = data;
+      guardarCacheTaller(data);
       setAutos(data);
     }
   }
@@ -54,40 +45,46 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout }) {
 
   const pull = usePullToRefresh(async () => aplicar(await traerAutos()));
 
+  function elegirPestana(p) {
+    pestanaGuardada = p;
+    setPestana(p);
+  }
+
+  const enTaller = (autos || []).filter((a) => !a.fecha_egreso);
+  const entregados = (autos || [])
+    .filter((a) => a.fecha_egreso)
+    .sort((a, b) => new Date(b.fecha_egreso) - new Date(a.fecha_egreso));
+  const lista = pestana === "taller" ? enTaller : entregados;
+
   return (
     <div style={S.app}>
       <Header title="Autos en el taller" subtitle="Hayden Mecánica" onLogout={onLogout} />
       <PullIndicador {...pull} />
       <div style={S.page}>
+        <div style={S.tabs}>
+          <button style={S.tab(pestana === "taller")} onClick={() => elegirPestana("taller")}>
+            En el taller{autos ? ` (${enTaller.length})` : ""}
+          </button>
+          <button style={S.tab(pestana === "entregados")} onClick={() => elegirPestana("entregados")}>
+            Entregados{autos ? ` (${entregados.length})` : ""}
+          </button>
+        </div>
+
         {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
 
         {!error && autos === null && (
           <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
         )}
 
-        {autos && autos.length === 0 && (
+        {autos && lista.length === 0 && (
           <div style={S.emptyState}>
-            <p>No hay autos cargados todavía.</p>
+            <p>{pestana === "taller" ? "No hay autos en el taller." : "Todavía no se entregó ningún auto."}</p>
           </div>
         )}
 
-        {autos && autos.map((auto) => {
-          const ot = ultimaOt(auto);
-          return (
-            <button key={auto.id} style={{ ...S.card, position: "relative" }} onClick={() => onSelectAuto(auto.id)}>
-              {tieneRecomendacionUrgente(auto) && <span style={S.alertaDot} />}
-              <div style={S.cardRow}>
-                <div style={S.patenteBadge}>{auto.patente?.toUpperCase()}</div>
-                <div style={S.cardBody}>
-                  <p style={S.rowTitle}>{auto.marca} {auto.modelo}</p>
-                  <p style={S.rowSub}>{ot ? ot.titulo : "Sin orden de trabajo"}</p>
-                  <p style={S.rowMeta}>{auto.cliente_nombre}</p>
-                  <EstadoOtBadge ot={ot} now={now} />
-                </div>
-              </div>
-            </button>
-          );
-        })}
+        {lista.map((auto) => (
+          <AutoCard key={auto.id} auto={auto} now={now} onClick={() => onSelectAuto(auto.id)} />
+        ))}
       </div>
 
       <div style={S.fabBar}>

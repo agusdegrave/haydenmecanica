@@ -20,6 +20,25 @@ export function formatDuracion(ms) {
   return `${min}m`;
 }
 
+// Tiempo que un auto lleva en el taller: "3 días 4 h", "5 h 20 min", "12 min".
+export function formatEstadia(ms) {
+  if (!ms || ms < 0) ms = 0;
+  const totalMin = Math.floor(ms / 60000);
+  const dias = Math.floor(totalMin / 1440);
+  const horas = Math.floor((totalMin % 1440) / 60);
+  const min = totalMin % 60;
+
+  if (dias > 0) return `${dias} ${dias === 1 ? "día" : "días"} ${horas} h`;
+  if (horas > 0) return `${horas} h ${min} min`;
+  return `${min} min`;
+}
+
+// Fecha y hora (DD/MM HH:MM) para ingreso y egreso del auto.
+export function fmtFechaHora(fechaISO) {
+  if (!fechaISO) return "-";
+  return `${fmtFecha(fechaISO)} ${fmtHora(fechaISO)}`;
+}
+
 // HH:MM:SS para el cronómetro grande.
 export function fmtHHMMSS(ms) {
   if (!ms || ms < 0) ms = 0;
