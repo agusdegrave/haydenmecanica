@@ -22,17 +22,23 @@ function replaceHistory(state) {
 function AppInterna() {
   const session = useSession();
   const [pantalla, setPantalla] = useState(HOME);
+  // Aviso para la ficha recién creada (ej.: "no se pudo subir la foto"). No va
+  // al historial: se muestra una sola vez.
+  const [avisoFicha, setAvisoFicha] = useState(null);
 
   useEffect(() => {
     replaceHistory(HOME);
-    const onPop = (e) => setPantalla(e.state || HOME);
+    const onPop = (e) => {
+      setAvisoFicha(null);
+      setPantalla(e.state || HOME);
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  // Swipe-atrÃ¡s propio desde el borde izquierdo: reemplaza el gesto nativo de
+  // Swipe-atrás propio desde el borde izquierdo: reemplaza el gesto nativo de
   // iOS (que en una PWA standalone recarga la app entera en vez de navegar).
-  // Dispara el mismo window.history.back() que usa el botÃ³n "Volver".
+  // Dispara el mismo window.history.back() que usa el botón "Volver".
   // Mismo enfoque que en Peritajes Titus.
   useEffect(() => {
     let sx = null, sy = null, edge = false;
@@ -75,6 +81,7 @@ function AppInterna() {
   }, []);
 
   function navegarA(nuevaPantalla) {
+    setAvisoFicha(null);
     setPantalla(nuevaPantalla);
     pushHistory(nuevaPantalla);
   }
@@ -108,7 +115,10 @@ function AppInterna() {
     return (
       <NuevoAuto
         onCancel={volver}
-        onCreado={(autoId) => reemplazarPantalla({ nombre: "ficha", autoId })}
+        onCreado={(autoId, aviso) => {
+          setAvisoFicha(aviso ? { autoId, texto: aviso } : null);
+          reemplazarPantalla({ nombre: "ficha", autoId });
+        }}
       />
     );
   }
@@ -119,6 +129,8 @@ function AppInterna() {
       <FichaAuto
         key={pantalla.autoId}
         autoId={pantalla.autoId}
+        aviso={avisoFicha?.autoId === pantalla.autoId ? avisoFicha.texto : null}
+        onCerrarAviso={() => setAvisoFicha(null)}
         onBack={volver}
         onAbrirOt={(otId) => navegarA({ nombre: "ot", autoId: pantalla.autoId, otId })}
         onEliminado={volver}
@@ -144,8 +156,8 @@ function AppInterna() {
   );
 }
 
-// La vista pÃºblica (/c/:token) es una pantalla aparte, sin login, sin el
-// historial ni el swipe-atrÃ¡s de la app interna: no tiene a dÃ³nde volver.
+// La vista pública (/c/:token) es una pantalla aparte, sin login, sin el
+// historial ni el swipe-atrás de la app interna: no tiene a dónde volver.
 export default function App() {
   const match = window.location.pathname.match(/^\/c\/([^/]+)\/?$/);
   if (match) return <VistaCliente token={match[1]} />;

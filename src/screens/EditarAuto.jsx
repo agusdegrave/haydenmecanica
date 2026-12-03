@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
-import { comprimirImagen } from "../lib/imagen";
-import { subirFotoAuto } from "../lib/fotoAuto";
+import { conLimite, LIMITE_FOTO_MS } from "../lib/imagen";
+import { guardarFotoAuto } from "../lib/fotoAuto";
 import { camposAuto, formDesdeAuto } from "../lib/formAuto";
 import Header from "../components/Header";
 import FormAuto from "../components/FormAuto";
@@ -11,8 +11,8 @@ import FormAuto from "../components/FormAuto";
 export default function EditarAuto({ autoId, onCancel, onGuardado }) {
   const [form, setForm] = useState(null);
   const [errorCarga, setErrorCarga] = useState(null);
-  const [guardando, setGuardando] = useState(false);
-  const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const [paso, setPaso] = useState(null); // "datos" | "foto" | null
+  const enCurso = useRef(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -32,36 +32,49 @@ export default function EditarAuto({ autoId, onCancel, onGuardado }) {
 
   async function guardar(e) {
     e.preventDefault();
+    // Un solo guardado a la vez (un doble toque no dispara dos).
+    if (enCurso.current) return;
     if (!form.patente.trim()) {
       setError("La patente es obligatoria.");
       return;
     }
-    setGuardando(true);
+    enCurso.current = true;
+    setPaso("datos");
     setError(null);
 
-    const cambios = camposAuto(form);
-
-    if (form.fotoArchivo) {
-      setSubiendoFoto(true);
-      try {
-        const blob = await (form.fotoComprimida || comprimirImagen(form.fotoArchivo));
-        cambios.foto_url = await subirFotoAuto(autoId, blob);
-      } catch (err) {
-        console.error("No se pudo subir la foto del auto", err);
-        setSubiendoFoto(false);
-        setGuardando(false);
-        setError("No se pudo subir la foto. Probá de nuevo, o tocá «Quitar» para guardar el resto sin cambiar la foto.");
-        return;
-      }
-      setSubiendoFoto(false);
+    // 1) Primero los datos: quedan guardados aunque la foto falle.
+    let err;
+    try {
+      ({ error: err } = await conLimite(
+        supabase.from("autos").update(camposAuto(form)).eq("id", autoId),
+        LIMITE_FOTO_MS,
+        "No se pudo guardar: la conexión está tardando demasiado. Probá de nuevo."
+      ));
+    } catch (e2) {
+      err = e2;
     }
-
-    const { error: err } = await supabase.from("autos").update(cambios).eq("id", autoId);
-    setGuardando(false);
     if (err) {
       setError(err.message);
+      setPaso(null);
+      enCurso.current = false;
       return;
     }
+
+    // 2) Después la foto nueva, si hay. Con límite de tiempo en cada paso.
+    if (form.fotoArchivo) {
+      setPaso("foto");
+      try {
+        const foto_url = await guardarFotoAuto(autoId, form);
+        setForm((f) => ({ ...f, foto_url, fotoArchivo: null, fotoComprimida: null }));
+      } catch (e3) {
+        console.error("No se pudo subir la foto del auto", e3);
+        setError("Los datos se guardaron, pero no se pudo subir la foto. Tocá «Guardar cambios» para reintentar.");
+        setPaso(null);
+        enCurso.current = false;
+        return;
+      }
+    }
+
     onGuardado();
   }
 
@@ -80,8 +93,8 @@ export default function EditarAuto({ autoId, onCancel, onGuardado }) {
 
             {error && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{error}</p>}
 
-            <button style={S.btnPrimary} type="submit" disabled={guardando}>
-              {subiendoFoto ? "Subiendo foto..." : guardando ? "Guardando..." : "Guardar cambios"}
+            <button style={S.btnPrimary} type="submit" disabled={paso !== null}>
+              {paso === "foto" ? "Subiendo foto..." : paso === "datos" ? "Guardando datos..." : "Guardar cambios"}
             </button>
           </form>
         )}

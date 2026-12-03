@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S, COLORS } from "../styles";
 import { fmtMoney, totalOt } from "../lib/dinero";
-import { comprimirImagen } from "../lib/imagen";
-import { subirFotoAuto } from "../lib/fotoAuto";
+import { guardarFotoAuto } from "../lib/fotoAuto";
+import { conLimite, LIMITE_FOTO_MS } from "../lib/imagen";
 import { AUTO_VACIO, camposAuto } from "../lib/formAuto";
 import Header from "../components/Header";
 import FormAuto from "../components/FormAuto";
@@ -18,8 +18,9 @@ function trabajoVacio(t) {
 export default function NuevoAuto({ onCancel, onCreado }) {
   const [form, setForm] = useState(AUTO_VACIO);
   const [trabajos, setTrabajos] = useState([TRABAJO_VACIO]);
-  const [guardando, setGuardando] = useState(false);
-  const [subiendoFoto, setSubiendoFoto] = useState(false);
+  const [paso, setPaso] = useState(null); // "auto" | "foto" | null
+  const enCurso = useRef(false);
+  const autoIdRef = useRef(null);
   const [error, setError] = useState(null);
 
   function setTrabajo(i, campo, valor) {
@@ -38,6 +39,8 @@ export default function NuevoAuto({ onCancel, onCreado }) {
 
   async function guardar(e) {
     e.preventDefault();
+    // Un solo guardado a la vez: un doble toque no carga el auto repetido.
+    if (enCurso.current) return;
     if (!form.patente.trim()) {
       setError("La patente es obligatoria.");
       return;
@@ -53,65 +56,79 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       setError("Cargá al menos un trabajo con su título.");
       return;
     }
-    setGuardando(true);
+    enCurso.current = true;
+    setPaso("auto");
     setError(null);
 
-    // El id se genera acá: sirve para la carpeta de la foto y evita pedirle
-    // a la base que devuelva la fila recién creada.
-    const autoId = crypto.randomUUID();
+    // El id se genera una sola vez por pantalla: sirve para la carpeta de la
+    // foto y hace que reintentar no duplique el auto (si el primer intento sí
+    // llegó a la base, el segundo choca con el mismo id y se sigue de largo).
+    if (!autoIdRef.current) autoIdRef.current = crypto.randomUUID();
+    const autoId = autoIdRef.current;
 
-    let foto_url = null;
+    // 1) Primero el auto (sin foto): lo importante queda guardado sí o sí.
+    let errAuto;
+    try {
+      ({ error: errAuto } = await conLimite(
+        supabase.from("autos").insert({ id: autoId, ...camposAuto(form) }),
+        LIMITE_FOTO_MS,
+        "No se pudo guardar: la conexión está tardando demasiado. Probá de nuevo."
+      ));
+    } catch (err) {
+      errAuto = err;
+    }
+    const yaEstaba = errAuto?.code === "23505"; // el intento anterior sí se guardó
+
+    if (errAuto && !yaEstaba) {
+      setError(errAuto.message);
+      setPaso(null);
+      enCurso.current = false;
+      return;
+    }
+
+    // 2) Sus trabajos, todos en un solo insert. created_at separado 1 ms entre
+    // cada uno para que la ficha los muestre en el orden en que se cargaron.
+    const avisos = [];
+    const t0 = Date.now();
+    let errOt;
+    try {
+      ({ error: errOt } = await conLimite(
+        supabase.from("ordenes_trabajo").insert(
+          cargados.map((t, i) => ({
+            auto_id: autoId,
+            titulo: t.titulo.trim(),
+            descripcion: "",
+            mano_obra: t.mano_obra,
+            repuestos_cobrados: t.repuestos_cobrados,
+            estado: "en_espera",
+            created_at: new Date(t0 + i).toISOString(),
+          }))
+        ),
+        LIMITE_FOTO_MS,
+        "tardó demasiado"
+      ));
+    } catch (err) {
+      errOt = err;
+    }
+    if (errOt) {
+      // El auto ya quedó guardado: los trabajos se agregan desde la ficha
+      // (así no se duplica el auto al reintentar).
+      console.error("No se pudieron guardar las órdenes de trabajo", errOt);
+      avisos.push("Puede que no se hayan guardado los trabajos: revisá la lista y agregá los que falten.");
+    }
+
+    // 3) Recién ahora la foto. Si falla o tarda demasiado, el auto queda igual.
     if (form.fotoArchivo) {
-      setSubiendoFoto(true);
+      setPaso("foto");
       try {
-        const blob = await (form.fotoComprimida || comprimirImagen(form.fotoArchivo));
-        foto_url = await subirFotoAuto(autoId, blob);
+        await guardarFotoAuto(autoId, form);
       } catch (err) {
         console.error("No se pudo subir la foto del auto", err);
-        setSubiendoFoto(false);
-        setGuardando(false);
-        setError("No se pudo subir la foto. Probá de nuevo, o tocá «Quitar» y guardá sin foto (se puede agregar después).");
-        return;
+        avisos.push("No se pudo subir la foto, reintentá desde Editar datos.");
       }
-      setSubiendoFoto(false);
     }
 
-    const { error: errAuto } = await supabase
-      .from("autos")
-      .insert({ id: autoId, ...camposAuto(form), foto_url });
-
-    if (errAuto) {
-      setError(errAuto.message);
-      setGuardando(false);
-      return;
-    }
-
-    // Todas las OTs en un solo insert. created_at separado 1 ms entre cada una
-    // para que la ficha las muestre en el mismo orden en que se cargaron.
-    const t0 = Date.now();
-    const { error: errOt } = await supabase.from("ordenes_trabajo").insert(
-      cargados.map((t, i) => ({
-        auto_id: autoId,
-        titulo: t.titulo.trim(),
-        descripcion: "",
-        mano_obra: t.mano_obra,
-        repuestos_cobrados: t.repuestos_cobrados,
-        estado: "en_espera",
-        created_at: new Date(t0 + i).toISOString(),
-      }))
-    );
-
-    if (errOt) {
-      // El auto ya quedó guardado: se va a su ficha y desde ahí se agregan
-      // los trabajos (así no se duplica el auto al reintentar).
-      console.error("No se pudieron guardar las órdenes de trabajo", errOt);
-      setGuardando(false);
-      onCreado(autoId);
-      return;
-    }
-
-    setGuardando(false);
-    onCreado(autoId);
+    onCreado(autoId, avisos.join(" ") || null);
   }
 
   return (
@@ -168,8 +185,8 @@ export default function NuevoAuto({ onCancel, onCreado }) {
 
           {error && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{error}</p>}
 
-          <button style={S.btnPrimary} type="submit" disabled={guardando}>
-            {subiendoFoto ? "Subiendo foto..." : guardando ? "Guardando..." : "Guardar"}
+          <button style={S.btnPrimary} type="submit" disabled={paso !== null}>
+            {paso === "foto" ? "Subiendo foto..." : paso === "auto" ? "Guardando auto..." : "Guardar"}
           </button>
         </form>
       </div>

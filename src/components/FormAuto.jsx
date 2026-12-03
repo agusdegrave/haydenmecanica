@@ -9,11 +9,23 @@ import SelectorOrigen from "./SelectorOrigen";
 // iniciales y el armado de la fila están en src/lib/formAuto.js.
 
 function FotoAuto({ form, setForm }) {
-  // Vista previa de la foto nueva (URL temporal del navegador). Se crea al
-  // elegirla y se libera al cambiarla, quitarla o salir de la pantalla.
+  // Vista previa de la foto nueva, hecha con la versión YA comprimida: así el
+  // celular decodifica la foto original una sola vez (las fotos del iPhone
+  // pesan mucho y dos copias a la vez pueden trabarlo). Se libera al
+  // cambiarla, quitarla o salir de la pantalla.
   const [preview, setPreview] = useState(null);
+  const [procesando, setProcesando] = useState(false);
+  const [errorFoto, setErrorFoto] = useState(null);
   const previewRef = useRef(null);
-  useEffect(() => () => { if (previewRef.current) URL.revokeObjectURL(previewRef.current); }, []);
+  const actual = useRef(null); // la última foto elegida (las anteriores se ignoran)
+  const montado = useRef(true);
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    };
+  }, []);
 
   function cambiarPreview(url) {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
@@ -21,20 +33,41 @@ function FotoAuto({ form, setForm }) {
     setPreview(url);
   }
 
-  const mostrar = (form.fotoArchivo && preview) || form.foto_url;
+  const mostrar = (form.fotoArchivo && preview) || (!form.fotoArchivo && form.foto_url);
 
   function elegir(e) {
     const file = e.target.files?.[0] || null;
     e.target.value = "";
     if (!file) return;
+    actual.current = file;
+    // Se comprime ya (con límite de tiempo), mientras se completa el resto.
     const comprimida = comprimirImagen(file);
-    comprimida.catch(() => {}); // si falla, se avisa al guardar
-    cambiarPreview(URL.createObjectURL(file));
+    cambiarPreview(null);
+    setErrorFoto(null);
+    setProcesando(true);
     setForm((f) => ({ ...f, fotoArchivo: file, fotoComprimida: comprimida }));
+    comprimida.then(
+      (blob) => {
+        if (!montado.current || actual.current !== file) return;
+        cambiarPreview(URL.createObjectURL(blob));
+        setProcesando(false);
+      },
+      (err) => {
+        if (!montado.current || actual.current !== file) return;
+        console.error("No se pudo procesar la foto", err);
+        actual.current = null;
+        setProcesando(false);
+        setErrorFoto(`${err.message} Probá con otra foto.`);
+        setForm((f) => ({ ...f, fotoArchivo: null, fotoComprimida: null }));
+      }
+    );
   }
 
   function quitarNueva() {
+    actual.current = null;
     cambiarPreview(null);
+    setProcesando(false);
+    setErrorFoto(null);
     setForm((f) => ({ ...f, fotoArchivo: null, fotoComprimida: null }));
   }
 
@@ -42,15 +75,20 @@ function FotoAuto({ form, setForm }) {
     <div style={S.field}>
       <label style={S.label}>Foto del auto (opcional)</label>
       <input id="input-foto-auto" type="file" accept="image/*" onChange={elegir} style={{ display: "none" }} />
-      {mostrar ? (
+      {procesando ? (
+        <div style={{ ...S.fotoGrandeVacia, cursor: "default", marginBottom: 8 }}>
+          <span>Procesando foto...</span>
+        </div>
+      ) : mostrar ? (
         <img src={mostrar} alt="Foto del auto" style={{ ...S.fotoGrande, cursor: "default", marginBottom: 8 }} />
       ) : null}
+      {errorFoto && <p style={{ color: "#EF4444", fontSize: 14, margin: "0 0 8px" }}>{errorFoto}</p>}
       <div style={{ display: "flex", gap: 10 }}>
         <label
           htmlFor="input-foto-auto"
           style={{ ...S.btnSecondary, display: "block", textAlign: "center", boxSizing: "border-box", flex: 1 }}
         >
-          {mostrar ? "📷 Cambiar foto" : "📷 Agregar foto"}
+          {mostrar || procesando ? "📷 Cambiar foto" : "📷 Agregar foto"}
         </label>
         {form.fotoArchivo && (
           <button type="button" style={{ ...S.btnSecondary, width: "auto", color: "#A3A3A3", borderColor: "#333" }} onClick={quitarNueva}>

@@ -39,7 +39,7 @@ function Dato({ label, valor }) {
   );
 }
 
-export default function FichaAuto({ autoId, onBack, onAbrirOt, onEliminado, onEditar }) {
+export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbrirOt, onEliminado, onEditar }) {
   const [auto, setAuto] = useState(() => cacheFichas.get(autoId) || null);
   const [error, setError] = useState(null);
   const [agregandoOt, setAgregandoOt] = useState(false);
@@ -129,6 +129,14 @@ export default function FichaAuto({ autoId, onBack, onAbrirOt, onEliminado, onEd
       <PullIndicador {...pull} />
       <div style={S.page}>
         {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
+        {aviso && (
+          <div style={S.aviso}>
+            <span style={{ flex: 1, minWidth: 0 }}>⚠ {aviso}</span>
+            <button type="button" style={S.avisoCerrar} onClick={onCerrarAviso} aria-label="Cerrar aviso">
+              ✕
+            </button>
+          </div>
+        )}
         {!error && !auto && (
           <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
         )}
