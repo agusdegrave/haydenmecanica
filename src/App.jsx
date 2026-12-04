@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import Taller from "./screens/Taller";
-import NuevoAuto from "./screens/NuevoAuto";
 import FichaAuto from "./screens/FichaAuto";
 import DetalleOt from "./screens/DetalleOt";
 import EditarAuto from "./screens/EditarAuto";
@@ -18,6 +17,7 @@ import { S } from "./styles";
 // El peritaje (con el generador de PDF) se descarga recién cuando se abre.
 const Peritaje = lazy(() => import("./screens/Peritaje"));
 const Gastos = lazy(() => import("./screens/Gastos"));
+const NuevoAuto = lazy(() => import("./screens/NuevoAuto"));
 
 const CARGANDO = (
   <div style={S.app}>
@@ -144,13 +144,15 @@ function AppInterna() {
 
   if (pantalla.nombre === "nuevoAuto") {
     return conAviso(
-      <NuevoAuto
-        onCancel={volver}
-        onCreado={(autoId, aviso) => {
-          setAvisoFicha(aviso ? { autoId, texto: aviso } : null);
-          reemplazarPantalla({ nombre: "ficha", autoId });
-        }}
-      />
+      <Suspense fallback={CARGANDO}>
+        <NuevoAuto
+          onCancel={volver}
+          onCreado={(autoId, aviso) => {
+            setAvisoFicha(aviso ? { autoId, texto: aviso } : null);
+            reemplazarPantalla({ nombre: "ficha", autoId });
+          }}
+        />
+      </Suspense>
     );
   }
 

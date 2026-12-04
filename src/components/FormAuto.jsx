@@ -109,7 +109,9 @@ function useSet(setForm) {
 
 // Datos del auto + foto. Con fotoObligatoria (ingreso) la foto es la del
 // frente: es la de la card y también la foto "frente" del peritaje.
-export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObligatoria = false }) {
+// avisoPatente / avisoKm: renglones opcionales debajo de esos campos (los usa
+// "Ingresar auto" para los autos que vuelven).
+export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObligatoria = false, avisoPatente = null, avisoKm = null }) {
   const set = useSet(setForm);
 
   return (
@@ -125,6 +127,7 @@ export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObl
           autoCapitalize="characters"
           placeholder="AB123CD"
         />
+        {avisoPatente}
       </div>
 
       <div style={{ display: "flex", gap: 10 }}>
@@ -152,6 +155,7 @@ export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObl
       <div style={S.field}>
         <label style={S.label}>Km de ingreso</label>
         <input style={S.input} type="number" inputMode="numeric" value={form.km_ingreso} onChange={set("km_ingreso")} placeholder="85000" />
+        {avisoKm}
       </div>
 
       <SelectorOrigen
