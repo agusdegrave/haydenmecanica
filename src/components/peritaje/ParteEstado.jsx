@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { S, COLORS } from "../../styles";
 import {
@@ -7,7 +8,7 @@ import {
   KM_PROXIMO_SERVICE,
   claveItem,
 } from "../../lib/checklistPeritaje";
-import { BotonFoto, Opciones } from "./Piezas";
+import { BotonesChicos, DetalleItemModal, FilaItem, LineaProblema, Opciones } from "./Piezas";
 import { OPCIONES_CRISTAL, OPCIONES_SINO, OPCIONES_SINO_INVERTIDO } from "../../lib/opcionesPeritaje";
 import DaniosCarroceria from "./DaniosCarroceria";
 
@@ -58,6 +59,94 @@ function FotoGeneral({ g, foto, subiendo, onArchivo, onVer, soloLectura }) {
       <label htmlFor={id} style={{ ...S.fotoTile, borderStyle: foto ? "solid" : "dashed", borderColor: foto ? COLORS.cardBorder : COLORS.accent }}>
         {contenido}
       </label>
+    </>
+  );
+}
+
+// Un ítem de la pantalla 1 en UN renglón: nombre + botones chicos a la
+// derecha (Sí / No, Bien / Con detalle, − n +). Si tiene un detalle, debajo
+// va la línea "📷 nota" que se toca para cargar foto y nota.
+function ItemEntrada({ def, fila, cambiar, subiendo, onFoto, verFoto }) {
+  const [detalleAbierto, setDetalleAbierto] = useState(false);
+
+  if (def.tipo === "numero") {
+    const n = fila?.numero ?? null;
+    return (
+      <FilaItem
+        nombre={`${def.label} *`}
+        derecha={
+          <>
+            <button type="button" style={S.botonChico(false)} onClick={() => cambiar({ numero: Math.max(0, (n ?? 1) - 1) })} aria-label="Uno menos">
+              −
+            </button>
+            <span style={{ ...S.botonChico(n != null, COLORS.accent), cursor: "default" }}>{n ?? "-"}</span>
+            <button type="button" style={S.botonChico(false)} onClick={() => cambiar({ numero: (n ?? 0) + 1 })} aria-label="Uno más">
+              +
+            </button>
+          </>
+        }
+      />
+    );
+  }
+
+  if (def.tipo === "texto") {
+    return (
+      <div style={S.itemBloque}>
+        <label style={S.label}>{def.label}</label>
+        <input
+          style={S.input}
+          value={fila?.nota || ""}
+          onChange={(e) => cambiar({ nota: e.target.value })}
+          placeholder="Anteojos de sol, cargador..."
+        />
+      </div>
+    );
+  }
+
+  const cristal = def.tipo === "cristal";
+  const base = cristal ? OPCIONES_CRISTAL : def.siPideFoto ? OPCIONES_SINO_INVERTIDO : OPCIONES_SINO;
+  const opciones = base.map((op) => ({
+    valor: op.valor,
+    letra: op.label,
+    color: op.color,
+    ancho: cristal ? "auto" : undefined,
+  }));
+  const conDetalle = (cristal && fila?.valor === "regular") || (def.siPideFoto && fila?.valor === "si");
+  const nota = fila?.nota?.trim();
+  const falta = conDetalle && (!fila?.foto_url || (def.siPideFoto && !nota));
+  const texto = !conDetalle
+    ? null
+    : !fila?.foto_url
+      ? `📷 Falta la foto${nota ? ` · ${nota}` : ""}`
+      : `📷 ${nota || (def.siPideFoto ? "Falta qué tiene y dónde" : "Agregar detalle")}`;
+
+  function elegir(v) {
+    cambiar({ valor: v });
+    const pasaADetalle = (cristal && v === "regular") || (def.siPideFoto && v === "si");
+    if (pasaADetalle && !conDetalle && !fila?.foto_url) setDetalleAbierto(true);
+  }
+
+  return (
+    <>
+      <FilaItem
+        nombre={def.label}
+        derecha={<BotonesChicos opciones={opciones} valor={fila?.valor} onElegir={elegir} />}
+        debajo={texto && <LineaProblema color={COLORS.amber} texto={texto} falta={falta} onTocar={() => setDetalleAbierto(true)} />}
+      />
+      {detalleAbierto && (
+        <DetalleItemModal
+          titulo={def.label}
+          conFoto
+          fotoUrl={fila?.foto_url}
+          subiendo={subiendo}
+          onFoto={onFoto}
+          nota={fila?.nota}
+          onNota={(t) => cambiar({ nota: t })}
+          placeholder={def.siPideFoto ? "Qué tiene y dónde *" : "Detalle (opcional)"}
+          onVer={verFoto}
+          onClose={() => setDetalleAbierto(false)}
+        />
+      )}
     </>
   );
 }
@@ -114,74 +203,17 @@ export default function ParteEstado({ ctx }) {
   }
 
   function renderItem(sec, def) {
-    const fila = filaDe(sec, def);
     const clave = claveItem(sec.id, def.id);
-
-    if (def.tipo === "numero") {
-      const n = fila?.numero ?? null;
-      return (
-        <div key={clave} style={S.itemBloque}>
-          <div style={S.itemCabecera}>
-            <span style={{ ...S.rowTitle, flex: 1 }}>{def.label} *</span>
-          </div>
-          <div style={S.opcionesFila(3)}>
-            <button type="button" style={S.opcion(false, COLORS.accent)} onClick={() => cambiar(sec, def, { numero: Math.max(0, (n ?? 1) - 1) })}>
-              −
-            </button>
-            <div style={{ ...S.opcion(n != null, COLORS.accent), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 }}>
-              {n ?? "-"}
-            </div>
-            <button type="button" style={S.opcion(false, COLORS.accent)} onClick={() => cambiar(sec, def, { numero: (n ?? 0) + 1 })}>
-              +
-            </button>
-          </div>
-        </div>
-      );
-    }
-
-    if (def.tipo === "texto") {
-      return (
-        <div key={clave} style={S.itemBloque}>
-          <label style={S.label}>{def.label}</label>
-          <input
-            style={S.input}
-            value={fila?.nota || ""}
-            onChange={(e) => cambiar(sec, def, { nota: e.target.value })}
-            placeholder="Anteojos de sol, cargador..."
-          />
-        </div>
-      );
-    }
-
-    const opciones =
-      def.tipo === "cristal" ? OPCIONES_CRISTAL : def.siPideFoto ? OPCIONES_SINO_INVERTIDO : OPCIONES_SINO;
-    const conDetalle = (def.tipo === "cristal" && fila?.valor === "regular") || (def.siPideFoto && fila?.valor === "si");
-
     return (
-      <div key={clave} style={S.itemBloque}>
-        <div style={S.itemCabecera}>
-          <span style={{ ...S.rowTitle, flex: 1 }}>{def.label}</span>
-        </div>
-        <Opciones opciones={opciones} valor={fila?.valor} onElegir={(v) => cambiar(sec, def, { valor: v })} />
-        {conDetalle && (
-          <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
-            <BotonFoto
-              url={fila?.foto_url}
-              subiendo={subiendo[clave]}
-              requerida
-              texto="Foto"
-              onArchivo={(file) => fotoItem(sec, def, file)}
-              onVer={verFoto}
-            />
-            <input
-              style={S.input}
-              value={fila?.nota || ""}
-              onChange={(e) => cambiar(sec, def, { nota: e.target.value })}
-              placeholder={def.siPideFoto ? "Qué tiene y dónde *" : "Detalle (opcional)"}
-            />
-          </div>
-        )}
-      </div>
+      <ItemEntrada
+        key={clave}
+        def={def}
+        fila={filaDe(sec, def)}
+        cambiar={(cambios) => cambiar(sec, def, cambios)}
+        subiendo={subiendo[clave]}
+        onFoto={(file) => fotoItem(sec, def, file)}
+        verFoto={verFoto}
+      />
     );
   }
 
@@ -239,7 +271,7 @@ export default function ParteEstado({ ctx }) {
 
       {PARTE_A.map((sec) => (
         <div key={sec.id} style={S.card}>
-          <p style={{ ...S.sectionTitle, marginBottom: 0 }}>{sec.titulo}</p>
+          <p style={{ ...S.sectionTitle, marginBottom: 4 }}>{sec.titulo}</p>
           {sec.items.map((def) => renderItem(sec, def))}
         </div>
       ))}

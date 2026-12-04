@@ -1,8 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import Taller from "./screens/Taller";
 import FichaAuto from "./screens/FichaAuto";
-import DetalleOt from "./screens/DetalleOt";
-import EditarAuto from "./screens/EditarAuto";
 import VistaCliente from "./screens/VistaCliente";
 import Login from "./screens/Login";
 import Proximamente from "./screens/Proximamente";
@@ -18,6 +16,8 @@ import { S } from "./styles";
 const Peritaje = lazy(() => import("./screens/Peritaje"));
 const Gastos = lazy(() => import("./screens/Gastos"));
 const NuevoAuto = lazy(() => import("./screens/NuevoAuto"));
+const DetalleOt = lazy(() => import("./screens/DetalleOt"));
+const EditarAuto = lazy(() => import("./screens/EditarAuto"));
 
 const CARGANDO = (
   <div style={S.app}>
@@ -176,7 +176,11 @@ function AppInterna() {
   }
 
   if (pantalla.nombre === "editarAuto") {
-    return conAviso(<EditarAuto autoId={pantalla.autoId} onCancel={volver} onGuardado={volver} />);
+    return conAviso(
+      <Suspense fallback={CARGANDO}>
+        <EditarAuto autoId={pantalla.autoId} onCancel={volver} onGuardado={volver} />
+      </Suspense>
+    );
   }
 
   // Cada pantalla del peritaje (1, 2, 3) va al historial: "Volver" y el
@@ -198,7 +202,11 @@ function AppInterna() {
   }
 
   if (pantalla.nombre === "ot") {
-    return conAviso(<DetalleOt key={pantalla.otId} otId={pantalla.otId} onBack={volver} onEliminada={volver} />);
+    return conAviso(
+      <Suspense fallback={CARGANDO}>
+        <DetalleOt key={pantalla.otId} otId={pantalla.otId} onBack={volver} onEliminada={volver} />
+      </Suspense>
+    );
   }
 
   // Pestañas principales (con la barra de abajo). Cambiar de pestaña no suma

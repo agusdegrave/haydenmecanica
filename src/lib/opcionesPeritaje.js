@@ -29,3 +29,6 @@ export const OPCIONES_DIAG = [
   { valor: "bien", label: "Sin fallos", color: COLORS.green },
   { valor: "regular", label: "Con fallos", color: COLORS.amber },
 ];
+
+// Letra de cada columna de la Parte B (botones chicos y encabezado).
+export const LETRA = { bien: "B", regular: "R", mal: "M", no_aplica: "N/A" };

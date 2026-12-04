@@ -1,5 +1,7 @@
 import { useId } from "react";
 import { S, COLORS } from "../../styles";
+import Modal from "../Modal";
+import { LETRA } from "../../lib/opcionesPeritaje";
 
 // Piezas chicas de las pantallas del peritaje.
 
@@ -89,5 +91,90 @@ export function Faltantes({ lista }) {
       ))}
       {lista.length > 8 && <span style={{ ...S.rowSub, color: COLORS.amber, margin: 0 }}>… y {lista.length - 8} más</span>}
     </div>
+  );
+}
+
+// ── Formato compacto (como Peritajes Titus) ─────────────────────────────────
+// Cada ítem en UN renglón: nombre a la izquierda y botones chicos a la
+// derecha. Si el ítem tiene un problema, debajo va una línea chica en el
+// color del estado (📷 + nota) que se toca para cargar foto y nota.
+
+// Renglón: izquierda (nombre), derecha (inputs y botones), debajo (opcional).
+export function FilaItem({ nombre, hecho, derecha, debajo }) {
+  return (
+    <div style={S.filaItem}>
+      <div style={S.filaItemLinea}>
+        {hecho !== undefined && (
+          <span style={{ color: hecho ? COLORS.green : COLORS.textFaint, fontWeight: 800, flexShrink: 0, fontSize: 13 }}>
+            {hecho ? "✓" : "○"}
+          </span>
+        )}
+        <span style={S.filaItemNombre}>{nombre}</span>
+        <div style={S.filaItemDerecha}>{derecha}</div>
+      </div>
+      {debajo}
+    </div>
+  );
+}
+
+// Botones chicos. opciones: [{ valor, letra, color, ancho? } | null] (null =
+// hueco, para que las columnas queden alineadas con el encabezado).
+// Tocar la opción ya elegida no la borra.
+export function BotonesChicos({ opciones, valor, onElegir }) {
+  return opciones.map((op, i) =>
+    op ? (
+      <button
+        key={op.valor}
+        type="button"
+        title={op.titulo}
+        style={S.botonChico(valor === op.valor, op.color, op.ancho)}
+        onClick={() => valor !== op.valor && onElegir(op.valor)}
+      >
+        {op.letra}
+      </button>
+    ) : (
+      <span key={`hueco-${i}`} style={S.botonHueco} />
+    )
+  );
+}
+
+// Encabezado de columnas de una sección (B R M N/A), alineado con los botones.
+export function EncabezadoColumnas({ columnas }) {
+  return (
+    <div style={{ ...S.filaItemLinea, padding: "8px 0 2px" }}>
+      <span style={{ flex: 1 }} />
+      {columnas.map((c) => (
+        <span key={c} style={S.columnaEncabezado}>{LETRA[c]}</span>
+      ))}
+    </div>
+  );
+}
+
+// Línea chica debajo de un ítem con problema: "📷 Raspones".
+export function LineaProblema({ color, texto, falta, onTocar }) {
+  return (
+    <button type="button" style={S.lineaProblema(falta ? COLORS.danger : color)} onClick={onTocar}>
+      {texto}
+    </button>
+  );
+}
+
+// Cuadro para cargar foto y nota de un ítem con problema. Se guarda solo
+// (cada cambio va al guardado automático).
+export function DetalleItemModal({ titulo, conFoto, fotoUrl, subiendo, onFoto, nota, onNota, placeholder, onVer, onClose }) {
+  return (
+    <Modal title={titulo} onClose={onClose}>
+      {conFoto && (
+        <div style={{ marginBottom: 12 }}>
+          <BotonFoto url={fotoUrl} subiendo={subiendo} requerida onArchivo={onFoto} onVer={onVer} />
+        </div>
+      )}
+      <div style={S.field}>
+        <input style={S.input} value={nota || ""} onChange={(e) => onNota(e.target.value)} placeholder={placeholder} />
+      </div>
+      <button type="button" style={S.btnPrimary} onClick={onClose}>
+        Listo
+      </button>
+    </Modal>
   );
 }

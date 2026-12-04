@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { S, COLORS } from "../../styles";
-import { PARTE_B, claveItem, itemRespondido, pideFoto, progresoB, RE_MMAA } from "../../lib/checklistPeritaje";
-import { OPCIONES_DIAG, OPCIONES_ESTADO } from "../../lib/opcionesPeritaje";
-import { BotonFoto, Opciones } from "./Piezas";
+import { PARTE_B, VALOR_INFO, claveItem, itemRespondido, pideFoto, progresoB, RE_MMAA } from "../../lib/checklistPeritaje";
+import { LETRA, OPCIONES_DIAG, OPCIONES_ESTADO } from "../../lib/opcionesPeritaje";
+import { BotonesChicos, DetalleItemModal, EncabezadoColumnas, FilaItem, LineaProblema } from "./Piezas";
 
-// Pantalla 2 del peritaje: revisión técnica. Cada ítem: Bien / Regular /
-// Mal / No aplica (algunos con % o un número). Regular y Mal piden foto
-// (obligatoria) y nota (opcional). Se guarda solo con cada toque.
+// Pantalla 2 del peritaje: revisión técnica. Cada ítem en UN renglón: nombre
+// y botones chicos B / R / M / N/A (algunos con % o un número antes). Regular
+// y Mal piden foto (obligatoria) y nota (opcional): se cargan tocando la línea
+// de debajo. Se guarda solo con cada toque.
 
 // "05/27": se agrega la barra sola y solo se aceptan números.
 function formatearMmaa(texto) {
@@ -13,8 +15,24 @@ function formatearMmaa(texto) {
   return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
 }
 
-function ItemRevision({ sec, def, fila, ctx }) {
+// Columnas (B R M N/A) que usa cada tipo de ítem.
+function columnasDe(def) {
+  if (def.tipo === "diag") return ["bien", "regular"];
+  if (def.tipo === "mmaa") return ["no_aplica"];
+  return ["bien", "regular", "mal", "no_aplica"];
+}
+
+const ORDEN_COLUMNAS = ["bien", "regular", "mal", "no_aplica"];
+
+// Columnas de una sección: las que use algún ítem, en orden.
+function columnasSeccion(sec) {
+  const usadas = new Set(sec.items.flatMap(columnasDe));
+  return ORDEN_COLUMNAS.filter((c) => usadas.has(c));
+}
+
+function ItemRevision({ sec, def, fila, ctx, columnas }) {
   const { setItem, subiendo, subir, verFoto } = ctx;
+  const [detalleAbierto, setDetalleAbierto] = useState(false);
   const clave = claveItem(sec.id, def.id);
   const cambiar = (cambios) => setItem(sec.id, def.id, cambios);
   const hecho = itemRespondido(def, fila);
@@ -24,95 +42,132 @@ function ItemRevision({ sec, def, fila, ctx }) {
     if (url) cambiar({ foto_url: url });
   }
 
-  const cabecera = (
-    <div style={S.itemCabecera}>
-      <span style={{ color: hecho ? COLORS.green : COLORS.textFaint, fontWeight: 800, flexShrink: 0 }}>{hecho ? "✓" : "○"}</span>
-      <span style={{ ...S.rowTitle, flex: 1 }}>{def.label}</span>
-    </div>
-  );
+  // Botones en las columnas de la sección (huecos donde el ítem no tiene esa opción).
+  const propias = columnasDe(def);
+  const etiquetas = def.tipo === "diag" ? OPCIONES_DIAG : OPCIONES_ESTADO;
+  const opciones = columnas.map((c) => {
+    if (!propias.includes(c)) return null;
+    const op = etiquetas.find((o) => o.valor === c) || OPCIONES_ESTADO.find((o) => o.valor === c);
+    return { valor: c, letra: LETRA[c], color: op.color, titulo: op.label };
+  });
 
   if (def.tipo === "mmaa") {
     const noAplica = fila?.valor === "no_aplica";
     const nota = noAplica ? "" : fila?.nota || "";
     const invalido = nota.length === 5 && !RE_MMAA.test(nota);
     return (
-      <div style={S.itemBloque}>
-        {cabecera}
-        <div style={{ display: "flex", gap: 6 }}>
-          <input
-            style={{ ...S.input, flex: 2, minWidth: 0, borderColor: invalido ? COLORS.danger : COLORS.inputBorder }}
-            inputMode="numeric"
-            value={nota}
-            onChange={(e) => cambiar({ nota: formatearMmaa(e.target.value), valor: null })}
-            placeholder="MM/AA"
-          />
-          <button type="button" style={{ ...S.opcion(noAplica, COLORS.textFaint), flex: 1 }} onClick={() => cambiar({ valor: "no_aplica", nota: null })}>
-            No aplica
-          </button>
-        </div>
-        {invalido && <p style={{ ...S.rowMeta, color: COLORS.danger }}>Mes entre 01 y 12</p>}
-      </div>
+      <FilaItem
+        nombre={def.label}
+        hecho={hecho}
+        derecha={
+          <>
+            <input
+              style={{ ...S.inputChico, width: 66, borderColor: invalido ? COLORS.danger : COLORS.inputBorder }}
+              inputMode="numeric"
+              value={nota}
+              onChange={(e) => cambiar({ nota: formatearMmaa(e.target.value), valor: null })}
+              placeholder="MM/AA"
+            />
+            <BotonesChicos opciones={opciones} valor={fila?.valor} onElegir={() => cambiar({ valor: "no_aplica", nota: null })} />
+          </>
+        }
+        debajo={invalido && <p style={{ ...S.rowMeta, color: COLORS.danger, margin: "4px 0 0" }}>Mes entre 01 y 12</p>}
+      />
     );
   }
 
-  const opciones = def.tipo === "diag" ? OPCIONES_DIAG : OPCIONES_ESTADO;
   const problema = fila?.valor === "regular" || fila?.valor === "mal";
+  const conFoto = pideFoto(def, fila);
+  const color = VALOR_INFO[fila?.valor]?.color;
+  const nota = fila?.nota?.trim();
+
+  // Al pasar a R o M sin foto, se abre directo el cuadro de foto y nota.
+  function elegir(v) {
+    const antesProblema = problema;
+    cambiar({ valor: v });
+    const ahoraProblema = v === "regular" || v === "mal";
+    const necesitaFoto = def.tipo !== "diag";
+    if (ahoraProblema && !antesProblema && (necesitaFoto ? !fila?.foto_url : !nota)) setDetalleAbierto(true);
+  }
+
+  let textoLinea = null;
+  let falta = false;
+  if (problema) {
+    if (def.tipo === "diag") {
+      falta = !nota;
+      textoLinea = nota ? `✎ ${nota}` : "✎ Faltan los códigos de falla";
+    } else if (conFoto && !fila?.foto_url) {
+      falta = true;
+      textoLinea = `📷 Falta la foto${nota ? ` · ${nota}` : ""}`;
+    } else {
+      textoLinea = `📷 ${nota || "Agregar nota"}`;
+    }
+  }
+
+  const extra =
+    def.extra && fila?.valor !== "no_aplica" ? (
+      def.extra === "pct" ? (
+        <input
+          style={S.inputChico}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={100}
+          value={fila?.porcentaje ?? ""}
+          onChange={(e) => {
+            const t = e.target.value;
+            cambiar({ porcentaje: t === "" ? null : Math.min(100, Math.max(0, Math.round(Number(t)))) });
+          }}
+          placeholder="%"
+          aria-label="Estado %"
+        />
+      ) : (
+        <input
+          style={S.inputChico}
+          type="text"
+          inputMode="decimal"
+          value={fila?.numero != null ? String(fila.numero).replace(".", ",") : ""}
+          onChange={(e) => {
+            const t = e.target.value.replace(",", ".").replace(/[^\d.]/g, "");
+            // Se guarda como número, pero se deja escribir "12," sin que se borre la coma.
+            cambiar({ numero: t === "" || t === "." ? null : t.endsWith(".") ? t : Number(t) });
+          }}
+          placeholder={def.extra.unidad}
+          aria-label={def.extra.unidad === "V" ? "Voltios" : def.extra.unidad}
+        />
+      )
+    ) : null;
 
   return (
-    <div style={S.itemBloque}>
-      {cabecera}
-      <Opciones opciones={opciones} valor={fila?.valor} onElegir={(v) => cambiar({ valor: v })} />
-
-      {def.extra && fila?.valor !== "no_aplica" && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
-          <span style={{ ...S.label, margin: 0, flexShrink: 0 }}>
-            {def.extra === "pct" ? "Estado %" : def.extra.unidad === "V" ? "Voltios" : def.extra.unidad}
-          </span>
-          {def.extra === "pct" ? (
-            <input
-              style={{ ...S.input, flex: 1, minWidth: 0 }}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={100}
-              value={fila?.porcentaje ?? ""}
-              onChange={(e) => {
-                const t = e.target.value;
-                cambiar({ porcentaje: t === "" ? null : Math.min(100, Math.max(0, Math.round(Number(t)))) });
-              }}
-              placeholder="0 a 100"
-            />
-          ) : (
-            <input
-              style={{ ...S.input, flex: 1, minWidth: 0 }}
-              type="text"
-              inputMode="decimal"
-              value={fila?.numero != null ? String(fila.numero).replace(".", ",") : ""}
-              onChange={(e) => {
-                const t = e.target.value.replace(",", ".").replace(/[^\d.]/g, "");
-                // Se guarda como número, pero se deja escribir "12," sin que se borre la coma.
-                cambiar({ numero: t === "" || t === "." ? null : t.endsWith(".") ? t : Number(t) });
-              }}
-              placeholder={def.extra.unidad === "V" ? "13,8" : "32"}
-            />
-          )}
-        </div>
+    <>
+      <FilaItem
+        nombre={def.label}
+        hecho={hecho}
+        derecha={
+          <>
+            {extra}
+            <BotonesChicos opciones={opciones} valor={fila?.valor} onElegir={elegir} />
+          </>
+        }
+        debajo={
+          textoLinea && <LineaProblema color={color} texto={textoLinea} falta={falta} onTocar={() => setDetalleAbierto(true)} />
+        }
+      />
+      {detalleAbierto && (
+        <DetalleItemModal
+          titulo={def.label}
+          conFoto={def.tipo !== "diag"}
+          fotoUrl={fila?.foto_url}
+          subiendo={subiendo[clave]}
+          onFoto={foto}
+          nota={fila?.nota}
+          onNota={(t) => cambiar({ nota: t })}
+          placeholder={def.tipo === "diag" ? "Códigos de falla *" : "Qué tiene (ej. Raspones)"}
+          onVer={verFoto}
+          onClose={() => setDetalleAbierto(false)}
+        />
       )}
-
-      {problema && (
-        <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
-          {pideFoto(def, fila) && (
-            <BotonFoto url={fila?.foto_url} subiendo={subiendo[clave]} requerida onArchivo={foto} onVer={verFoto} />
-          )}
-          <input
-            style={S.input}
-            value={fila?.nota || ""}
-            onChange={(e) => cambiar({ nota: e.target.value })}
-            placeholder={def.tipo === "diag" ? "Códigos de falla *" : "Nota (opcional)"}
-          />
-        </div>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -157,8 +212,16 @@ export default function ParteRevision({ ctx }) {
                 {todaNoAplica ? "✓ No tiene GNC (no aplica)" : "No tiene GNC → No aplica todo"}
               </button>
             )}
+            <EncabezadoColumnas columnas={columnasSeccion(sec)} />
             {sec.items.map((def) => (
-              <ItemRevision key={def.id} sec={sec} def={def} fila={items[claveItem(sec.id, def.id)]} ctx={ctx} />
+              <ItemRevision
+                key={def.id}
+                sec={sec}
+                def={def}
+                fila={items[claveItem(sec.id, def.id)]}
+                ctx={ctx}
+                columnas={columnasSeccion(sec)}
+              />
             ))}
           </div>
         );
