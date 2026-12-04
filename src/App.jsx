@@ -169,6 +169,8 @@ function AppInterna() {
         onEliminado={volver}
         onEditar={() => navegarA({ nombre: "editarAuto", autoId: pantalla.autoId })}
         onPeritaje={() => navegarA({ nombre: "peritaje", autoId: pantalla.autoId, paso: 1 })}
+        onAbrirVisita={(autoId) => navegarA({ nombre: "ficha", autoId, soloLectura: true })}
+        soloLectura={Boolean(pantalla.soloLectura)}
       />
     );
   }

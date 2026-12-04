@@ -5,6 +5,7 @@ import { useNow } from "../lib/useNow";
 import { fmtMoney, gastosDeOt, repuestosAbsorbidos, repuestosCobrados, totalAuto, totalOt } from "../lib/dinero";
 import { SELECT_GASTO } from "../lib/gastos";
 import Repuestos from "../components/Repuestos";
+import VisitasAnteriores from "../components/VisitasAnteriores";
 import { formatDuracion, formatEstadia, fmtFechaHora, tiempoTrabajadoNeto } from "../lib/tiempo";
 import { ESTADO_OT, estadoAuto, msEnTaller, otsOrdenadas } from "../lib/estadoAuto";
 import Header from "../components/Header";
@@ -45,7 +46,9 @@ function Dato({ label, valor }) {
   );
 }
 
-export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbrirOt, onEliminado, onEditar, onPeritaje }) {
+// soloLectura: se abrió desde "Visitas anteriores"; si ese ingreso ya se
+// entregó, la ficha solo se mira (no se edita nada).
+export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbrirOt, onEliminado, onEditar, onPeritaje, onAbrirVisita, soloLectura: desdeVisitas = false }) {
   const [auto, setAuto] = useState(() => cacheFichas.get(autoId) || null);
   const [error, setError] = useState(null);
   const [agregandoOt, setAgregandoOt] = useState(false);
@@ -81,6 +84,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
   const ots = auto ? otsOrdenadas(auto) : [];
   const estado = auto ? estadoAuto(auto) : null;
   const entregado = Boolean(auto?.fecha_egreso);
+  const soloLectura = desdeVisitas && entregado;
   const peritaje = peritajeDe(auto);
   const firmado = peritaje?.estado === "firmado";
 
@@ -151,6 +155,12 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
 
         {auto && (
           <>
+            {soloLectura && (
+              <div style={{ ...S.aviso, marginBottom: 12 }}>
+                <span style={{ flex: 1, minWidth: 0 }}>Visita anterior (ya entregado): solo lectura.</span>
+              </div>
+            )}
+
             {auto.foto_url ? (
               <img
                 src={auto.foto_url}
@@ -159,9 +169,9 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                 onClick={() => setFotoAmpliada(auto.foto_url)}
               />
             ) : (
-              <button type="button" style={S.fotoGrandeVacia} onClick={onEditar}>
+              <button type="button" style={S.fotoGrandeVacia} onClick={soloLectura ? undefined : onEditar}>
                 <span style={{ fontSize: 44 }}>🚗</span>
-                <span>+ Agregar foto</span>
+                <span>{soloLectura ? "Sin foto" : "+ Agregar foto"}</span>
               </button>
             )}
 
@@ -207,12 +217,16 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                   {peritaje && <span style={{ ...S.rowMeta, margin: 0 }}>empezado, sin firmar</span>}
                 </div>
               )}
-              <button style={firmado ? S.btnSecondary : S.btnPrimary} onClick={onPeritaje}>
-                {firmado ? "Ver peritaje" : peritaje ? "Seguir peritaje" : "Hacer peritaje"}
-              </button>
+              {(firmado || !soloLectura) && (
+                <button style={firmado ? S.btnSecondary : S.btnPrimary} onClick={onPeritaje}>
+                  {firmado ? "Ver peritaje" : peritaje ? "Seguir peritaje" : "Hacer peritaje"}
+                </button>
+              )}
             </div>
 
-            <button style={{ ...S.btnSecondary, marginBottom: 12 }} onClick={onEditar}>✎ Editar datos</button>
+            {!soloLectura && (
+              <button style={{ ...S.btnSecondary, marginBottom: 12 }} onClick={onEditar}>✎ Editar datos</button>
+            )}
 
             <CompartirCliente token={ots[0]?.token_publico} auto={auto} />
 
@@ -227,7 +241,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                 return (
                   <button
                     key={ot.id}
-                    onClick={() => onAbrirOt(ot.id)}
+                    onClick={soloLectura ? undefined : () => onAbrirOt(ot.id)}
                     style={{
                       ...S.checkpointRow,
                       width: "100%",
@@ -235,7 +249,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                       border: "none",
                       borderBottom: `1px solid ${COLORS.cardBorder}`,
                       textAlign: "left",
-                      cursor: "pointer",
+                      cursor: soloLectura ? "default" : "pointer",
                       fontFamily: "inherit",
                       padding: "12px 0",
                     }}
@@ -254,7 +268,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                         )}
                       </div>
                     </div>
-                    <span style={{ color: COLORS.textFaint, fontSize: 22, flexShrink: 0 }}>›</span>
+                    {!soloLectura && <span style={{ color: COLORS.textFaint, fontSize: 22, flexShrink: 0 }}>›</span>}
                   </button>
                 );
               })}
@@ -270,6 +284,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               gastos={gastos}
               preset={{ tipo: "asignado", auto_id: auto.id, patente: auto.patente, ordenes_trabajo_auto: ots }}
               onCambio={cargar}
+              soloLectura={soloLectura}
             />
 
             <div style={S.card}>
@@ -302,7 +317,10 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               autoId={auto.id}
               recomendaciones={auto.recomendaciones || []}
               onChange={(recomendaciones) => setAuto((prev) => ({ ...prev, recomendaciones }))}
+              soloLectura={soloLectura}
             />
+
+            <VisitasAnteriores autoId={auto.id} patente={auto.patente} onAbrir={onAbrirVisita} />
 
             {accionError && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
 
@@ -315,9 +333,11 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               </button>
             )}
 
-            <button style={S.btnPeligro} onClick={() => setModal("eliminar")}>
-              Eliminar auto
-            </button>
+            {!soloLectura && (
+              <button style={S.btnPeligro} onClick={() => setModal("eliminar")}>
+                Eliminar auto
+              </button>
+            )}
           </>
         )}
       </div>

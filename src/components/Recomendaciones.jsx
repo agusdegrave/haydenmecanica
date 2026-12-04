@@ -11,7 +11,7 @@ const URGENCIA_INFO = {
   sugerido: { label: "Sugerido", color: COLORS.textDim },
 };
 
-export default function Recomendaciones({ autoId, recomendaciones, onChange }) {
+export default function Recomendaciones({ autoId, recomendaciones, onChange, soloLectura = false }) {
   const [agregando, setAgregando] = useState(false);
 
   const pendientes = recomendaciones
@@ -49,14 +49,16 @@ export default function Recomendaciones({ autoId, recomendaciones, onChange }) {
               <span style={S.rowMeta}>{fmtFecha(r.created_at)}</span>
             </div>
             <p style={S.recoTexto}>{r.texto}</p>
-            <button style={S.linkBtn} onClick={() => resolver(r)}>✓ Marcar resuelta</button>
+            {!soloLectura && <button style={S.linkBtn} onClick={() => resolver(r)}>✓ Marcar resuelta</button>}
           </div>
         );
       })}
 
-      <button style={{ ...S.btnSecondary, marginTop: 14 }} onClick={() => setAgregando(true)}>
-        + Agregar recomendación
-      </button>
+      {!soloLectura && (
+        <button style={{ ...S.btnSecondary, marginTop: 14 }} onClick={() => setAgregando(true)}>
+          + Agregar recomendación
+        </button>
+      )}
 
       {agregando && (
         <AgregarRecomendacionModal
