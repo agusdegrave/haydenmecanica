@@ -137,3 +137,31 @@ export async function sincronizarRecomendaciones(peritajeId, autoId) {
     if (errRes) throw errRes;
   }
 }
+
+// Arma el PDF, lo sube y lo anota en el peritaje. Devuelve { blob, pdf_url }.
+export async function generarYSubirPdf({ auto, peritaje, items, fotos, firmaDataUrl }) {
+  const { generarPdfPeritaje } = await import("./pdfPeritaje");
+  const blob = await generarPdfPeritaje({ auto, peritaje, items, fotos, firmaDataUrl });
+  const nombre = `peritaje-${(auto.patente || "auto").toUpperCase()}`;
+  const pdf_url = await subirArchivoPeritaje(peritaje.id, blob, nombre, "pdf", "application/pdf");
+  const { error } = await conLimite(
+    supabase.from("peritajes").update({ pdf_url }).eq("id", peritaje.id),
+    LIMITE_FOTO_MS,
+    "La conexión está tardando demasiado."
+  );
+  if (error) throw error;
+  return { blob, pdf_url };
+}
+
+// Imagen pública (ej. la firma guardada) → data URL, para volver a armar el PDF.
+export async function dataUrlDe(url) {
+  const r = await conLimite(fetch(url), LIMITE_FOTO_MS, "La firma tardó demasiado en bajarse.");
+  if (!r.ok) throw new Error("No se pudo bajar la firma");
+  const blob = await r.blob();
+  return new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = () => resolve(lector.result);
+    lector.onerror = () => reject(new Error("No se pudo leer la firma"));
+    lector.readAsDataURL(blob);
+  });
+}

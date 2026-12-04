@@ -9,6 +9,8 @@ import Lightbox from "../components/Lightbox";
 import { EstadoGuardado, Faltantes } from "../components/peritaje/Piezas";
 import ParteEstado from "../components/peritaje/ParteEstado";
 import ParteRevision from "../components/peritaje/ParteRevision";
+import ParteFirma from "../components/peritaje/ParteFirma";
+import VerPeritaje from "../components/peritaje/VerPeritaje";
 import { faltantesParteA, faltantesParteB } from "../lib/validarPeritaje";
 
 // Peritaje de entrada del auto, en 3 pantallas:
@@ -28,6 +30,8 @@ export default function Peritaje({ autoId, paso, onPaso, onBack }) {
   const [peritaje, setPeritaje] = useState(null);
   const [error, setError] = useState(null);
   const [intento, setIntento] = useState(0);
+  const [pdfBlob, setPdfBlob] = useState(null); // el PDF recién firmado, para compartirlo al toque
+  const [fotoAmpliada, setFotoAmpliada] = useState(null);
 
   useEffect(() => {
     let activo = true;
@@ -62,9 +66,24 @@ export default function Peritaje({ autoId, paso, onPaso, onBack }) {
         {!error && !peritaje && (
           <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
         )}
-        {peritaje && (
-          <EditorPeritaje key={peritaje.id} auto={auto} inicial={peritaje} paso={paso} onPaso={onPaso} />
+        {peritaje?.estado === "firmado" && (
+          <VerPeritaje auto={auto} peritaje={peritaje} pdfBlobInicial={pdfBlob} verFoto={setFotoAmpliada} />
         )}
+        {peritaje && peritaje.estado !== "firmado" && (
+          <EditorPeritaje
+            key={peritaje.id}
+            auto={auto}
+            inicial={peritaje}
+            paso={paso}
+            onPaso={onPaso}
+            onFirmado={(p, blob) => {
+              setPdfBlob(blob);
+              setPeritaje(p);
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
+        <Lightbox url={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
       </div>
     </div>
   );
@@ -82,7 +101,7 @@ function estadoInicial(p) {
   return { items, campos };
 }
 
-function EditorPeritaje({ auto, inicial, paso, onPaso }) {
+function EditorPeritaje({ auto, inicial, paso, onPaso, onFirmado }) {
   const [peritaje] = useState(inicial);
   const [{ items, campos }, setDatos] = useState(() => estadoInicial(inicial));
   // Copia al día de los ítems: una foto que termina de subir no pisa lo que
@@ -193,7 +212,6 @@ function EditorPeritaje({ auto, inicial, paso, onPaso }) {
       </div>
       <EstadoGuardado estado={estado} />
 
-      {errorPaso && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{errorPaso}</p>}
 
       {errorFoto && (
         <div style={S.aviso}>
@@ -225,7 +243,14 @@ function EditorPeritaje({ auto, inicial, paso, onPaso }) {
         </>
       )}
 
-      {pasoActual === 3 && <p style={S.rowMeta}>Firma: en preparación.</p>}
+      {pasoActual === 3 && (
+        <ParteFirma
+          ctx={ctx}
+          faltantes={[...faltanA, ...faltantesParteB(items)]}
+          guardarYa={guardarYa}
+          onFirmado={onFirmado}
+        />
+      )}
 
       <Lightbox url={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
     </>

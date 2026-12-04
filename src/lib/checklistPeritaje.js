@@ -298,7 +298,7 @@ export function textoValor(def, fila) {
 
 // "20%" / "12,6 V" / "" para los ítems con dato extra.
 export function textoExtra(def, fila) {
-  if (!fila || !def.extra) return "";
+  if (!fila || !def.extra || fila.valor === "no_aplica") return "";
   if (def.extra === "pct") return fila.porcentaje != null ? `${fila.porcentaje}%` : "";
   return fila.numero != null ? `${String(fila.numero).replace(".", ",")} ${def.extra.unidad}` : "";
 }

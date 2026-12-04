@@ -118,3 +118,12 @@ export function computeTramos(eventos = [], ahora = Date.now()) {
 export function tiempoTrabajadoNeto(eventos = [], ahora = Date.now()) {
   return computeTramos(eventos, ahora).trabajo;
 }
+
+// dd/mm/aaaa hh:mm (hora argentina, mismo truco de UTC-3 a mano) para la
+// firma del peritaje y su PDF.
+export function fmtFechaHoraLarga(fechaISO) {
+  if (!fechaISO) return "-";
+  const d = new Date(new Date(fechaISO).getTime() - 3 * 60 * 60 * 1000);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
