@@ -17,6 +17,7 @@ import { S } from "./styles";
 
 // El peritaje (con el generador de PDF) se descarga recién cuando se abre.
 const Peritaje = lazy(() => import("./screens/Peritaje"));
+const Gastos = lazy(() => import("./screens/Gastos"));
 
 const CARGANDO = (
   <div style={S.app}>
@@ -201,7 +202,11 @@ function AppInterna() {
   const pestana = ["gastos", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
   return conAviso(
     <>
-      {pestana === "gastos" && <Proximamente titulo="Gastos" />}
+      {pestana === "gastos" && (
+        <Suspense fallback={CARGANDO}>
+          <Gastos />
+        </Suspense>
+      )}
       {pestana === "finanzas" && <Proximamente titulo="Finanzas" />}
       {pestana === "taller" && (
         <Taller

@@ -815,6 +815,42 @@ export const S = {
     fontFamily: "inherit",
     whiteSpace: "nowrap",
   },
+  // Renglón de la lista de gastos (una sola línea de título + una de detalle).
+  filaGasto: {
+    display: "flex",
+    alignItems: "center",
+    gap: 12,
+    width: "100%",
+    padding: "12px 0",
+    background: "transparent",
+    border: "none",
+    borderBottom: `1px solid ${COLORS.cardBorder}`,
+    textAlign: "left",
+    cursor: "pointer",
+    fontFamily: "inherit",
+  },
+  // Conceptos ya usados, debajo del campo Concepto (formulario de gasto).
+  sugerencias: {
+    marginTop: 6,
+    background: COLORS.inputBg,
+    border: `1px solid ${COLORS.inputBorder}`,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  sugerencia: {
+    display: "block",
+    width: "100%",
+    textAlign: "left",
+    padding: "12px 14px",
+    background: "transparent",
+    border: "none",
+    borderBottom: `1px solid ${COLORS.cardBorder}`,
+    color: COLORS.text,
+    fontSize: 15,
+    fontFamily: "inherit",
+    cursor: "pointer",
+    ...ellipsis,
+  },
   // Renglón "Hay una versión nueva" dentro del encabezado (ver Header.jsx).
   avisoVersion: {
     flexBasis: "100%",
