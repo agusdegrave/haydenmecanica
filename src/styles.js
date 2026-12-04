@@ -815,6 +815,21 @@ export const S = {
     fontFamily: "inherit",
     whiteSpace: "nowrap",
   },
+  // Renglón "Hay una versión nueva" dentro del encabezado (ver Header.jsx).
+  avisoVersion: {
+    flexBasis: "100%",
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    minWidth: 0,
+    background: `${COLORS.accent}1f`,
+    border: `1px solid ${COLORS.accent}66`,
+    borderRadius: 12,
+    padding: "8px 8px 8px 12px",
+    color: COLORS.text,
+    fontSize: 13.5,
+    fontWeight: 700,
+  },
   avisoCerrar: {
     background: "transparent",
     border: "none",

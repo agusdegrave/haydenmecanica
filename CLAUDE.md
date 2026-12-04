@@ -36,6 +36,12 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
   - `Peritaje` — peritaje de entrada en 3 pantallas (se carga aparte, con `lazy`, porque trae el generador de PDF).
 - `src/App.jsx` — navegación por estado (`useState`), sin react-router: Taller → FichaAuto → DetalleOt (y EditarAuto desde la ficha). Peritaje se abre desde la card o la ficha; cada pantalla del peritaje (`paso` 1, 2, 3) va al historial.
 
+## Versión nueva (botón Actualizar)
+
+- Cada build lleva su versión adentro (`__APP_VERSION__`, el commit de Vercel) y la publica en `/version.json` (ver `vite.config.js`; `vercel.json` le saca la caché). `src/lib/useVersionNueva.js` compara las dos al abrir la app, al volver a ella y cada 5 minutos.
+- Si hay versión nueva, el `Header` muestra un renglón "Hay una versión nueva de la app" + "Actualizar" (recarga con la nueva). Lo decide `App.jsx`: solo en listas y fichas (nunca en ingreso, edición ni peritaje) y nunca con algo a medio cargar.
+- "A medio cargar" = `src/lib/sinGuardar.js`. Todo `Modal` abierto cuenta solo. **Un formulario nuevo que no sea modal ni pantalla aparte tiene que marcarse con `useSinGuardar(hayDatosSinGuardar)`.**
+
 ## Diseño
 
 - Fondo `#111111`, cards `#1d1d1d`, acento naranja `#F97316`, tipografía Plus Jakarta Sans.

@@ -1,6 +1,11 @@
 import { S } from "../styles";
+import { useSinGuardar } from "../lib/sinGuardar";
 
 export default function Modal({ title, children, onClose }) {
+  // Con un modal abierto (casi siempre un formulario) no se ofrece actualizar
+  // la app: podría perderse lo que se está cargando.
+  useSinGuardar(true);
+
   return (
     <div style={S.modalOverlay} data-no-swipe onClick={onClose}>
       <div style={S.modalSheet} onClick={(e) => e.stopPropagation()}>

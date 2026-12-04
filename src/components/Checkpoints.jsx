@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSinGuardar } from "../lib/sinGuardar";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
 import CheckpointRow from "./CheckpointRow";
@@ -14,6 +15,8 @@ export default function Checkpoints({ otId, checkpoints, onChange }) {
   const [agregando, setAgregando] = useState(false);
   const [nuevoTitulo, setNuevoTitulo] = useState("");
   const [detalleAbierto, setDetalleAbierto] = useState(null);
+  // Un checkpoint a medio escribir frena el aviso de "Actualizar".
+  useSinGuardar(agregando && nuevoTitulo.trim() !== "");
 
   const ordenados = ordenar(checkpoints);
 

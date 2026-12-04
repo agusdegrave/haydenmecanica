@@ -8,6 +8,9 @@ import VistaCliente from "./screens/VistaCliente";
 import Login from "./screens/Login";
 import Proximamente from "./screens/Proximamente";
 import TabBar from "./components/TabBar";
+import { recargarConVersionNueva, useVersionNueva } from "./lib/useVersionNueva";
+import { useHaySinGuardar } from "./lib/sinGuardar";
+import { AvisoVersionContext } from "./lib/avisoVersion";
 import { useSession } from "./lib/useSession";
 import { supabase } from "./lib/supabaseClient";
 import { S } from "./styles";
@@ -23,6 +26,10 @@ const CARGANDO = (
 
 const HOME = { nombre: "taller" };
 
+// Pantallas donde se puede ofrecer "Actualizar": listas y fichas, nunca en
+// el medio de un ingreso, una edición o un peritaje.
+const PANTALLAS_SIN_CARGA = ["taller", "gastos", "finanzas", "ficha", "detalle", "ot"];
+
 function pushHistory(state) {
   try { window.history.pushState(state, "", window.location.pathname); } catch { /* noop */ }
 }
@@ -36,6 +43,18 @@ function AppInterna() {
   // Aviso para la ficha recién creada (ej.: "no se pudo subir la foto"). No va
   // al historial: se muestra una sola vez.
   const [avisoFicha, setAvisoFicha] = useState(null);
+
+  // Aviso de versión nueva: solo si no hay nada a medio cargar (ni un modal
+  // abierto) y en una pantalla "tranquila". "✕" lo esconde hasta la próxima
+  // vez que se abra la app.
+  const hayVersionNueva = useVersionNueva();
+  const haySinGuardar = useHaySinGuardar();
+  const [avisoCerrado, setAvisoCerrado] = useState(false);
+  const avisoVersion =
+    hayVersionNueva && !avisoCerrado && !haySinGuardar && PANTALLAS_SIN_CARGA.includes(pantalla.nombre)
+      ? { actualizar: recargarConVersionNueva, cerrar: () => setAvisoCerrado(true) }
+      : null;
+  const conAviso = (el) => <AvisoVersionContext.Provider value={avisoVersion}>{el}</AvisoVersionContext.Provider>;
 
   useEffect(() => {
     replaceHistory(HOME);
@@ -111,7 +130,7 @@ function AppInterna() {
   }
 
   if (session === undefined) {
-    return (
+    return conAviso(
       <div style={S.app}>
         <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
       </div>
@@ -119,11 +138,11 @@ function AppInterna() {
   }
 
   if (session === null) {
-    return <Login />;
+    return conAviso(<Login />);
   }
 
   if (pantalla.nombre === "nuevoAuto") {
-    return (
+    return conAviso(
       <NuevoAuto
         onCancel={volver}
         onCreado={(autoId, aviso) => {
@@ -136,7 +155,7 @@ function AppInterna() {
 
   // "detalle" era el nombre viejo de la ficha (puede quedar en el historial).
   if (pantalla.nombre === "ficha" || pantalla.nombre === "detalle") {
-    return (
+    return conAviso(
       <FichaAuto
         key={pantalla.autoId}
         autoId={pantalla.autoId}
@@ -152,13 +171,13 @@ function AppInterna() {
   }
 
   if (pantalla.nombre === "editarAuto") {
-    return <EditarAuto autoId={pantalla.autoId} onCancel={volver} onGuardado={volver} />;
+    return conAviso(<EditarAuto autoId={pantalla.autoId} onCancel={volver} onGuardado={volver} />);
   }
 
   // Cada pantalla del peritaje (1, 2, 3) va al historial: "Volver" y el
   // swipe-atrás pasan a la anterior.
   if (pantalla.nombre === "peritaje") {
-    return (
+    return conAviso(
       <Suspense fallback={CARGANDO}>
         <Peritaje
           key={pantalla.autoId}
@@ -174,13 +193,13 @@ function AppInterna() {
   }
 
   if (pantalla.nombre === "ot") {
-    return <DetalleOt key={pantalla.otId} otId={pantalla.otId} onBack={volver} onEliminada={volver} />;
+    return conAviso(<DetalleOt key={pantalla.otId} otId={pantalla.otId} onBack={volver} onEliminada={volver} />);
   }
 
   // Pestañas principales (con la barra de abajo). Cambiar de pestaña no suma
   // pasos al historial: "Volver" no recorre las pestañas.
   const pestana = ["gastos", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
-  return (
+  return conAviso(
     <>
       {pestana === "gastos" && <Proximamente titulo="Gastos" />}
       {pestana === "finanzas" && <Proximamente titulo="Finanzas" />}
