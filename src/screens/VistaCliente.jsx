@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { S, COLORS } from "../styles";
 import { fmtMoney } from "../lib/dinero";
 import Lightbox from "../components/Lightbox";
+import { FOTOS_GENERALES, colorPuntaje, labelZona } from "../lib/checklistPeritaje";
+import { fmtFechaHoraLarga } from "../lib/tiempo";
 
 const URGENCIA_INFO = {
   urgente: { label: "Urgente", color: COLORS.danger },
@@ -16,6 +18,69 @@ const filaMonto = {
   ...S.rowSub,
   marginTop: 6,
 };
+
+// Cómo entró el auto: puntaje, fotos, daños marcados y el PDF firmado.
+function EstadoIngreso({ ingreso, onVerFoto }) {
+  const fotos = FOTOS_GENERALES.map((g) => ({ ...g, url: ingreso.fotos.find((f) => f.tipo === g.tipo)?.url })).filter(
+    (f) => f.url
+  );
+  return (
+    <div style={S.card}>
+      <p style={S.sectionTitle}>Estado de ingreso</p>
+      <div style={{ display: "flex", alignItems: "center", gap: 14, marginBottom: 12 }}>
+        <div style={{ textAlign: "center", flexShrink: 0 }}>
+          <p style={{ fontSize: 34, fontWeight: 900, margin: 0, color: colorPuntaje(ingreso.puntaje) }}>{ingreso.puntaje ?? "-"}</p>
+          <p style={{ ...S.rowMeta, margin: 0 }}>sobre 100</p>
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <p style={S.rowTitle}>Estado general del auto</p>
+          <p style={S.rowSub}>Peritaje firmado el {fmtFechaHoraLarga(ingreso.firmado_at)}</p>
+        </div>
+      </div>
+
+      {fotos.length > 0 && (
+        <div style={S.fotoGrid}>
+          {fotos.map((f) => (
+            <div key={f.tipo} style={{ ...S.fotoTile, borderStyle: "solid" }} onClick={() => onVerFoto(f.url)}>
+              <img src={f.url} alt={f.label} style={S.fotoTileImg} />
+              <span style={S.fotoTileEtiqueta}>{f.label}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <p style={{ ...S.rowSub, fontWeight: 700, color: COLORS.text, marginTop: 14 }}>
+        Daños marcados al ingresar ({ingreso.danios.length})
+      </p>
+      {ingreso.danios.length === 0 && <p style={S.rowMeta}>Sin daños de carrocería.</p>}
+      {ingreso.danios.map((d, i) => (
+        <div key={i} style={{ ...S.checkpointRow, gap: 10 }}>
+          <img
+            src={d.url}
+            alt=""
+            onClick={() => onVerFoto(d.url)}
+            style={{ width: 52, height: 52, borderRadius: 10, objectFit: "cover", flexShrink: 0, cursor: "pointer" }}
+          />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={S.rowTitle}>{labelZona(d.zona)}</p>
+            <p style={S.rowSub}>{d.nota || "-"}</p>
+          </div>
+        </div>
+      ))}
+
+      {ingreso.pdf_url && (
+        <a
+          href={ingreso.pdf_url}
+          target="_blank"
+          rel="noreferrer"
+          style={{ ...S.btnSecondary, display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box", marginTop: 14 }}
+        >
+          📄 Ver peritaje firmado (PDF)
+        </a>
+      )}
+    </div>
+  );
+}
 
 export default function VistaCliente({ token }) {
   const [datos, setDatos] = useState(null);
@@ -75,6 +140,10 @@ export default function VistaCliente({ token }) {
                 {[auto.patente?.toUpperCase(), auto.color].filter(Boolean).join(" · ")}
               </p>
             </div>
+
+            {datos.estado_ingreso && (
+              <EstadoIngreso ingreso={datos.estado_ingreso} onVerFoto={setFotoAmpliada} />
+            )}
 
             {datos.trabajos.map((t, i) => (
               <div key={i} style={S.card}>
