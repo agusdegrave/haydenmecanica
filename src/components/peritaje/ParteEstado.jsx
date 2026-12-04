@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { S, COLORS } from "../../styles";
 import {
@@ -7,11 +6,10 @@ import {
   PARTE_A,
   KM_PROXIMO_SERVICE,
   claveItem,
-  labelZona,
 } from "../../lib/checklistPeritaje";
 import { BotonFoto, Opciones } from "./Piezas";
 import { OPCIONES_CRISTAL, OPCIONES_SINO, OPCIONES_SINO_INVERTIDO } from "../../lib/opcionesPeritaje";
-import MarcarDanioModal from "./MarcarDanioModal";
+import DaniosCarroceria from "./DaniosCarroceria";
 
 // Pantalla 1 del peritaje: cómo entró el auto (fotos, km, nafta, daños,
 // cristales, interior, radio y pertenencias).
@@ -66,7 +64,6 @@ function FotoGeneral({ g, foto, subiendo, onArchivo, onVer, soloLectura }) {
 
 export default function ParteEstado({ ctx }) {
   const { auto, peritaje, items, setItem, campos, setCampo, fotos, setFotos, subiendo, subir, verFoto, setErrorFoto } = ctx;
-  const [marcandoDanio, setMarcandoDanio] = useState(false);
 
   const danios = fotos.filter((f) => f.tipo === "danio");
 
@@ -87,12 +84,6 @@ export default function ParteEstado({ ctx }) {
     if (tipo === "frente" && !auto.foto_url) {
       await supabase.from("autos").update({ foto_url: url }).eq("id", auto.id);
     }
-  }
-
-  async function borrarDanio(d) {
-    const { error } = await supabase.from("peritaje_fotos").delete().eq("id", d.id);
-    if (error) setErrorFoto(`No se pudo quitar el daño: ${error.message}`);
-    else setFotos((fs) => fs.filter((f) => f.id !== d.id));
   }
 
   function cambiarKm(texto) {
@@ -244,30 +235,7 @@ export default function ParteEstado({ ctx }) {
         </div>
       </div>
 
-      <div style={S.card}>
-        <p style={S.sectionTitle}>Daños de carrocería ({danios.length})</p>
-        {danios.length === 0 && <p style={{ ...S.rowMeta, marginBottom: 10 }}>Sin daños marcados.</p>}
-        {danios.map((d) => (
-          <div key={d.id} style={{ ...S.checkpointRow, gap: 10 }}>
-            <img
-              src={d.url}
-              alt=""
-              onClick={() => verFoto(d.url)}
-              style={{ width: 52, height: 52, borderRadius: 10, objectFit: "cover", flexShrink: 0, cursor: "pointer" }}
-            />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={S.rowTitle}>{labelZona(d.zona)}</p>
-              <p style={S.rowSub}>{d.nota || "-"}</p>
-            </div>
-            <button type="button" style={{ ...S.linkBtn, color: COLORS.danger, padding: "10px 4px" }} onClick={() => borrarDanio(d)}>
-              ✕ Quitar
-            </button>
-          </div>
-        ))}
-        <button type="button" style={{ ...S.btnSecondary, marginTop: 12 }} onClick={() => setMarcandoDanio(true)}>
-          + Marcar daño
-        </button>
-      </div>
+      <DaniosCarroceria peritajeId={peritaje.id} danios={danios} setFotos={setFotos} />
 
       {PARTE_A.map((sec) => (
         <div key={sec.id} style={S.card}>
@@ -276,16 +244,6 @@ export default function ParteEstado({ ctx }) {
         </div>
       ))}
 
-      {marcandoDanio && (
-        <MarcarDanioModal
-          peritajeId={peritaje.id}
-          onClose={() => setMarcandoDanio(false)}
-          onCreado={(fila) => {
-            setFotos((fs) => [...fs, fila]);
-            setMarcandoDanio(false);
-          }}
-        />
-      )}
     </>
   );
 }

@@ -62,8 +62,8 @@ function EstadoIngreso({ ingreso, onVerFoto }) {
             style={{ width: 52, height: 52, borderRadius: 10, objectFit: "cover", flexShrink: 0, cursor: "pointer" }}
           />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={S.rowTitle}>{labelZona(d.zona)}</p>
-            <p style={S.rowSub}>{d.nota || "-"}</p>
+            <p style={S.rowTitle}>{d.zona ? labelZona(d.zona) : d.nota || "Daño"}</p>
+            {d.zona && <p style={S.rowSub}>{d.nota || "-"}</p>}
           </div>
         </div>
       ))}

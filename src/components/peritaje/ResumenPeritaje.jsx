@@ -103,8 +103,8 @@ export default function ResumenPeritaje({ campos, items, fotos, puntaje, verFoto
           <div key={d.id} style={{ ...S.checkpointRow, gap: 10 }}>
             <Miniatura url={d.url} onVer={verFoto} />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={S.rowTitle}>{labelZona(d.zona)}</p>
-              <p style={S.rowSub}>{d.nota || "-"}</p>
+              <p style={S.rowTitle}>{d.zona ? labelZona(d.zona) : d.nota || "Daño"}</p>
+              {d.zona && <p style={S.rowSub}>{d.nota || "-"}</p>}
             </div>
           </div>
         ))}

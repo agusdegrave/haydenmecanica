@@ -53,6 +53,13 @@ export function labelZona(id) {
   return ZONAS_DANIO.find((z) => z.id === id)?.label || id || "Sin zona";
 }
 
+// Cómo se nombra un daño. Los nuevos no tienen zona: solo la descripción
+// ("¿Qué tiene?"). Los viejos tenían zona + tipo.
+export function tituloDanio(d) {
+  if (!d.zona) return d.nota || "Daño";
+  return d.nota ? `${labelZona(d.zona)} · ${d.nota}` : labelZona(d.zona);
+}
+
 export const PARTE_A = [
   {
     id: "cristales",

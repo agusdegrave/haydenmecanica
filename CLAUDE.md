@@ -67,6 +67,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 
 Para qué: (A) dejar registrado cómo entró el auto, **firmado por el dueño**, para no tener reclamos por detalles que ya tenía; (B) revisar todo lo revisable y sugerir trabajos.
 
+- Daños de carrocería (`DaniosCarroceria`): "+ Marcar daño" abre la cámara directo; después de cada foto, "¿Qué tiene?" (obligatorio) + "Sacar otra" / "Listo". Se suben por detrás. Los nuevos van sin zona (descripción en `nota`; ver `tituloDanio`).
 - Tablas: `peritajes` (uno por auto, `auto_id` único; km, nafta, testigos, puntaje, próximo service, observaciones, estado `borrador`/`firmado`, firma, PDF), `peritaje_items` (un renglón por ítem: `seccion` + `item` únicos por peritaje, `valor`, `porcentaje`, `numero`, `nota`, `foto_url`), `peritaje_fotos` (`frente`/`atras`/`izquierda`/`derecha`/`tablero`/`danio`; en los daños, `zona` y el tipo de daño en `nota`). Archivos en el bucket público `peritajes`.
 - **La lista de ítems vive en el código** (`src/lib/checklistPeritaje.js`), no en la base. En la base solo van los ids de sección/ítem: cambiar un label no rompe nada; cambiar un id deja huérfanos los peritajes viejos.
 - La foto del frente es `autos.foto_url` (la del ingreso); al crear el peritaje se copia como foto `frente`.

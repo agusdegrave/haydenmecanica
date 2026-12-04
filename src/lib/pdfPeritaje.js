@@ -8,6 +8,7 @@ import {
   claveItem,
   esProblema,
   labelZona,
+  tituloDanio,
   textoExtra,
   textoValor,
 } from "./checklistPeritaje";
@@ -284,7 +285,7 @@ export async function generarPdfPeritaje({ auto, peritaje, items, fotos, firmaDa
     y += 4.2;
   }
   for (const d of danios) {
-    renglon(xIzq, colW, labelZona(d.zona), d.nota || "", C.regular);
+    renglon(xIzq, colW, d.zona ? labelZona(d.zona) : d.nota || "Daño", d.zona ? d.nota || "" : "", C.regular);
     y += 4.2;
   }
   const yFinIzq = y;
@@ -314,7 +315,7 @@ export async function generarPdfPeritaje({ auto, peritaje, items, fotos, firmaDa
 
   // Fotos de daños y de detalles de cristales / interior
   const fotosEntrada = [
-    ...danios.map((d) => ({ url: d.url, epigrafe: `${labelZona(d.zona)} · ${d.nota || ""}` })),
+    ...danios.map((d) => ({ url: d.url, epigrafe: tituloDanio(d) })),
     ...PARTE_A.flatMap((sec) =>
       sec.items
         .map((def) => ({ def, fila: items[claveItem(sec.id, def.id)] }))
