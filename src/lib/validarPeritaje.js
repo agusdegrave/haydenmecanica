@@ -1,4 +1,4 @@
-import { FOTOS_GENERALES, PARTE_A, claveItem } from "./checklistPeritaje";
+import { FOTOS_GENERALES, ITEMS_B, PARTE_A, claveItem, itemRespondido, pideFoto } from "./checklistPeritaje";
 
 // Lo que falta para pasar a la revisión técnica.
 export function faltantesParteA({ campos, items, fotos }) {
@@ -26,6 +26,21 @@ export function faltantesParteA({ campos, items, fotos }) {
         if (!fila.nota?.trim()) f.push(`${sec.titulo}: nota del daño o mancha`);
       }
     }
+  }
+  return f;
+}
+
+// Lo que falta para terminar la revisión técnica (Parte B).
+export function faltantesParteB(items) {
+  const f = [];
+  for (const def of ITEMS_B) {
+    const fila = items[claveItem(def.seccion, def.id)];
+    if (!itemRespondido(def, fila)) {
+      f.push(`${def.seccionTitulo}: ${def.label}`);
+      continue;
+    }
+    if (pideFoto(def, fila) && !fila.foto_url) f.push(`Foto: ${def.seccionTitulo} · ${def.label}`);
+    if (def.tipo === "diag" && fila.valor === "regular" && !fila.nota?.trim()) f.push("Diagnóstico: anotar los códigos de falla");
   }
   return f;
 }

@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
-import { claveItem } from "../lib/checklistPeritaje";
-import { subirFotoPeritaje, traerOCrearPeritaje } from "../lib/peritaje";
+import { calcularPuntaje, claveItem } from "../lib/checklistPeritaje";
+import { sincronizarRecomendaciones, subirFotoPeritaje, traerOCrearPeritaje } from "../lib/peritaje";
 import { leerPendientes, useAutoguardado } from "../lib/useAutoguardado";
 import Header from "../components/Header";
 import Lightbox from "../components/Lightbox";
 import { EstadoGuardado, Faltantes } from "../components/peritaje/Piezas";
 import ParteEstado from "../components/peritaje/ParteEstado";
-import { faltantesParteA } from "../lib/validarPeritaje";
+import ParteRevision from "../components/peritaje/ParteRevision";
+import { faltantesParteA, faltantesParteB } from "../lib/validarPeritaje";
 
 // Peritaje de entrada del auto, en 3 pantallas:
 //   1) Estado de entrada (fotos, km, nafta, daños, pertenencias...)
@@ -92,7 +93,9 @@ function EditorPeritaje({ auto, inicial, paso, onPaso }) {
   const [errorFoto, setErrorFoto] = useState(null);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
   const [faltan, setFaltan] = useState(null);
-  const { estado, guardarItem, guardarCampos } = useAutoguardado(peritaje.id);
+  const [finalizando, setFinalizando] = useState(false);
+  const [errorPaso, setErrorPaso] = useState(null);
+  const { estado, guardarItem, guardarCampos, guardarYa } = useAutoguardado(peritaje.id);
 
   function setItem(seccion, item, cambios) {
     const k = claveItem(seccion, item);
@@ -140,14 +143,39 @@ function EditorPeritaje({ auto, inicial, paso, onPaso }) {
 
   const faltanA = faltantesParteA({ campos, items, fotos });
 
+  function mostrarFaltantes(lista, enPaso) {
+    setFaltan(lista);
+    onPaso(enPaso);
+    window.scrollTo(0, 0);
+  }
+
+  // Fin de la Parte B: todo respondido, todo guardado en la base, y recién
+  // ahí se crean/actualizan las recomendaciones (Mal → urgente, Regular →
+  // pronto) y el puntaje.
+  async function finalizarRevision() {
+    const faltanB = faltantesParteB(items);
+    if (faltanB.length > 0) return mostrarFaltantes(faltanB, 2);
+    setFinalizando(true);
+    try {
+      if (!(await guardarYa())) {
+        throw new Error("No hay conexión: lo cargado quedó guardado en el celular. Probá de nuevo en un rato.");
+      }
+      await sincronizarRecomendaciones(peritaje.id, auto.id);
+      setCampo({ puntaje: calcularPuntaje(items) });
+      onPaso(3);
+      window.scrollTo(0, 0);
+    } catch (err) {
+      setErrorPaso(`No se pudo finalizar la revisión: ${err.message}`);
+    } finally {
+      setFinalizando(false);
+    }
+  }
+
   function irA(n) {
     setFaltan(null);
-    if (n >= 2 && faltanA.length > 0) {
-      setFaltan(faltanA);
-      onPaso(1);
-      window.scrollTo(0, 0);
-      return;
-    }
+    setErrorPaso(null);
+    if (n >= 2 && faltanA.length > 0) return mostrarFaltantes(faltanA, 1);
+    if (n === 3) return finalizarRevision();
     onPaso(n);
     window.scrollTo(0, 0);
   }
@@ -164,6 +192,8 @@ function EditorPeritaje({ auto, inicial, paso, onPaso }) {
         ))}
       </div>
       <EstadoGuardado estado={estado} />
+
+      {errorPaso && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{errorPaso}</p>}
 
       {errorFoto && (
         <div style={S.aviso}>
@@ -183,7 +213,19 @@ function EditorPeritaje({ auto, inicial, paso, onPaso }) {
         </>
       )}
 
-      {pasoActual >= 2 && <p style={S.rowMeta}>Revisión técnica: en preparación.</p>}
+      {pasoActual === 2 && (
+        <>
+          <Faltantes lista={faltan} />
+          <ParteRevision ctx={ctx} />
+          <Faltantes lista={faltan} />
+          {errorPaso && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{errorPaso}</p>}
+          <button type="button" style={S.btnPrimary} onClick={() => irA(3)} disabled={finalizando}>
+            {finalizando ? "Guardando..." : "Finalizar revisión →"}
+          </button>
+        </>
+      )}
+
+      {pasoActual === 3 && <p style={S.rowMeta}>Firma: en preparación.</p>}
 
       <Lightbox url={fotoAmpliada} onClose={() => setFotoAmpliada(null)} />
     </>
