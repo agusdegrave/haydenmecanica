@@ -1,18 +1,23 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S, COLORS } from "../styles";
-import { fmtMoney, totalOt } from "../lib/dinero";
+import { fmtMoney } from "../lib/dinero";
 import { guardarFotoAuto } from "../lib/fotoAuto";
 import { conLimite, LIMITE_FOTO_MS } from "../lib/imagen";
-import { AUTO_VACIO, camposAuto } from "../lib/formAuto";
+import { AUTO_VACIO, camposAuto, limpiarPatente } from "../lib/formAuto";
+import { kmMaximo, visitasDePatente } from "../lib/visitas";
 import Header from "../components/Header";
 import { FormCliente, FormVehiculo } from "../components/FormAuto";
 import MontoInput from "../components/MontoInput";
+import SelectorCatalogo from "../components/SelectorCatalogo";
 
-const TRABAJO_VACIO = { titulo: "", mano_obra: null, repuestos_cobrados: null };
+const TRABAJO_VACIO = { titulo: "", tipo_trabajo_id: null, mano_obra: null };
+
+// (Fuera del componente: el lint no distingue que solo se usa al guardar.)
+const ahoraMs = () => Date.now();
 
 function trabajoVacio(t) {
-  return !t.titulo.trim() && t.mano_obra == null && t.repuestos_cobrados == null;
+  return !t.titulo.trim() && t.mano_obra == null && !t.tipo_trabajo_id;
 }
 
 export default function NuevoAuto({ onCancel, onCreado }) {
@@ -22,6 +27,48 @@ export default function NuevoAuto({ onCancel, onCreado }) {
   const enCurso = useRef(false);
   const autoIdRef = useRef(null);
   const [error, setError] = useState(null);
+
+  // Autos que vuelven: al escribir la patente se buscan los ingresos
+  // anteriores. Si hay, se avisa y se completan los datos vacíos con los del
+  // último ingreso (editables). Los km no pueden ser menores a los de antes.
+  const [busqueda, setBusqueda] = useState({ patente: null, visitas: null });
+  const autocompletada = useRef(null);
+  const patenteActual = limpiarPatente(form.patente);
+  const visitas = busqueda.patente === patenteActual ? busqueda.visitas : null;
+  const kmAnterior = kmMaximo(visitas);
+  const kmMenor = kmAnterior != null && form.km_ingreso !== "" && Number(form.km_ingreso) < kmAnterior;
+
+  useEffect(() => {
+    if (patenteActual.length < 6) return undefined;
+    let vivo = true;
+    const timer = setTimeout(async () => {
+      try {
+        const v = await visitasDePatente(patenteActual);
+        if (!vivo) return;
+        setBusqueda({ patente: patenteActual, visitas: v });
+        const ultima = v[0];
+        if (ultima && autocompletada.current !== patenteActual) {
+          autocompletada.current = patenteActual;
+          setForm((f) => ({
+            ...f,
+            marca: f.marca || ultima.marca || "",
+            modelo: f.modelo || ultima.modelo || "",
+            anio: f.anio || (ultima.anio != null ? String(ultima.anio) : ""),
+            color: f.color || ultima.color || "",
+            cliente_nombre: f.cliente_nombre || ultima.cliente_nombre || "",
+            cliente_telefono: f.cliente_telefono || ultima.cliente_telefono || "",
+            origen_id: f.origen_id || ultima.origen_id || null,
+          }));
+        }
+      } catch (err) {
+        console.error("No se pudieron buscar visitas anteriores", err);
+      }
+    }, 400);
+    return () => {
+      vivo = false;
+      clearTimeout(timer);
+    };
+  }, [patenteActual]);
 
   function setTrabajo(i, campo, valor) {
     setTrabajos((ts) => ts.map((t, j) => (j === i ? { ...t, [campo]: valor } : t)));
@@ -35,7 +82,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
     setTrabajos((ts) => ts.filter((_, j) => j !== i));
   }
 
-  const totalGeneral = trabajos.reduce((acc, t) => acc + (totalOt(t) ?? 0), 0);
+  const totalGeneral = trabajos.reduce((acc, t) => acc + Number(t.mano_obra || 0), 0);
 
   async function guardar(e) {
     e.preventDefault();
@@ -52,8 +99,17 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       setError(`Falta el título del trabajo ${sinTitulo + 1}.`);
       return;
     }
+    const sinTipo = trabajos.findIndex((t) => !trabajoVacio(t) && !t.tipo_trabajo_id);
+    if (sinTipo >= 0) {
+      setError(`Falta el tipo del trabajo ${sinTipo + 1}.`);
+      return;
+    }
     if (cargados.length === 0) {
       setError("Cargá al menos un trabajo con su título.");
+      return;
+    }
+    if (kmMenor) {
+      setError(`Los km no pueden ser menores a los de la última visita (${kmAnterior.toLocaleString("es-AR")} km).`);
       return;
     }
     // Foto del frente obligatoria: es la de la card y la "frente" del peritaje.
@@ -94,7 +150,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
     // 2) Sus trabajos, todos en un solo insert. created_at separado 1 ms entre
     // cada uno para que la ficha los muestre en el orden en que se cargaron.
     const avisos = [];
-    const t0 = Date.now();
+    const t0 = ahoraMs();
     let errOt;
     try {
       ({ error: errOt } = await conLimite(
@@ -102,9 +158,9 @@ export default function NuevoAuto({ onCancel, onCreado }) {
           cargados.map((t, i) => ({
             auto_id: autoId,
             titulo: t.titulo.trim(),
+            tipo_trabajo_id: t.tipo_trabajo_id,
             descripcion: "",
             mano_obra: t.mano_obra,
-            repuestos_cobrados: t.repuestos_cobrados,
             estado: "en_espera",
             created_at: new Date(t0 + i).toISOString(),
           }))
@@ -166,14 +222,20 @@ export default function NuevoAuto({ onCancel, onCreado }) {
                 />
               </div>
 
+              <SelectorCatalogo
+                catalogo="tipos_trabajo"
+                label="Tipo de trabajo *"
+                value={t.tipo_trabajo_id}
+                onChange={(id) => setTrabajo(i, "tipo_trabajo_id", id)}
+                textoNuevo="+ Nuevo tipo"
+                placeholderNuevo="Ej: Caja automática"
+                vacioLabel="Elegir tipo..."
+              />
+
               <div style={{ display: "flex", gap: 10 }}>
                 <div style={{ ...S.field, flex: 1, minWidth: 0, marginBottom: 0 }}>
                   <label style={S.label}>Mano de obra</label>
                   <MontoInput value={t.mano_obra} onChange={(n) => setTrabajo(i, "mano_obra", n)} placeholder="150.000" />
-                </div>
-                <div style={{ ...S.field, flex: 1, minWidth: 0, marginBottom: 0 }}>
-                  <label style={S.label}>Repuestos</label>
-                  <MontoInput value={t.repuestos_cobrados} onChange={(n) => setTrabajo(i, "repuestos_cobrados", n)} placeholder="80.000" />
                 </div>
               </div>
             </div>
@@ -184,11 +246,24 @@ export default function NuevoAuto({ onCancel, onCreado }) {
           </button>
 
           <div style={{ ...S.totalRow, marginBottom: 24 }}>
-            <span>Total general</span>
+            <span>Total mano de obra</span>
             <span>{fmtMoney(totalGeneral)}</span>
           </div>
 
-          <FormVehiculo form={form} setForm={setForm} titulo="3 · Datos del auto" fotoObligatoria />
+          <FormVehiculo
+            form={form}
+            setForm={setForm}
+            titulo="3 · Datos del auto"
+            fotoObligatoria
+            avisoPatente={visitas?.length > 0 && <AvisoVisitas visitas={visitas} />}
+            avisoKm={
+              kmMenor && (
+                <p style={{ color: COLORS.danger, fontSize: 13, fontWeight: 700, margin: "6px 0 0" }}>
+                  ⚠ Menos km que la última visita ({kmAnterior.toLocaleString("es-AR")} km)
+                </p>
+              )
+            }
+          />
 
           {error && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{error}</p>}
 
@@ -197,6 +272,21 @@ export default function NuevoAuto({ onCancel, onCreado }) {
           </button>
         </form>
       </div>
+    </div>
+  );
+}
+
+// "Este auto ya estuvo en el taller (3 visitas, la última el 12/08)"
+function AvisoVisitas({ visitas }) {
+  const ultima = new Date(visitas[0].fecha_ingreso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
+  const sigueAdentro = visitas.some((v) => !v.fecha_egreso);
+  return (
+    <div style={{ ...S.aviso, marginTop: 8, marginBottom: 0 }}>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        Este auto ya estuvo en el taller ({visitas.length} {visitas.length === 1 ? "visita" : "visitas"}, la última el {ultima}).
+        Completamos los datos con los del último ingreso: revisalos.
+        {sigueAdentro && " Ojo: todavía figura en el taller sin entregar."}
+      </span>
     </div>
   );
 }

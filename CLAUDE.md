@@ -31,7 +31,8 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 - `src/screens/` — una pantalla por archivo:
   - `Taller` — lista de autos con pestañas **En el taller** / **Entregados** (card visual con foto, datos, titular, trabajos, estado general y tiempo en el taller).
   - `FichaAuto` — ficha del auto: foto, datos, fechas, lista de sus OTs, resumen total de plata, recomendaciones, compartir, entregar y eliminar.
-  - `DetalleOt` — una OT: cronómetro, botonera, checkpoints, repuestos, editar/eliminar la OT.
+  - `DetalleOt` — una OT: cronómetro, rentabilidad, botonera, checkpoints, repuestos (gastos asignados al trabajo), editar/eliminar la OT.
+  - `Gastos` — cargar gasto + últimos gastos (editar / eliminar).
   - `NuevoAuto` (ingreso en este orden: 1) cliente, 2) trabajos con sus montos, 3) auto + **foto del frente obligatoria**; sin foto no deja guardar), `EditarAuto`, `VistaCliente`, `Login`.
   - `Peritaje` — peritaje de entrada en 3 pantallas (se carga aparte, con `lazy`, porque trae el generador de PDF).
 - `src/App.jsx` — navegación por estado (`useState`), sin react-router: Taller → FichaAuto → DetalleOt (y EditarAuto desde la ficha). Peritaje se abre desde la card o la ficha; cada pantalla del peritaje (`paso` 1, 2, 3) va al historial.
@@ -54,11 +55,13 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 
 - `autos`: datos del vehículo y del titular. `fecha_ingreso` (cuándo entró; default now()), `fecha_egreso` (cuándo se lo llevó el cliente; vacía mientras está en el taller), `color`, `foto_url` (foto principal, bucket `autos-fotos`). Con `fecha_egreso` el auto pasa a "Entregados"; solo se puede entregar con todas sus OTs terminadas.
 - Estado general del auto (no se guarda, se calcula de sus OTs en `estadoAuto`): En espera / En trabajo / Pausado / Comprando repuestos / Listo para entregar / Entregado. Con varios trabajos abiertos se muestra el más "activo": En trabajo > Comprando repuestos > Pausado > En espera.
-- `ordenes_trabajo`: varias por auto (`auto_id`). Se pueden cargar varias al ingresar y agregar más en cualquier momento. Se editan título, descripción y montos; se puede eliminar una OT solo si nunca arrancó (en espera y sin eventos). Borrar un auto borra en cascada sus OTs, eventos, checkpoints, fotos, repuestos y recomendaciones.
+- `ordenes_trabajo`: varias por auto (`auto_id`). Se pueden cargar varias al ingresar y agregar más en cualquier momento. Se editan título, descripción y montos; se puede eliminar una OT solo si nunca arrancó (en espera y sin eventos). Borrar un auto borra en cascada sus OTs, eventos, checkpoints, fotos y recomendaciones (sus gastos quedan, sin auto).
 - `ot_eventos`: bitácora de eventos (`iniciar`, `pausar`, `reanudar`, `ir_repuestos`, `volver_repuestos`, `complicacion`, `terminar`) con timestamp. De ahí se calcula el tiempo trabajado neto.
 
 - `origenes`: opciones del origen del auto (editable desde la app). `autos.origen_id` apunta acá; la columna de texto `autos.origen` es vieja y no se usa.
-- En `ordenes_trabajo`, lo que se cobra es `mano_obra` + `repuestos_cobrados` (ver `totalOt` en `src/lib/dinero.js`). La columna `presupuesto` es vieja y no se usa.
+- `tipos_trabajo` (Service, Embrague, ...; editable con "+ Nuevo tipo"). `ordenes_trabajo.tipo_trabajo_id` es obligatorio al crear o editar un trabajo nuevo (los viejos pueden quedar sin tipo).
+- `cajas` (Efectivo, Transferencia, Titus; se agregan desde el formulario de gasto) y `proveedores` ("+ Nuevo proveedor" en el gasto). Las listas editables (tipos, cajas, proveedores) se leen con `src/lib/catalogos.js` y se eligen con `SelectorCatalogo`.
+- Dinero de una OT: se cobra `mano_obra` + sus repuestos que se cobran (ver `src/lib/dinero.js`: `totalOt`, `gananciaOt`, `totalAuto`). Las columnas `presupuesto` y `repuestos_cobrados` y la tabla `repuestos` son viejas: quedan como historial y **no se usan** (etapa10.sql migró `repuestos` a `gastos`).
 
 ## Peritaje de entrada (etapa 9)
 
@@ -76,10 +79,24 @@ Para qué: (A) dejar registrado cómo entró el auto, **firmado por el dueño**,
 - PDF (`pdfPeritaje.js`, jsPDF cargado solo al usarlo): foja A4 con encabezado, auto y cliente, puntaje, fotos, estado de entrada, revisión en 3 columnas con colores, lo observado con fotos, observaciones, conformidad y firma con fecha y hora. Las fotos se bajan y achican antes de meterlas.
 - "Enviar por WhatsApp": menú de compartir del sistema con el PDF adjunto (`navigator.share` con el archivo). **El PDF tiene que estar ya descargado al tocar** (iOS bloquea el menú si antes hay una espera); por eso la vista lo baja apenas abre. Si el celular no comparte archivos: wa.me al teléfono del cliente con mensaje + link al PDF.
 
+## Gastos y repuestos (etapa 10)
+
+- Pestañas de abajo (`TabBar`): En taller / Gastos / Finanzas (Próximamente). Cambiar de pestaña no suma pasos al historial.
+- `gastos` (fecha, `tipo` general|asignado, concepto, `auto_id`, `ot_id`, `proveedor_id`, `cobrar_al_cliente`, `es_herramienta`, `total`, `comprobante_url`) + `gasto_pagos` (una o más cajas con su monto). El total es la suma de los pagos. **Se guarda siempre con la función `guardar_gasto`** (gasto + pagos juntos, alta o edición). Comprobantes en el bucket público `comprobantes`, nombre único por foto.
+- **Los repuestos de un auto SON sus gastos asignados.** Se le cobran al cliente al costo (`cobrar_al_cliente`) o los absorbe el taller. Total a cobrar del auto = mano de obra de sus trabajos + gastos asignados que se cobran (también los que no tienen trabajo). Ganancia de un trabajo = mano de obra − repuestos que absorbe el taller.
+- Formulario único: `GastoForm` (pestaña Gastos, editar, y "+ Agregar repuesto" en la ficha y en el trabajo con `preset` asignado). Si se borra un auto o un trabajo, sus gastos quedan (auto_id / ot_id pasan a null) para las finanzas.
+- Link del cliente: ve cada repuesto que se le cobra (concepto y monto) y el total. Nunca proveedores, repuestos absorbidos ni comprobantes.
+
+## Autos que vuelven
+
+- Cada ingreso es una fila nueva de `autos` (con su peritaje, trabajos, fechas y km). Se reconocen por la patente (índice `idx_autos_patente`; ver `src/lib/visitas.js`).
+- "Ingresar auto": al escribir la patente avisa las visitas anteriores y completa los datos vacíos con los del último ingreso. Los km no pueden ser menores a los de visitas anteriores.
+- Ficha: "Visitas anteriores" (fecha, km, trabajos y total). Abierta desde ahí y ya entregada, la ficha es de solo lectura.
+
 ## Link del cliente (`/c/:token`)
 
 - El token es de una OT (`ordenes_trabajo.token_publico`), pero el link muestra el **auto entero con todas sus OTs** (estado, checkpoints y fotos de cada una) y el total a cobrar. Desde la ficha se comparte el token de la primera OT del auto.
-- `api/c/[token].js` arma la respuesta con **lista blanca**, campo por campo. Nunca mandar: costo real de repuestos, tickets, tiempos/eventos, complicaciones, descripción interna, datos del cliente, ids ni tokens.
+- `api/c/[token].js` arma la respuesta con **lista blanca**, campo por campo. Nunca mandar: repuestos que absorbe el taller, proveedores, comprobantes, tickets, tiempos/eventos, complicaciones, descripción interna, datos del cliente, ids ni tokens.
 - Sección "Estado de ingreso" (solo con el peritaje firmado): puntaje, fotos, daños marcados y el botón al PDF firmado. Del peritaje no se manda nada más.
 
 ## Dinero

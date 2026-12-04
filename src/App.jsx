@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import Taller from "./screens/Taller";
-import NuevoAuto from "./screens/NuevoAuto";
 import FichaAuto from "./screens/FichaAuto";
 import DetalleOt from "./screens/DetalleOt";
 import EditarAuto from "./screens/EditarAuto";
@@ -17,6 +16,8 @@ import { S } from "./styles";
 
 // El peritaje (con el generador de PDF) se descarga recién cuando se abre.
 const Peritaje = lazy(() => import("./screens/Peritaje"));
+const Gastos = lazy(() => import("./screens/Gastos"));
+const NuevoAuto = lazy(() => import("./screens/NuevoAuto"));
 
 const CARGANDO = (
   <div style={S.app}>
@@ -143,13 +144,15 @@ function AppInterna() {
 
   if (pantalla.nombre === "nuevoAuto") {
     return conAviso(
-      <NuevoAuto
-        onCancel={volver}
-        onCreado={(autoId, aviso) => {
-          setAvisoFicha(aviso ? { autoId, texto: aviso } : null);
-          reemplazarPantalla({ nombre: "ficha", autoId });
-        }}
-      />
+      <Suspense fallback={CARGANDO}>
+        <NuevoAuto
+          onCancel={volver}
+          onCreado={(autoId, aviso) => {
+            setAvisoFicha(aviso ? { autoId, texto: aviso } : null);
+            reemplazarPantalla({ nombre: "ficha", autoId });
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -166,6 +169,8 @@ function AppInterna() {
         onEliminado={volver}
         onEditar={() => navegarA({ nombre: "editarAuto", autoId: pantalla.autoId })}
         onPeritaje={() => navegarA({ nombre: "peritaje", autoId: pantalla.autoId, paso: 1 })}
+        onAbrirVisita={(autoId) => navegarA({ nombre: "ficha", autoId, soloLectura: true })}
+        soloLectura={Boolean(pantalla.soloLectura)}
       />
     );
   }
@@ -201,7 +206,11 @@ function AppInterna() {
   const pestana = ["gastos", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
   return conAviso(
     <>
-      {pestana === "gastos" && <Proximamente titulo="Gastos" />}
+      {pestana === "gastos" && (
+        <Suspense fallback={CARGANDO}>
+          <Gastos />
+        </Suspense>
+      )}
       {pestana === "finanzas" && <Proximamente titulo="Finanzas" />}
       {pestana === "taller" && (
         <Taller

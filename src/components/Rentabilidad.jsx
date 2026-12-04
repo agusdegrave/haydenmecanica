@@ -1,12 +1,14 @@
 import { S, COLORS } from "../styles";
 import { computeTramos, formatDuracion } from "../lib/tiempo";
-import { fmtMoney } from "../lib/dinero";
+import { fmtMoney, gananciaOt, repuestosAbsorbidos, repuestosCobrados } from "../lib/dinero";
 
-export default function Rentabilidad({ ot, repuestos, now }) {
+// Ganancia de un trabajo = mano de obra − repuestos que absorbe el taller.
+// (Los repuestos que se cobran van al costo: no suman ni restan.)
+export default function Rentabilidad({ ot, gastos, now }) {
   const manoObra = Number(ot.mano_obra || 0);
-  const repuestosCobrados = Number(ot.repuestos_cobrados || 0);
-  const costoRepuestos = repuestos.reduce((acc, r) => acc + Number(r.costo || 0), 0);
-  const ganancia = manoObra + (repuestosCobrados - costoRepuestos);
+  const cobrados = repuestosCobrados(gastos);
+  const absorbidos = repuestosAbsorbidos(gastos);
+  const ganancia = gananciaOt(ot, gastos);
   const tiempoTrabajo = computeTramos(ot.ot_eventos || [], now).trabajo;
 
   return (
@@ -18,12 +20,12 @@ export default function Rentabilidad({ ot, repuestos, now }) {
           <p style={S.statValue()}>{fmtMoney(manoObra)}</p>
         </div>
         <div style={S.statTile}>
-          <p style={S.statLabel}>Repuestos cobrados</p>
-          <p style={S.statValue()}>{fmtMoney(repuestosCobrados)}</p>
+          <p style={S.statLabel}>Repuestos (al costo)</p>
+          <p style={S.statValue(COLORS.textDim)}>{fmtMoney(cobrados)}</p>
         </div>
         <div style={S.statTile}>
-          <p style={S.statLabel}>Costo de repuestos</p>
-          <p style={S.statValue(COLORS.textDim)}>-{fmtMoney(costoRepuestos)}</p>
+          <p style={S.statLabel}>Absorbe el taller</p>
+          <p style={S.statValue(absorbidos > 0 ? COLORS.amber : COLORS.textDim)}>-{fmtMoney(absorbidos)}</p>
         </div>
         <div style={S.statTile}>
           <p style={S.statLabel}>Ganancia</p>

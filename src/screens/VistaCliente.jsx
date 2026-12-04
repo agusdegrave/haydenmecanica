@@ -198,10 +198,12 @@ export default function VistaCliente({ token }) {
                   <span>Mano de obra</span>
                   <span style={{ flexShrink: 0 }}>{fmtMoney(t.mano_obra)}</span>
                 </div>
-                <div style={filaMonto}>
-                  <span>Repuestos</span>
-                  <span style={{ flexShrink: 0 }}>{fmtMoney(t.repuestos_cobrados)}</span>
-                </div>
+                {(t.repuestos || []).map((r, j) => (
+                  <div key={j} style={filaMonto}>
+                    <span style={S.lineaRecortada}>{r.concepto}</span>
+                    <span style={{ flexShrink: 0 }}>{fmtMoney(r.monto)}</span>
+                  </div>
+                ))}
               </div>
             ))}
 
@@ -228,6 +230,12 @@ export default function VistaCliente({ token }) {
                 <div key={i} style={filaMonto}>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{t.titulo}</span>
                   <span style={{ flexShrink: 0 }}>{fmtMoney(t.total)}</span>
+                </div>
+              ))}
+              {(datos.otros_repuestos || []).map((r, i) => (
+                <div key={`r${i}`} style={filaMonto}>
+                  <span style={S.lineaRecortada}>{r.concepto}</span>
+                  <span style={{ flexShrink: 0 }}>{fmtMoney(r.monto)}</span>
                 </div>
               ))}
               <div style={S.totalRow}>

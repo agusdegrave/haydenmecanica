@@ -1,0 +1,393 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { S, COLORS } from "../styles";
+import { fmtMoney } from "../lib/dinero";
+import { comprimirImagen } from "../lib/imagen";
+import { agregarACatalogo, useCatalogo } from "../lib/catalogos";
+import {
+  eliminarGasto,
+  guardarGasto,
+  hoyISO,
+  subirComprobante,
+  sugerirConceptos,
+  traerAutosEnTaller,
+  traerConceptos,
+} from "../lib/gastos";
+import { useSinGuardar } from "../lib/sinGuardar";
+import MontoInput from "./MontoInput";
+import SelectorCatalogo from "./SelectorCatalogo";
+
+const PAGO_VACIO = { caja_id: null, monto: null };
+
+// Formulario "Cargar gasto". Sirve para:
+//  - la pestaña Gastos (alta, en la pantalla),
+//  - editar un gasto (inicial = el gasto, con su botón Eliminar),
+//  - "+ Agregar repuesto" en la ficha o en un trabajo (preset = asignado al
+//    auto, y al trabajo si viene de ahí).
+// onGuardado({ id, aviso }) / onEliminado(id).
+export default function GastoForm({ inicial = null, preset = null, onGuardado, onEliminado, textoGuardar = "Guardar gasto" }) {
+  const base = inicial || preset || {};
+  const [tipo, setTipo] = useState(base.tipo || "general");
+  const [autoId, setAutoId] = useState(base.auto_id || null);
+  const [otId, setOtId] = useState(base.ot_id || null);
+  const [proveedorId, setProveedorId] = useState(base.proveedor_id || null);
+  const [cobrar, setCobrar] = useState(base.cobrar_al_cliente ?? true);
+  const [esHerramienta, setEsHerramienta] = useState(base.es_herramienta ?? false);
+  const [concepto, setConcepto] = useState(base.concepto || "");
+  const [pagos, setPagos] = useState(() =>
+    inicial?.gasto_pagos?.length ? inicial.gasto_pagos.map((p) => ({ caja_id: p.caja_id, monto: Number(p.monto) })) : [PAGO_VACIO]
+  );
+  const [fecha, setFecha] = useState(base.fecha || hoyISO());
+  const [foto, setFoto] = useState(null);
+  const fotoComprimida = useRef(null);
+
+  const [autos, setAutos] = useState(null);
+  const [conceptosUsados, setConceptosUsados] = useState([]);
+  const [conceptoEnfocado, setConceptoEnfocado] = useState(false);
+  const [cajas] = useCatalogo("cajas");
+  const [nuevaCaja, setNuevaCaja] = useState(null); // null = cerrado
+  const [guardando, setGuardando] = useState(null); // null | "foto" | "gasto" | "borrar"
+  const [confirmarBorrar, setConfirmarBorrar] = useState(false);
+  const [error, setError] = useState(null);
+  const idRef = useRef(inicial?.id || null);
+  const idInputFoto = `foto-comprobante-${useId()}`;
+
+  const sucio = Boolean(concepto.trim() || pagos.some((p) => p.monto) || foto);
+  useSinGuardar(sucio && !inicial);
+
+  useEffect(() => {
+    let vivo = true;
+    traerAutosEnTaller().then((a) => vivo && setAutos(a), () => vivo && setAutos([]));
+    traerConceptos().then((c) => vivo && setConceptosUsados(c), () => {});
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  // Si el auto ya se entregó (editar un gasto viejo, o agregar un repuesto a
+  // un auto entregado), igual aparece en la lista.
+  const opcionesAuto = [...(autos || [])];
+  if (autoId && autos && !autos.some((a) => a.id === autoId)) {
+    opcionesAuto.unshift({ id: autoId, patente: base.autos?.patente || base.patente || "Auto entregado", ordenes_trabajo: base.ordenes_trabajo_auto || [] });
+  }
+  const autoElegido = opcionesAuto.find((a) => a.id === autoId);
+  const trabajosDelAuto = autoElegido?.ordenes_trabajo || [];
+
+  // La primera fila de pago arranca en la primera caja (Efectivo).
+  const cajaDe = (p, i) => p.caja_id || (i === 0 && cajas?.[0]?.id) || null;
+  const total = pagos.reduce((acc, p) => acc + Number(p.monto || 0), 0);
+  const sugerencias = conceptoEnfocado ? sugerirConceptos(conceptosUsados, tipo, concepto) : [];
+
+  function setPago(i, campo, valor) {
+    setPagos((ps) => ps.map((p, j) => (j === i ? { ...p, [campo]: valor } : p)));
+  }
+
+  async function agregarCaja() {
+    if (!nuevaCaja?.trim()) return;
+    try {
+      const caja = await agregarACatalogo("cajas", nuevaCaja);
+      setPago(pagos.length - 1, "caja_id", caja.id);
+      setNuevaCaja(null);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  function elegirFoto(e) {
+    const file = e.target.files?.[0] || null;
+    setFoto(file);
+    // Comprimir ya, mientras se completa el resto.
+    fotoComprimida.current = file ? comprimirImagen(file) : null;
+    fotoComprimida.current?.catch(() => {}); // si falla, se reintenta al guardar
+  }
+
+  async function guardar(e) {
+    e.preventDefault();
+    if (guardando) return;
+    if (!concepto.trim()) return setError("Escribí el concepto.");
+    if (tipo === "asignado" && !autoId) return setError("Elegí el auto.");
+    const conMonto = pagos.map((p, i) => ({ caja_id: cajaDe(p, i), monto: p.monto })).filter((p) => p.monto > 0);
+    if (conMonto.length === 0) return setError("Cargá el monto.");
+    if (conMonto.some((p) => !p.caja_id)) return setError("Elegí la caja de cada pago.");
+
+    setError(null);
+    if (!idRef.current) idRef.current = crypto.randomUUID();
+    const id = idRef.current;
+    let aviso = null;
+
+    let comprobante_url = inicial?.comprobante_url || null;
+    if (foto) {
+      setGuardando("foto");
+      try {
+        let blob = null;
+        try {
+          blob = await fotoComprimida.current;
+        } catch {
+          blob = null;
+        }
+        comprobante_url = await subirComprobante(id, blob || foto);
+      } catch (err) {
+        console.error("No se pudo subir el comprobante", err);
+        aviso = "El gasto se guardó, pero no se pudo subir la foto del comprobante: reintentá desde Editar.";
+      }
+    }
+
+    setGuardando("gasto");
+    try {
+      await guardarGasto(
+        {
+          id,
+          fecha,
+          tipo,
+          concepto: concepto.trim(),
+          auto_id: tipo === "asignado" ? autoId : null,
+          ot_id: tipo === "asignado" ? otId : null,
+          proveedor_id: proveedorId,
+          cobrar_al_cliente: tipo === "asignado" ? cobrar : false,
+          es_herramienta: tipo === "general" ? esHerramienta : false,
+          comprobante_url,
+        },
+        conMonto
+      );
+    } catch (err) {
+      setError(err.message);
+      setGuardando(null);
+      return;
+    }
+    setGuardando(null);
+    onGuardado?.({ id, aviso });
+  }
+
+  async function borrar() {
+    if (!confirmarBorrar) return setConfirmarBorrar(true);
+    setGuardando("borrar");
+    try {
+      await eliminarGasto(inicial.id);
+      onEliminado?.(inicial.id);
+    } catch (err) {
+      setError(err.message);
+      setGuardando(null);
+    }
+  }
+
+  return (
+    <form onSubmit={guardar}>
+      {/* Tipo de gasto (no se elige si viene de "+ Agregar repuesto") */}
+      {!preset && (
+        <div style={{ ...S.opcionesFila(2), marginBottom: 16 }}>
+          <button type="button" style={S.opcion(tipo === "general", COLORS.accent)} onClick={() => setTipo("general")}>
+            Gasto general
+          </button>
+          <button type="button" style={S.opcion(tipo === "asignado", COLORS.accent)} onClick={() => setTipo("asignado")}>
+            Asignado a un auto
+          </button>
+        </div>
+      )}
+
+      {tipo === "asignado" && (
+        <>
+          <div style={S.field}>
+            <label style={S.label}>Auto *</label>
+            <select
+              style={S.select}
+              value={autoId || ""}
+              onChange={(e) => {
+                setAutoId(e.target.value || null);
+                setOtId(null);
+              }}
+              disabled={autos === null || Boolean(preset?.auto_id)}
+            >
+              <option value="">{autos === null ? "Cargando..." : "Elegir patente..."}</option>
+              {opcionesAuto.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {[a.patente, a.marca, a.modelo].filter(Boolean).join(" · ")}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {autoId && (trabajosDelAuto.length > 0 || otId) && (
+            <div style={S.field}>
+              <label style={S.label}>Trabajo (opcional)</label>
+              <select style={S.select} value={otId || ""} onChange={(e) => setOtId(e.target.value || null)}>
+                <option value="">Sin trabajo en particular</option>
+                {otId && !trabajosDelAuto.some((o) => o.id === otId) && (
+                  <option value={otId}>{base.ordenes_trabajo?.titulo || "Trabajo"}</option>
+                )}
+                {trabajosDelAuto.map((o) => (
+                  <option key={o.id} value={o.id}>{o.titulo}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <SelectorCatalogo
+            catalogo="proveedores"
+            label="Proveedor"
+            value={proveedorId}
+            onChange={setProveedorId}
+            opcional
+            vacioLabel="Sin proveedor"
+            textoNuevo="+ Nuevo proveedor"
+            placeholderNuevo="Ej: Repuestos Norte"
+          />
+
+          <div style={{ ...S.opcionesFila(2), marginBottom: 16 }}>
+            <button type="button" style={S.opcion(cobrar, COLORS.green)} onClick={() => setCobrar(true)}>
+              Se le cobra al cliente
+            </button>
+            <button type="button" style={S.opcion(!cobrar, COLORS.amber)} onClick={() => setCobrar(false)}>
+              Lo absorbe el taller
+            </button>
+          </div>
+        </>
+      )}
+
+      <div style={{ ...S.field, position: "relative" }}>
+        <label style={S.label}>Concepto *</label>
+        <input
+          style={S.input}
+          value={concepto}
+          onChange={(e) => setConcepto(e.target.value)}
+          onFocus={() => setConceptoEnfocado(true)}
+          onBlur={() => setConceptoEnfocado(false)}
+          placeholder={tipo === "asignado" ? "Kit de embrague" : "Luz, alquiler, llave de impacto..."}
+          autoComplete="off"
+        />
+        {sugerencias.length > 0 && (
+          <div style={S.sugerencias}>
+            {sugerencias.map((s) => (
+              <button
+                key={s}
+                type="button"
+                style={S.sugerencia}
+                // mousedown (antes del blur del input) para que el toque no se pierda
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  setConcepto(s);
+                  setConceptoEnfocado(false);
+                }}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {tipo === "general" && (
+        <button
+          type="button"
+          style={{ ...S.opcion(esHerramienta, COLORS.accent), width: "100%", marginBottom: 16 }}
+          onClick={() => setEsHerramienta((v) => !v)}
+        >
+          {esHerramienta ? "✓ Es una herramienta" : "Es una herramienta"}
+        </button>
+      )}
+
+      <p style={S.label}>Pago *</p>
+      {pagos.map((p, i) => (
+        <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+          <select
+            style={{ ...S.select, flex: 1, minWidth: 0 }}
+            value={cajaDe(p, i) || ""}
+            onChange={(e) => setPago(i, "caja_id", e.target.value || null)}
+            disabled={cajas === null}
+          >
+            {!cajaDe(p, i) && <option value="">{cajas === null ? "Cargando..." : "Caja..."}</option>}
+            {(cajas || []).map((c) => (
+              <option key={c.id} value={c.id}>{c.nombre}</option>
+            ))}
+          </select>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <MontoInput value={p.monto} onChange={(n) => setPago(i, "monto", n)} placeholder="85.000" />
+          </div>
+          {pagos.length > 1 && (
+            <button
+              type="button"
+              style={{ ...S.linkBtn, color: COLORS.danger, padding: "0 6px", flexShrink: 0 }}
+              onClick={() => setPagos((ps) => ps.filter((_, j) => j !== i))}
+              aria-label="Quitar pago"
+            >
+              ✕
+            </button>
+          )}
+        </div>
+      ))}
+
+      <div style={{ display: "flex", gap: 16, marginBottom: 8 }}>
+        <button type="button" style={{ ...S.linkBtn, padding: "6px 0" }} onClick={() => setPagos((ps) => [...ps, PAGO_VACIO])}>
+          + Pagar con otra caja
+        </button>
+        {nuevaCaja === null && (
+          <button type="button" style={{ ...S.linkBtn, padding: "6px 0" }} onClick={() => setNuevaCaja("")}>
+            + Nueva caja
+          </button>
+        )}
+      </div>
+
+      {nuevaCaja !== null && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+          <input
+            style={{ ...S.input, flex: 1, minWidth: 0 }}
+            autoFocus
+            value={nuevaCaja}
+            onChange={(e) => setNuevaCaja(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                agregarCaja();
+              }
+            }}
+            placeholder="Nombre de la caja"
+          />
+          <button type="button" style={{ ...S.btnPrimary, width: "auto", padding: "13px 18px" }} onClick={agregarCaja}>
+            OK
+          </button>
+          <button type="button" style={{ ...S.linkBtn, padding: "0 6px" }} onClick={() => setNuevaCaja(null)}>
+            ✕
+          </button>
+        </div>
+      )}
+
+      <div style={{ ...S.totalRow, marginBottom: 16 }}>
+        <span>Total</span>
+        <span>{fmtMoney(total)}</span>
+      </div>
+
+      <div style={S.field}>
+        <label style={S.label}>Fecha</label>
+        <input style={S.input} type="date" value={fecha} onChange={(e) => setFecha(e.target.value || hoyISO())} />
+      </div>
+
+      <div style={S.field}>
+        <label style={S.label}>Foto del comprobante</label>
+        <input
+          id={idInputFoto}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={elegirFoto}
+          style={{ display: "none" }}
+        />
+        <label
+          htmlFor={idInputFoto}
+          style={{ ...S.btnSecondary, display: "block", textAlign: "center", boxSizing: "border-box" }}
+        >
+          {foto ? "✓ Foto lista" : inicial?.comprobante_url ? "Cambiar foto" : "+ Sacar foto"}
+        </label>
+      </div>
+
+      {error && <p style={{ color: COLORS.danger, fontSize: 14, marginBottom: 12 }}>{error}</p>}
+
+      <button style={S.btnPrimary} type="submit" disabled={guardando !== null}>
+        {guardando === "foto" ? "Subiendo foto..." : guardando === "gasto" ? "Guardando..." : textoGuardar}
+      </button>
+
+      {inicial && (
+        <button type="button" style={{ ...S.btnPeligro, marginTop: 12 }} onClick={borrar} disabled={guardando !== null}>
+          {guardando === "borrar" ? "Eliminando..." : confirmarBorrar ? "Tocá de nuevo para eliminar" : "Eliminar gasto"}
+        </button>
+      )}
+    </form>
+  );
+}

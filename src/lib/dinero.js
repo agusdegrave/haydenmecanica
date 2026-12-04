@@ -3,11 +3,42 @@ export function fmtMoney(n) {
   return `$${Number(n).toLocaleString("es-AR")}`;
 }
 
-// Total que se le cobra al cliente: mano de obra + repuestos cobrados.
-// (La columna vieja `presupuesto` ya no se usa; quedó solo como historial.)
-export function totalOt(ot) {
-  if (ot?.mano_obra == null && ot?.repuestos_cobrados == null) return null;
-  return Number(ot.mano_obra || 0) + Number(ot.repuestos_cobrados || 0);
+// ── Repuestos = gastos asignados al auto (etapa 10) ─────────────────────────
+// Los repuestos se le cobran al cliente AL COSTO (cobrar_al_cliente) o los
+// absorbe el taller. La ganancia sale de la mano de obra.
+// (Las columnas viejas `repuestos_cobrados` y `presupuesto` y la tabla
+// `repuestos` quedaron solo como historial.)
+const suma = (gastos) => (gastos || []).reduce((acc, g) => acc + Number(g.total || 0), 0);
+
+export function repuestosCobrados(gastos) {
+  return suma((gastos || []).filter((g) => g.cobrar_al_cliente));
+}
+
+export function repuestosAbsorbidos(gastos) {
+  return suma((gastos || []).filter((g) => !g.cobrar_al_cliente));
+}
+
+export function gastosDeOt(gastos, otId) {
+  return (gastos || []).filter((g) => g.ot_id === otId);
+}
+
+// Total que se le cobra por un trabajo: mano de obra + sus repuestos que se
+// cobran. null si todavía no tiene nada cargado.
+export function totalOt(ot, gastosOt = []) {
+  const rep = repuestosCobrados(gastosOt);
+  if (ot?.mano_obra == null && rep === 0) return null;
+  return Number(ot?.mano_obra || 0) + rep;
+}
+
+// Ganancia de un trabajo: mano de obra − repuestos que absorbe el taller.
+export function gananciaOt(ot, gastosOt = []) {
+  return Number(ot?.mano_obra || 0) - repuestosAbsorbidos(gastosOt);
+}
+
+// Total a cobrar del auto: mano de obra de sus trabajos + TODOS sus gastos
+// asignados que se cobran (también los que no tienen trabajo elegido).
+export function totalAuto(ots, gastosAuto) {
+  return (ots || []).reduce((acc, o) => acc + Number(o.mano_obra || 0), 0) + repuestosCobrados(gastosAuto);
 }
 
 // ── Input de moneda ─────────────────────────────────────────────────────────
