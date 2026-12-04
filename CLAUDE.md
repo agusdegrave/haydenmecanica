@@ -45,7 +45,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 **El AUTO es el centro; cada OT es un trabajo dentro del auto.** Un auto entra con varios trabajos (ej.: enfriador de aceite, óptica, service, taco de motor, diálisis de la caja), cada uno con su presupuesto, y cada uno se trabaja por separado (su propio cronómetro, checkpoints y repuestos).
 
 - `autos`: datos del vehículo y del titular. `fecha_ingreso` (cuándo entró; default now()), `fecha_egreso` (cuándo se lo llevó el cliente; vacía mientras está en el taller), `color`, `foto_url` (foto principal, bucket `autos-fotos`). Con `fecha_egreso` el auto pasa a "Entregados"; solo se puede entregar con todas sus OTs terminadas.
-- Estado general del auto (no se guarda, se calcula de sus OTs en `estadoAuto`): En espera / En trabajo / Esperando repuestos / Listo para entregar / Entregado.
+- Estado general del auto (no se guarda, se calcula de sus OTs en `estadoAuto`): En espera / En trabajo / Pausado / Comprando repuestos / Listo para entregar / Entregado. Con varios trabajos abiertos se muestra el más "activo": En trabajo > Comprando repuestos > Pausado > En espera.
 - `ordenes_trabajo`: varias por auto (`auto_id`). Se pueden cargar varias al ingresar y agregar más en cualquier momento. Se editan título, descripción y montos; se puede eliminar una OT solo si nunca arrancó (en espera y sin eventos). Borrar un auto borra en cascada sus OTs, eventos, checkpoints, fotos, repuestos y recomendaciones.
 - `ot_eventos`: bitácora de eventos (`iniciar`, `pausar`, `reanudar`, `ir_repuestos`, `volver_repuestos`, `complicacion`, `terminar`) con timestamp. De ahí se calcula el tiempo trabajado neto.
 

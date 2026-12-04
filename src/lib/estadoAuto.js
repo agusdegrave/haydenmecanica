@@ -1,26 +1,32 @@
 import { COLORS } from "../styles";
 
 // Estado general del AUTO a partir de sus OTs (el auto es el centro; cada OT
-// es un trabajo dentro del auto).
+// es un trabajo dentro del auto). Dice exactamente qué pasa:
 //   Entregado            → tiene fecha_egreso
 //   Listo para entregar  → tiene OTs y todas están terminadas
-//   En espera            → ninguna OT arrancó
-//   En trabajo           → alguna está en trabajo (o pausada / mezcla)
-//   Esperando repuestos  → ninguna en trabajo y alguna comprando repuestos
+//   Si no, el trabajo abierto más "activo":
+//   En trabajo > Comprando repuestos > Pausado > En espera
+const PRIORIDAD = [
+  ["en_trabajo", "trabajo"],
+  ["comprando_repuestos", "repuestos"],
+  ["pausada", "pausado"],
+];
+
 export function estadoAuto(auto) {
   const ots = auto.ordenes_trabajo || [];
   if (auto.fecha_egreso) return ESTADOS.entregado;
   if (ots.length > 0 && ots.every((o) => o.estado === "terminada")) return ESTADOS.listo;
-  if (ots.every((o) => o.estado === "en_espera")) return ESTADOS.espera;
-  if (ots.some((o) => o.estado === "en_trabajo")) return ESTADOS.trabajo;
-  if (ots.some((o) => o.estado === "comprando_repuestos")) return ESTADOS.repuestos;
-  return ESTADOS.trabajo;
+  for (const [estadoOt, clave] of PRIORIDAD) {
+    if (ots.some((o) => o.estado === estadoOt)) return ESTADOS[clave];
+  }
+  return ESTADOS.espera;
 }
 
 export const ESTADOS = {
   espera: { clave: "espera", label: "En espera", color: COLORS.textDim },
   trabajo: { clave: "trabajo", label: "En trabajo", color: COLORS.accent },
-  repuestos: { clave: "repuestos", label: "Esperando repuestos", color: COLORS.blue },
+  repuestos: { clave: "repuestos", label: "Comprando repuestos", color: COLORS.blue },
+  pausado: { clave: "pausado", label: "Pausado", color: COLORS.amber },
   listo: { clave: "listo", label: "Listo para entregar", color: COLORS.green },
   entregado: { clave: "entregado", label: "Entregado", color: COLORS.textFaint },
 };
