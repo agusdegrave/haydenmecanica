@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S, COLORS } from "../styles";
 import { useNow } from "../lib/useNow";
-import { fmtMoney, totalOt } from "../lib/dinero";
+import { fmtMoney, gastosDeOt, repuestosAbsorbidos, repuestosCobrados, totalAuto, totalOt } from "../lib/dinero";
+import { SELECT_GASTO } from "../lib/gastos";
+import Repuestos from "../components/Repuestos";
 import { formatDuracion, formatEstadia, fmtFechaHora, tiempoTrabajadoNeto } from "../lib/tiempo";
 import { ESTADO_OT, estadoAuto, msEnTaller, otsOrdenadas } from "../lib/estadoAuto";
 import Header from "../components/Header";
@@ -21,7 +23,8 @@ import { colorPuntaje } from "../lib/checklistPeritaje";
 // dentro de él. Desde acá se abre cada OT (cronómetro, checkpoints, repuestos).
 const SELECT_FICHA =
   "*, origenes(nombre), " +
-  "ordenes_trabajo(id, titulo, estado, mano_obra, repuestos_cobrados, token_publico, created_at, ot_eventos(tipo, created_at), repuestos(costo)), " +
+  "ordenes_trabajo(id, titulo, estado, mano_obra, token_publico, created_at, ot_eventos(tipo, created_at)), " +
+  `gastos(${SELECT_GASTO}), ` +
   "recomendaciones(*), " +
   "peritajes(id, estado, puntaje, firmado_at)";
 
@@ -82,14 +85,14 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
   const firmado = peritaje?.estado === "firmado";
 
   // Resumen de plata de todo el auto
+  // Repuestos = gastos asignados al auto. Se cobran al costo; la ganancia es
+  // la mano de obra menos lo que absorbe el taller.
+  const gastos = [...(auto?.gastos || [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
   const sumaManoObra = ots.reduce((acc, o) => acc + Number(o.mano_obra || 0), 0);
-  const sumaRepuestosCobrados = ots.reduce((acc, o) => acc + Number(o.repuestos_cobrados || 0), 0);
-  const totalCobrar = sumaManoObra + sumaRepuestosCobrados;
-  const costoRepuestos = ots.reduce(
-    (acc, o) => acc + (o.repuestos || []).reduce((a, r) => a + Number(r.costo || 0), 0),
-    0
-  );
-  const ganancia = totalCobrar - costoRepuestos;
+  const sumaRepuestosCobrados = repuestosCobrados(gastos);
+  const absorbidos = repuestosAbsorbidos(gastos);
+  const totalCobrar = totalAuto(ots, gastos);
+  const ganancia = sumaManoObra - absorbidos;
 
   const titulo = auto ? [auto.marca, auto.modelo].filter(Boolean).join(" ") || "Auto" : "Auto";
 
@@ -240,7 +243,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p style={S.rowTitle}>{ot.titulo}</p>
                       <p style={S.rowSub}>
-                        MO {fmtMoney(ot.mano_obra)} + Rep. {fmtMoney(ot.repuestos_cobrados)} = {fmtMoney(totalOt(ot))}
+                        MO {fmtMoney(ot.mano_obra)} + Rep. {fmtMoney(repuestosCobrados(gastosDeOt(gastos, ot.id)))} = {fmtMoney(totalOt(ot, gastosDeOt(gastos, ot.id)))}
                       </p>
                       <div style={{ ...S.lineaFlex, marginTop: 6 }}>
                         <span style={{ ...S.badge(`${info.color}22`, info.color), marginTop: 0, flexShrink: 0 }}>
@@ -263,6 +266,12 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               )}
             </div>
 
+            <Repuestos
+              gastos={gastos}
+              preset={{ tipo: "asignado", auto_id: auto.id, patente: auto.patente, ordenes_trabajo_auto: ots }}
+              onCambio={cargar}
+            />
+
             <div style={S.card}>
               <p style={S.sectionTitle}>Resumen del auto</p>
               <div style={S.statGrid}>
@@ -271,12 +280,12 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                   <p style={S.statValue()}>{fmtMoney(sumaManoObra)}</p>
                 </div>
                 <div style={S.statTile}>
-                  <p style={S.statLabel}>Repuestos cobrados</p>
+                  <p style={S.statLabel}>Repuestos (al costo)</p>
                   <p style={S.statValue()}>{fmtMoney(sumaRepuestosCobrados)}</p>
                 </div>
                 <div style={S.statTile}>
-                  <p style={S.statLabel}>Costo real repuestos</p>
-                  <p style={S.statValue(COLORS.textDim)}>-{fmtMoney(costoRepuestos)}</p>
+                  <p style={S.statLabel}>Absorbe el taller</p>
+                  <p style={S.statValue(absorbidos > 0 ? COLORS.amber : COLORS.textDim)}>-{fmtMoney(absorbidos)}</p>
                 </div>
                 <div style={S.statTile}>
                   <p style={S.statLabel}>Ganancia total</p>
@@ -353,7 +362,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
             Se va a borrar el auto {auto.patente?.toUpperCase()}
             {ots.length === 0
               ? " (no tiene órdenes de trabajo)"
-              : ` junto con ${ots.length === 1 ? "su orden de trabajo" : `sus ${ots.length} órdenes de trabajo`} (checkpoints, fotos, repuestos y tiempos)`}
+              : ` junto con ${ots.length === 1 ? "su orden de trabajo" : `sus ${ots.length} órdenes de trabajo`} (checkpoints, fotos y tiempos)`}
             {" "}y sus recomendaciones.
           </p>
           <p style={{ ...S.rowSub, whiteSpace: "normal", color: COLORS.danger, fontWeight: 700, marginTop: 8 }}>

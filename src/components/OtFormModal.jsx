@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
-import { fmtMoney, totalOt } from "../lib/dinero";
 import Modal from "./Modal";
 import MontoInput from "./MontoInput";
 import SelectorCatalogo from "./SelectorCatalogo";
@@ -17,7 +16,6 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
     tipo_trabajo_id: ot?.tipo_trabajo_id || null,
     descripcion: ot?.descripcion || "",
     mano_obra: ot?.mano_obra ?? null,
-    repuestos_cobrados: ot?.repuestos_cobrados ?? null,
   });
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
@@ -41,7 +39,6 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
       tipo_trabajo_id: form.tipo_trabajo_id,
       descripcion: form.descripcion.trim(),
       mano_obra: form.mano_obra,
-      repuestos_cobrados: form.repuestos_cobrados,
     };
 
     const { error: err } = editando
@@ -99,20 +96,11 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
               placeholder="150.000"
             />
           </div>
-          <div style={{ ...S.field, flex: 1, minWidth: 0 }}>
-            <label style={S.label}>Repuestos cobrados</label>
-            <MontoInput
-              value={form.repuestos_cobrados}
-              onChange={(n) => setForm((f) => ({ ...f, repuestos_cobrados: n }))}
-              placeholder="80.000"
-            />
-          </div>
         </div>
 
-        <div style={{ ...S.totalRow, marginBottom: 16, marginTop: 0 }}>
-          <span>Total</span>
-          <span>{fmtMoney(totalOt(form) ?? 0)}</span>
-        </div>
+        <p style={{ ...S.rowMeta, whiteSpace: "normal", margin: "0 0 16px" }}>
+          Los repuestos se cargan aparte (+ Agregar repuesto) y se suman solos al total.
+        </p>
 
         {error && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{error}</p>}
 

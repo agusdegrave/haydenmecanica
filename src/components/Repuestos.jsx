@@ -1,57 +1,89 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { S, COLORS } from "../styles";
-import { fmtMoney } from "../lib/dinero";
-import AgregarRepuestoModal from "./AgregarRepuestoModal";
+import { fmtMoney, repuestosAbsorbidos, repuestosCobrados } from "../lib/dinero";
+import { fmtFechaCorta } from "../lib/gastos";
 import Lightbox from "./Lightbox";
 
-export default function Repuestos({ otId, repuestos, onChange }) {
-  const [agregando, setAgregando] = useState(false);
-  const [ticketAmpliado, setTicketAmpliado] = useState(null);
+// El formulario de gasto se baja recién al usarlo (la app abre más rápido).
+const GastoModal = lazy(() => import("./GastoModal"));
 
-  const total = repuestos.reduce((acc, r) => acc + Number(r.costo || 0), 0);
+// Repuestos de un auto o de un trabajo = sus gastos asignados (etapa 10).
+// "+ Agregar repuesto" abre el formulario de gasto ya asignado (preset).
+// Tocar uno lo abre para editar o eliminar. onCambio() = volver a cargar.
+export default function Repuestos({ gastos, preset, onCambio, soloLectura = false }) {
+  const [modal, setModal] = useState(null); // null | "nuevo" | gasto
+  const [comprobante, setComprobante] = useState(null);
 
-  function handleCreado(nuevo) {
-    onChange([...repuestos, nuevo]);
-    setAgregando(false);
+  const cobrados = repuestosCobrados(gastos);
+  const absorbidos = repuestosAbsorbidos(gastos);
+
+  function listo() {
+    setModal(null);
+    onCambio();
   }
 
   return (
     <div style={S.card}>
       <p style={S.sectionTitle}>Repuestos</p>
 
-      {repuestos.length === 0 && <p style={S.rowMeta}>Todavía no hay repuestos cargados.</p>}
+      {gastos.length === 0 && <p style={S.rowMeta}>Todavía no hay repuestos cargados.</p>}
 
-      {repuestos.map((r) => (
-        <div key={r.id} style={S.checkpointRow}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p style={S.rowTitle}>{r.descripcion}</p>
-            {r.donde_comprado && <p style={S.rowMeta}>{r.donde_comprado}</p>}
-          </div>
-          <span style={{ fontSize: 14, fontWeight: 700, color: COLORS.text, flexShrink: 0 }}>
-            {fmtMoney(r.costo)}
-          </span>
-          {r.ticket_url && (
-            <button style={S.ticketBtn} onClick={() => setTicketAmpliado(r.ticket_url)}>🧾</button>
+      {gastos.map((g) => (
+        <div key={g.id} style={S.checkpointRow}>
+          <button
+            type="button"
+            style={{ flex: 1, minWidth: 0, background: "none", border: "none", padding: 0, textAlign: "left", cursor: soloLectura ? "default" : "pointer", fontFamily: "inherit" }}
+            onClick={() => !soloLectura && setModal(g)}
+          >
+            <p style={{ ...S.rowTitle, margin: 0 }}>{g.concepto}</p>
+            <p style={{ ...S.rowMeta, margin: "2px 0 0", color: g.cobrar_al_cliente ? COLORS.textFaint : COLORS.amber }}>
+              {[fmtFechaCorta(g.fecha), g.proveedores?.nombre, g.cobrar_al_cliente ? null : "Absorbe taller"]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </button>
+          <span style={{ fontSize: 14, fontWeight: 700, color: COLORS.text, flexShrink: 0 }}>{fmtMoney(g.total)}</span>
+          {g.comprobante_url && (
+            <button style={S.ticketBtn} onClick={() => setComprobante(g.comprobante_url)}>🧾</button>
           )}
         </div>
       ))}
 
-      {repuestos.length > 0 && (
-        <div style={S.totalRow}>
-          <span>Total</span>
-          <span>{fmtMoney(total)}</span>
-        </div>
+      {gastos.length > 0 && (
+        <>
+          <div style={S.totalRow}>
+            <span>Se le cobra al cliente</span>
+            <span>{fmtMoney(cobrados)}</span>
+          </div>
+          {absorbidos > 0 && (
+            <div style={{ ...S.totalRow, color: COLORS.amber }}>
+              <span>Absorbe el taller</span>
+              <span>{fmtMoney(absorbidos)}</span>
+            </div>
+          )}
+        </>
       )}
 
-      <button style={{ ...S.btnSecondary, marginTop: 14 }} onClick={() => setAgregando(true)}>
-        + Agregar repuesto
-      </button>
-
-      {agregando && (
-        <AgregarRepuestoModal otId={otId} onClose={() => setAgregando(false)} onCreado={handleCreado} />
+      {!soloLectura && (
+        <button style={{ ...S.btnSecondary, marginTop: 14 }} onClick={() => setModal("nuevo")}>
+          + Agregar repuesto
+        </button>
       )}
 
-      <Lightbox url={ticketAmpliado} onClose={() => setTicketAmpliado(null)} />
+      {modal && (
+        <Suspense fallback={null}>
+        <GastoModal
+          titulo={modal === "nuevo" ? "Agregar repuesto" : "Editar repuesto"}
+          inicial={modal === "nuevo" ? null : modal}
+          preset={modal === "nuevo" ? preset : null}
+          onClose={() => setModal(null)}
+          onGuardado={listo}
+          onEliminado={listo}
+        />
+        </Suspense>
+      )}
+
+      <Lightbox url={comprobante} onClose={() => setComprobante(null)} />
     </div>
   );
 }

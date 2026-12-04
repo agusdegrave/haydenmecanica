@@ -829,6 +829,8 @@ export const S = {
     cursor: "pointer",
     fontFamily: "inherit",
   },
+  // Texto de una fila que se corta con "..." (nunca pasa a dos líneas).
+  lineaRecortada: { ...ellipsis },
   // Conceptos ya usados, debajo del campo Concepto (formulario de gasto).
   sugerencias: {
     marginTop: 6,

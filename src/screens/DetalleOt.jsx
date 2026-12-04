@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S, COLORS } from "../styles";
 import { useNow } from "../lib/useNow";
-import { fmtMoney, totalOt } from "../lib/dinero";
+import { fmtMoney, repuestosCobrados, totalOt } from "../lib/dinero";
+import { SELECT_GASTO } from "../lib/gastos";
 import Header from "../components/Header";
 import Cronometro from "../components/Cronometro";
 import BotoneraOt from "../components/BotoneraOt";
@@ -20,7 +21,7 @@ import { usePullToRefresh } from "../lib/usePullToRefresh";
 function traerOt(otId) {
   return supabase
     .from("ordenes_trabajo")
-    .select("*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), repuestos(*), autos(id, patente, marca, modelo)")
+    .select(`*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), gastos(${SELECT_GASTO}), autos(id, patente, marca, modelo, fecha_egreso)`)
     .eq("id", otId)
     .single();
 }
@@ -126,7 +127,7 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
           <>
             <Cronometro ot={ot} now={now} />
 
-            <Rentabilidad ot={ot} repuestos={ot.repuestos || []} now={now} />
+            <Rentabilidad ot={ot} gastos={ot.gastos || []} now={now} />
 
             {accionError && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
 
@@ -141,9 +142,15 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
             />
 
             <Repuestos
-              otId={ot.id}
-              repuestos={ot.repuestos || []}
-              onChange={(repuestos) => setOt((prev) => ({ ...prev, repuestos }))}
+              gastos={ot.gastos || []}
+              preset={{
+                tipo: "asignado",
+                auto_id: ot.auto_id,
+                ot_id: ot.id,
+                patente: ot.autos?.patente,
+                ordenes_trabajo: { titulo: ot.titulo },
+              }}
+              onCambio={cargar}
             />
 
             <div style={S.card}>
@@ -154,10 +161,10 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
               <p style={S.rowTitle}>{ot.titulo}</p>
               {ot.descripcion && <p style={{ ...S.rowSub, whiteSpace: "normal" }}>{ot.descripcion}</p>}
               <p style={S.rowMeta}>Mano de obra: {fmtMoney(ot.mano_obra)}</p>
-              <p style={S.rowMeta}>Repuestos: {fmtMoney(ot.repuestos_cobrados)}</p>
+              <p style={S.rowMeta}>Repuestos: {fmtMoney(repuestosCobrados(ot.gastos))}</p>
               <div style={S.totalRow}>
                 <span>Total</span>
-                <span>{fmtMoney(totalOt(ot))}</span>
+                <span>{fmtMoney(totalOt(ot, ot.gastos))}</span>
               </div>
             </div>
 
@@ -189,7 +196,7 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
       {confirmarEliminar && (
         <Modal title="¿Eliminar este trabajo?" onClose={() => !eliminando && setConfirmarEliminar(false)}>
           <p style={{ ...S.rowSub, whiteSpace: "normal" }}>
-            Se va a borrar «{ot.titulo}» con sus checkpoints, fotos y repuestos cargados. No se puede deshacer.
+            Se va a borrar «{ot.titulo}» con sus checkpoints y fotos (los repuestos cargados quedan en el auto). No se puede deshacer.
           </p>
           <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
             <button style={S.btnSecondary} onClick={() => setConfirmarEliminar(false)} disabled={eliminando}>

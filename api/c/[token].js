@@ -24,9 +24,14 @@ const ESTADO_CLIENTE = {
   terminada: "Terminado",
 };
 
-function totalDe(ot) {
-  if (ot.mano_obra == null && ot.repuestos_cobrados == null) return null;
-  return Number(ot.mano_obra || 0) + Number(ot.repuestos_cobrados || 0);
+// Repuestos = gastos asignados al auto que se le cobran al cliente (al
+// costo). Los que absorbe el taller, los proveedores y los comprobantes NO
+// se mandan nunca.
+const sumaRepuestos = (lista) => lista.reduce((acc, r) => acc + r.monto, 0);
+
+function totalDe(manoObra, repuestos) {
+  if (manoObra == null && repuestos.length === 0) return null;
+  return Number(manoObra || 0) + sumaRepuestos(repuestos);
 }
 
 export default async function handler(req, res) {
@@ -54,12 +59,12 @@ export default async function handler(req, res) {
 
   const autoId = otDelToken.auto_id;
 
-  const [{ data: auto }, { data: ots }, { data: recomendaciones }, { data: peritaje }] = await Promise.all([
+  const [{ data: auto }, { data: ots }, { data: recomendaciones }, { data: peritaje }, { data: gastos }] = await Promise.all([
     supabase.from("autos").select("patente, marca, modelo, anio, color, foto_url").eq("id", autoId).single(),
     supabase
       .from("ordenes_trabajo")
       .select(
-        "titulo, mano_obra, repuestos_cobrados, estado, created_at, checkpoints(titulo, nota, completado, orden, created_at, checkpoint_fotos(url))"
+        "id, titulo, mano_obra, estado, created_at, checkpoints(titulo, nota, completado, orden, created_at, checkpoint_fotos(url))"
       )
       .eq("auto_id", autoId)
       .order("created_at", { ascending: true }),
@@ -74,32 +79,61 @@ export default async function handler(req, res) {
       .eq("auto_id", autoId)
       .eq("estado", "firmado")
       .maybeSingle(),
+    supabase
+      .from("gastos")
+      .select("concepto, total, ot_id, created_at")
+      .eq("auto_id", autoId)
+      .eq("tipo", "asignado")
+      .eq("cobrar_al_cliente", true)
+      .order("created_at", { ascending: true }),
   ]);
+
+  // Repuestos por trabajo (el id del trabajo se usa solo acá, no se manda).
+  const repuestosPorOt = new Map();
+  const repuestosSueltos = [];
+  const idsOt = new Set((ots || []).map((o) => o.id));
+  for (const g of gastos || []) {
+    const r = { concepto: g.concepto, monto: Number(g.total || 0) };
+    if (g.ot_id && idsOt.has(g.ot_id)) {
+      if (!repuestosPorOt.has(g.ot_id)) repuestosPorOt.set(g.ot_id, []);
+      repuestosPorOt.get(g.ot_id).push(r);
+    } else {
+      repuestosSueltos.push(r);
+    }
+  }
 
   const fotosPeritaje = [...(peritaje?.peritaje_fotos || [])].sort(
     (a, b) => new Date(a.created_at) - new Date(b.created_at)
   );
 
-  const trabajos = (ots || []).map((ot) => ({
-    titulo: ot.titulo,
-    // Lo que se le cobra al cliente. El costo real de los repuestos NO se manda.
-    mano_obra: ot.mano_obra,
-    repuestos_cobrados: ot.repuestos_cobrados,
-    total: totalDe(ot),
-    estado_cliente: ESTADO_CLIENTE[ot.estado] || "En espera",
-    terminado: ot.estado === "terminada",
-    checkpoints: (ot.checkpoints || [])
-      .sort((a, b) => a.orden - b.orden || new Date(a.created_at) - new Date(b.created_at))
-      .map((cp) => ({
-        titulo: cp.titulo,
-        nota: cp.nota,
-        completado: cp.completado,
-        fotos: (cp.checkpoint_fotos || []).map((f) => f.url),
-      })),
-  }));
+  const trabajos = (ots || []).map((ot) => {
+    const repuestos = repuestosPorOt.get(ot.id) || [];
+    return {
+      titulo: ot.titulo,
+      mano_obra: ot.mano_obra,
+      repuestos,
+      repuestos_cobrados: repuestos.length ? sumaRepuestos(repuestos) : null,
+      total: totalDe(ot.mano_obra, repuestos),
+      estado_cliente: ESTADO_CLIENTE[ot.estado] || "En espera",
+      terminado: ot.estado === "terminada",
+      checkpoints: (ot.checkpoints || [])
+        .sort((a, b) => a.orden - b.orden || new Date(a.created_at) - new Date(b.created_at))
+        .map((cp) => ({
+          titulo: cp.titulo,
+          nota: cp.nota,
+          completado: cp.completado,
+          fotos: (cp.checkpoint_fotos || []).map((f) => f.url),
+        })),
+    };
+  });
 
+  // Total = mano de obra de los trabajos + todos los repuestos que se cobran
+  // (también los cargados al auto sin un trabajo en particular).
   const conMonto = trabajos.filter((t) => t.total != null);
-  const total = conMonto.length === 0 ? null : conMonto.reduce((acc, t) => acc + t.total, 0);
+  const total =
+    conMonto.length === 0 && repuestosSueltos.length === 0
+      ? null
+      : conMonto.reduce((acc, t) => acc + t.total, 0) + sumaRepuestos(repuestosSueltos);
 
   res.status(200).json({
     auto: {
@@ -111,6 +145,7 @@ export default async function handler(req, res) {
       foto_url: auto?.foto_url ?? null,
     },
     trabajos,
+    otros_repuestos: repuestosSueltos,
     total,
     recomendaciones: (recomendaciones || []).map((r) => ({ texto: r.texto, urgencia: r.urgencia })),
     estado_ingreso: peritaje

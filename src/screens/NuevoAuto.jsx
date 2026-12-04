@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S, COLORS } from "../styles";
-import { fmtMoney, totalOt } from "../lib/dinero";
+import { fmtMoney } from "../lib/dinero";
 import { guardarFotoAuto } from "../lib/fotoAuto";
 import { conLimite, LIMITE_FOTO_MS } from "../lib/imagen";
 import { AUTO_VACIO, camposAuto } from "../lib/formAuto";
@@ -10,10 +10,10 @@ import { FormCliente, FormVehiculo } from "../components/FormAuto";
 import MontoInput from "../components/MontoInput";
 import SelectorCatalogo from "../components/SelectorCatalogo";
 
-const TRABAJO_VACIO = { titulo: "", tipo_trabajo_id: null, mano_obra: null, repuestos_cobrados: null };
+const TRABAJO_VACIO = { titulo: "", tipo_trabajo_id: null, mano_obra: null };
 
 function trabajoVacio(t) {
-  return !t.titulo.trim() && t.mano_obra == null && t.repuestos_cobrados == null;
+  return !t.titulo.trim() && t.mano_obra == null && !t.tipo_trabajo_id;
 }
 
 export default function NuevoAuto({ onCancel, onCreado }) {
@@ -36,7 +36,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
     setTrabajos((ts) => ts.filter((_, j) => j !== i));
   }
 
-  const totalGeneral = trabajos.reduce((acc, t) => acc + (totalOt(t) ?? 0), 0);
+  const totalGeneral = trabajos.reduce((acc, t) => acc + Number(t.mano_obra || 0), 0);
 
   async function guardar(e) {
     e.preventDefault();
@@ -111,7 +111,6 @@ export default function NuevoAuto({ onCancel, onCreado }) {
             tipo_trabajo_id: t.tipo_trabajo_id,
             descripcion: "",
             mano_obra: t.mano_obra,
-            repuestos_cobrados: t.repuestos_cobrados,
             estado: "en_espera",
             created_at: new Date(t0 + i).toISOString(),
           }))
@@ -188,10 +187,6 @@ export default function NuevoAuto({ onCancel, onCreado }) {
                   <label style={S.label}>Mano de obra</label>
                   <MontoInput value={t.mano_obra} onChange={(n) => setTrabajo(i, "mano_obra", n)} placeholder="150.000" />
                 </div>
-                <div style={{ ...S.field, flex: 1, minWidth: 0, marginBottom: 0 }}>
-                  <label style={S.label}>Repuestos</label>
-                  <MontoInput value={t.repuestos_cobrados} onChange={(n) => setTrabajo(i, "repuestos_cobrados", n)} placeholder="80.000" />
-                </div>
               </div>
             </div>
           ))}
@@ -201,7 +196,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
           </button>
 
           <div style={{ ...S.totalRow, marginBottom: 24 }}>
-            <span>Total general</span>
+            <span>Total mano de obra</span>
             <span>{fmtMoney(totalGeneral)}</span>
           </div>
 
