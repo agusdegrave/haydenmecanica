@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { conLimite, LIMITE_FOTO_MS } from "./imagen";
 import { claveItem } from "./checklistPeritaje";
@@ -10,7 +10,7 @@ import { claveItem } from "./checklistPeritaje";
 // ~400 ms). Si no hay señal o la app se cierra, lo pendiente no se pierde:
 // se reintenta solo cada 5 s y al volver a abrir el peritaje.
 //
-// - guardarItem(fila): fila completa de peritaje_items (sin id).
+// - guardarItem(fila): fila de peritaje_items (seccion, item, valor, ...).
 // - guardarCampos({ km, nivel_nafta, ... }): columnas de `peritajes`.
 // - estado: "ok" | "guardando" | "error".
 // - guardarYa(): manda todo lo pendiente; devuelve true si quedó todo guardado.
@@ -33,27 +33,38 @@ function hayPendientes(p) {
   return Object.keys(p.items).length > 0 || Object.keys(p.campos).length > 0;
 }
 
-export function useAutoguardado(peritajeId) {
-  const pend = useRef(leerPendientes(peritajeId));
-  const [estado, setEstado] = useState(() => (hayPendientes(pend.current) ? "guardando" : "ok"));
-  const timer = useRef(null);
-  const enVuelo = useRef(null); // promesa del envío en curso
+function crearGuardador(peritajeId) {
+  const pend = leerPendientes(peritajeId);
+  let timer = null;
+  let enVuelo = null;
+  let avisar = () => {};
+  let estado = hayPendientes(pend) ? "guardando" : "ok";
 
-  const persistir = useCallback(() => {
+  function setEstado(e) {
+    estado = e;
+    avisar(e);
+  }
+
+  function persistir() {
     try {
-      if (hayPendientes(pend.current)) localStorage.setItem(claveStorage(peritajeId), JSON.stringify(pend.current));
+      if (hayPendientes(pend)) localStorage.setItem(claveStorage(peritajeId), JSON.stringify(pend));
       else localStorage.removeItem(claveStorage(peritajeId));
     } catch {
       /* sin lugar en el celular: igual queda en memoria */
     }
-  }, [peritajeId]);
+  }
 
-  const enviar = useCallback(async () => {
-    clearTimeout(timer.current);
-    if (enVuelo.current) await enVuelo.current.catch(() => {});
+  function programar(ms) {
+    clearTimeout(timer);
+    timer = setTimeout(enviar, ms);
+  }
 
-    const items = { ...pend.current.items };
-    const campos = { ...pend.current.campos };
+  async function enviar() {
+    clearTimeout(timer);
+    if (enVuelo) await enVuelo.catch(() => {});
+
+    const items = { ...pend.items };
+    const campos = { ...pend.campos };
     if (!hayPendientes({ items, campos })) {
       setEstado("ok");
       return true;
@@ -79,20 +90,20 @@ export function useAutoguardado(peritajeId) {
         if (error) throw error;
       }
     })();
-    enVuelo.current = tarea;
+    enVuelo = tarea;
 
     try {
       await tarea;
       // Se sacan de la cola solo los que no cambiaron mientras se enviaban.
       for (const [k, fila] of Object.entries(items)) {
-        if (pend.current.items[k] === fila) delete pend.current.items[k];
+        if (pend.items[k] === fila) delete pend.items[k];
       }
       for (const [c, v] of Object.entries(campos)) {
-        if (pend.current.campos[c] === v) delete pend.current.campos[c];
+        if (pend.campos[c] === v) delete pend.campos[c];
       }
       persistir();
-      if (hayPendientes(pend.current)) {
-        timer.current = setTimeout(enviar, 300);
+      if (hayPendientes(pend)) {
+        programar(300);
         return false;
       }
       setEstado("ok");
@@ -100,66 +111,71 @@ export function useAutoguardado(peritajeId) {
     } catch (err) {
       console.error("No se pudo guardar el peritaje", err);
       setEstado("error");
-      timer.current = setTimeout(enviar, 5000);
+      programar(5000);
       return false;
     } finally {
-      if (enVuelo.current === tarea) enVuelo.current = null;
+      if (enVuelo === tarea) enVuelo = null;
     }
-  }, [peritajeId, persistir]);
+  }
 
-  const programar = useCallback(
-    (ms) => {
-      clearTimeout(timer.current);
-      timer.current = setTimeout(enviar, ms);
-    },
-    [enviar]
-  );
+  function guardarItem(fila) {
+    // Todas las filas con las mismas columnas (un upsert de varias filas lo exige).
+    pend.items[claveItem(fila.seccion, fila.item)] = {
+      peritaje_id: peritajeId,
+      seccion: fila.seccion,
+      item: fila.item,
+      valor: fila.valor ?? null,
+      porcentaje: fila.porcentaje ?? null,
+      numero: fila.numero ?? null,
+      nota: fila.nota ?? null,
+      foto_url: fila.foto_url ?? null,
+    };
+    persistir();
+    setEstado("guardando");
+    programar(400);
+  }
 
-  const guardarItem = useCallback(
-    (fila) => {
-      // Todas las filas con las mismas columnas (un upsert de varias filas lo exige).
-      pend.current.items[claveItem(fila.seccion, fila.item)] = {
-        peritaje_id: peritajeId,
-        seccion: fila.seccion,
-        item: fila.item,
-        valor: fila.valor ?? null,
-        porcentaje: fila.porcentaje ?? null,
-        numero: fila.numero ?? null,
-        nota: fila.nota ?? null,
-        foto_url: fila.foto_url ?? null,
-      };
-      persistir();
-      setEstado("guardando");
-      programar(400);
-    },
-    [peritajeId, persistir, programar]
-  );
+  function guardarCampos(campos) {
+    Object.assign(pend.campos, campos);
+    persistir();
+    setEstado("guardando");
+    programar(600);
+  }
 
-  const guardarCampos = useCallback(
-    (campos) => {
-      Object.assign(pend.current.campos, campos);
-      persistir();
-      setEstado("guardando");
-      programar(600);
+  function alOcultar() {
+    if (document.visibilityState === "hidden") enviar();
+  }
+
+  return {
+    estadoInicial: () => estado,
+    guardarItem,
+    guardarCampos,
+    enviar,
+    iniciar(fn) {
+      avisar = fn;
+      // Lo que quedó sin guardar la vez anterior se manda apenas se abre.
+      if (hayPendientes(pend)) programar(0);
+      document.addEventListener("visibilitychange", alOcultar);
     },
-    [persistir, programar]
-  );
+    detener() {
+      avisar = () => {};
+      document.removeEventListener("visibilitychange", alOcultar);
+      clearTimeout(timer);
+      // Al salir de la pantalla se intenta mandar lo pendiente (y si no se
+      // puede, queda en el celular para la próxima vez que se abra).
+      if (hayPendientes(pend)) enviar();
+    },
+  };
+}
+
+export function useAutoguardado(peritajeId) {
+  const [g] = useState(() => crearGuardador(peritajeId));
+  const [estado, setEstado] = useState(() => g.estadoInicial());
 
   useEffect(() => {
-    // Lo que quedó sin guardar la vez anterior se manda apenas se abre.
-    if (hayPendientes(pend.current)) programar(0);
-    const alOcultar = () => {
-      if (document.visibilityState === "hidden") enviar();
-    };
-    document.addEventListener("visibilitychange", alOcultar);
-    return () => {
-      document.removeEventListener("visibilitychange", alOcultar);
-      clearTimeout(timer.current);
-      // Al salir de la pantalla se intenta mandar lo pendiente (y si no se
-      // puede, queda en el celular para la próxima).
-      if (hayPendientes(pend.current)) enviar();
-    };
-  }, [enviar, programar]);
+    g.iniciar(setEstado);
+    return () => g.detener();
+  }, [g]);
 
-  return { estado, guardarItem, guardarCampos, guardarYa: enviar };
+  return { estado, guardarItem: g.guardarItem, guardarCampos: g.guardarCampos, guardarYa: g.enviar };
 }
