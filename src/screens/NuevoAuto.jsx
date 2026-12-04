@@ -8,8 +8,9 @@ import { AUTO_VACIO, camposAuto } from "../lib/formAuto";
 import Header from "../components/Header";
 import { FormCliente, FormVehiculo } from "../components/FormAuto";
 import MontoInput from "../components/MontoInput";
+import SelectorCatalogo from "../components/SelectorCatalogo";
 
-const TRABAJO_VACIO = { titulo: "", mano_obra: null, repuestos_cobrados: null };
+const TRABAJO_VACIO = { titulo: "", tipo_trabajo_id: null, mano_obra: null, repuestos_cobrados: null };
 
 function trabajoVacio(t) {
   return !t.titulo.trim() && t.mano_obra == null && t.repuestos_cobrados == null;
@@ -50,6 +51,11 @@ export default function NuevoAuto({ onCancel, onCreado }) {
     const sinTitulo = trabajos.findIndex((t) => !trabajoVacio(t) && !t.titulo.trim());
     if (sinTitulo >= 0) {
       setError(`Falta el título del trabajo ${sinTitulo + 1}.`);
+      return;
+    }
+    const sinTipo = trabajos.findIndex((t) => !trabajoVacio(t) && !t.tipo_trabajo_id);
+    if (sinTipo >= 0) {
+      setError(`Falta el tipo del trabajo ${sinTipo + 1}.`);
       return;
     }
     if (cargados.length === 0) {
@@ -102,6 +108,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
           cargados.map((t, i) => ({
             auto_id: autoId,
             titulo: t.titulo.trim(),
+            tipo_trabajo_id: t.tipo_trabajo_id,
             descripcion: "",
             mano_obra: t.mano_obra,
             repuestos_cobrados: t.repuestos_cobrados,
@@ -165,6 +172,16 @@ export default function NuevoAuto({ onCancel, onCreado }) {
                   placeholder={i === 0 ? "Cambio de enfriador de aceite" : "Service"}
                 />
               </div>
+
+              <SelectorCatalogo
+                catalogo="tipos_trabajo"
+                label="Tipo de trabajo *"
+                value={t.tipo_trabajo_id}
+                onChange={(id) => setTrabajo(i, "tipo_trabajo_id", id)}
+                textoNuevo="+ Nuevo tipo"
+                placeholderNuevo="Ej: Caja automática"
+                vacioLabel="Elegir tipo..."
+              />
 
               <div style={{ display: "flex", gap: 10 }}>
                 <div style={{ ...S.field, flex: 1, minWidth: 0, marginBottom: 0 }}>

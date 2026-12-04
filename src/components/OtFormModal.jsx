@@ -4,6 +4,7 @@ import { S } from "../styles";
 import { fmtMoney, totalOt } from "../lib/dinero";
 import Modal from "./Modal";
 import MontoInput from "./MontoInput";
+import SelectorCatalogo from "./SelectorCatalogo";
 
 // Alta y edición de una orden de trabajo (un trabajo dentro del auto).
 // - Para crear: pasar autoId (sin ot).
@@ -13,6 +14,7 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
   const editando = Boolean(ot);
   const [form, setForm] = useState({
     titulo: ot?.titulo || "",
+    tipo_trabajo_id: ot?.tipo_trabajo_id || null,
     descripcion: ot?.descripcion || "",
     mano_obra: ot?.mano_obra ?? null,
     repuestos_cobrados: ot?.repuestos_cobrados ?? null,
@@ -26,11 +28,17 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
       setError("El título es obligatorio.");
       return;
     }
+    // Obligatorio en los nuevos; los trabajos viejos pueden quedar sin tipo.
+    if (!form.tipo_trabajo_id && (!editando || ot.tipo_trabajo_id)) {
+      setError("Elegí el tipo de trabajo.");
+      return;
+    }
     setGuardando(true);
     setError(null);
 
     const campos = {
       titulo: form.titulo.trim(),
+      tipo_trabajo_id: form.tipo_trabajo_id,
       descripcion: form.descripcion.trim(),
       mano_obra: form.mano_obra,
       repuestos_cobrados: form.repuestos_cobrados,
@@ -61,6 +69,16 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
             autoFocus={!editando}
           />
         </div>
+
+        <SelectorCatalogo
+          catalogo="tipos_trabajo"
+          label={editando && !ot.tipo_trabajo_id ? "Tipo de trabajo" : "Tipo de trabajo *"}
+          value={form.tipo_trabajo_id}
+          onChange={(id) => setForm((f) => ({ ...f, tipo_trabajo_id: id }))}
+          textoNuevo="+ Nuevo tipo"
+          placeholderNuevo="Ej: Caja automática"
+          vacioLabel="Elegir tipo..."
+        />
 
         <div style={S.field}>
           <label style={S.label}>Descripción</label>
