@@ -60,7 +60,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout }) {
     <div style={S.app}>
       <Header title="Autos en el taller" subtitle="Hayden Mecánica" onLogout={onLogout} />
       <PullIndicador {...pull} />
-      <div style={S.page}>
+      <div style={S.pageConTabs}>
         <div style={S.tabs}>
           <button style={S.tab(pestana === "taller")} onClick={() => elegirPestana("taller")}>
             En el taller{autos ? ` (${enTaller.length})` : ""}

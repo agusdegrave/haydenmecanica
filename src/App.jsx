@@ -6,6 +6,8 @@ import DetalleOt from "./screens/DetalleOt";
 import EditarAuto from "./screens/EditarAuto";
 import VistaCliente from "./screens/VistaCliente";
 import Login from "./screens/Login";
+import Proximamente from "./screens/Proximamente";
+import TabBar from "./components/TabBar";
 import { useSession } from "./lib/useSession";
 import { supabase } from "./lib/supabaseClient";
 import { S } from "./styles";
@@ -147,12 +149,22 @@ function AppInterna() {
     return <DetalleOt key={pantalla.otId} otId={pantalla.otId} onBack={volver} onEliminada={volver} />;
   }
 
+  // Pestañas principales (con la barra de abajo). Cambiar de pestaña no suma
+  // pasos al historial: "Volver" no recorre las pestañas.
+  const pestana = ["gastos", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
   return (
-    <Taller
-      onSelectAuto={(autoId) => navegarA({ nombre: "ficha", autoId })}
-      onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
-      onLogout={cerrarSesion}
-    />
+    <>
+      {pestana === "gastos" && <Proximamente titulo="Gastos" />}
+      {pestana === "finanzas" && <Proximamente titulo="Finanzas" />}
+      {pestana === "taller" && (
+        <Taller
+          onSelectAuto={(autoId) => navegarA({ nombre: "ficha", autoId })}
+          onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
+          onLogout={cerrarSesion}
+        />
+      )}
+      <TabBar actual={pestana} onCambiar={(nombre) => reemplazarPantalla({ nombre })} />
+    </>
   );
 }
 
