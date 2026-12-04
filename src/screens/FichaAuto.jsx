@@ -14,13 +14,16 @@ import OtFormModal from "../components/OtFormModal";
 import Modal from "../components/Modal";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 import { olvidarCacheTaller } from "../lib/cacheTaller";
+import { peritajeDe } from "../lib/peritaje";
+import { colorPuntaje } from "../lib/checklistPeritaje";
 
 // Ficha del AUTO: el auto es el centro y cada orden de trabajo es un trabajo
 // dentro de él. Desde acá se abre cada OT (cronómetro, checkpoints, repuestos).
 const SELECT_FICHA =
   "*, origenes(nombre), " +
   "ordenes_trabajo(id, titulo, estado, mano_obra, repuestos_cobrados, token_publico, created_at, ot_eventos(tipo, created_at), repuestos(costo)), " +
-  "recomendaciones(*)";
+  "recomendaciones(*), " +
+  "peritajes(id, estado, puntaje, firmado_at)";
 
 function traerAuto(autoId) {
   return supabase.from("autos").select(SELECT_FICHA).eq("id", autoId).single();
@@ -39,7 +42,7 @@ function Dato({ label, valor }) {
   );
 }
 
-export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbrirOt, onEliminado, onEditar }) {
+export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbrirOt, onEliminado, onEditar, onPeritaje }) {
   const [auto, setAuto] = useState(() => cacheFichas.get(autoId) || null);
   const [error, setError] = useState(null);
   const [agregandoOt, setAgregandoOt] = useState(false);
@@ -75,6 +78,8 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
   const ots = auto ? otsOrdenadas(auto) : [];
   const estado = auto ? estadoAuto(auto) : null;
   const entregado = Boolean(auto?.fecha_egreso);
+  const peritaje = peritajeDe(auto);
+  const firmado = peritaje?.estado === "firmado";
 
   // Resumen de plata de todo el auto
   const sumaManoObra = ots.reduce((acc, o) => acc + Number(o.mano_obra || 0), 0);
@@ -179,6 +184,29 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               {auto.notas_ingreso && (
                 <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 8 }}>Notas: {auto.notas_ingreso}</p>
               )}
+            </div>
+
+            <div style={S.card}>
+              <p style={S.sectionTitle}>Peritaje de entrada</p>
+              {firmado ? (
+                <div style={{ ...S.lineaFlex, margin: "0 0 12px" }}>
+                  <span style={{ ...S.badge(`${COLORS.green}22`, COLORS.green), marginTop: 0, flexShrink: 0 }}>✓ Firmado</span>
+                  {peritaje.puntaje != null && (
+                    <span style={{ ...S.rowSub, margin: 0, color: colorPuntaje(peritaje.puntaje), fontWeight: 800 }}>
+                      {peritaje.puntaje}/100
+                    </span>
+                  )}
+                  <span style={{ ...S.rowMeta, margin: 0 }}>{fmtFechaHora(peritaje.firmado_at)}</span>
+                </div>
+              ) : (
+                <div style={{ ...S.lineaFlex, margin: "0 0 12px" }}>
+                  <span style={{ ...S.badge(`${COLORS.amber}22`, COLORS.amber), marginTop: 0 }}>Peritaje pendiente</span>
+                  {peritaje && <span style={{ ...S.rowMeta, margin: 0 }}>empezado, sin firmar</span>}
+                </div>
+              )}
+              <button style={firmado ? S.btnSecondary : S.btnPrimary} onClick={onPeritaje}>
+                {firmado ? "Ver peritaje" : peritaje ? "Seguir peritaje" : "Hacer peritaje"}
+              </button>
             </div>
 
             <button style={{ ...S.btnSecondary, marginBottom: 12 }} onClick={onEditar}>✎ Editar datos</button>

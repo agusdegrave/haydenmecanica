@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import Taller from "./screens/Taller";
 import NuevoAuto from "./screens/NuevoAuto";
 import FichaAuto from "./screens/FichaAuto";
@@ -9,6 +9,15 @@ import Login from "./screens/Login";
 import { useSession } from "./lib/useSession";
 import { supabase } from "./lib/supabaseClient";
 import { S } from "./styles";
+
+// El peritaje (con el generador de PDF) se descarga recién cuando se abre.
+const Peritaje = lazy(() => import("./screens/Peritaje"));
+
+const CARGANDO = (
+  <div style={S.app}>
+    <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+  </div>
+);
 
 const HOME = { nombre: "taller" };
 
@@ -135,12 +144,31 @@ function AppInterna() {
         onAbrirOt={(otId) => navegarA({ nombre: "ot", autoId: pantalla.autoId, otId })}
         onEliminado={volver}
         onEditar={() => navegarA({ nombre: "editarAuto", autoId: pantalla.autoId })}
+        onPeritaje={() => navegarA({ nombre: "peritaje", autoId: pantalla.autoId, paso: 1 })}
       />
     );
   }
 
   if (pantalla.nombre === "editarAuto") {
     return <EditarAuto autoId={pantalla.autoId} onCancel={volver} onGuardado={volver} />;
+  }
+
+  // Cada pantalla del peritaje (1, 2, 3) va al historial: "Volver" y el
+  // swipe-atrás pasan a la anterior.
+  if (pantalla.nombre === "peritaje") {
+    return (
+      <Suspense fallback={CARGANDO}>
+        <Peritaje
+          key={pantalla.autoId}
+          autoId={pantalla.autoId}
+          paso={pantalla.paso}
+          onPaso={(paso) => {
+            if (paso !== pantalla.paso) navegarA({ ...pantalla, paso });
+          }}
+          onBack={volver}
+        />
+      </Suspense>
+    );
   }
 
   if (pantalla.nombre === "ot") {
@@ -150,6 +178,7 @@ function AppInterna() {
   return (
     <Taller
       onSelectAuto={(autoId) => navegarA({ nombre: "ficha", autoId })}
+      onPeritaje={(autoId) => navegarA({ nombre: "peritaje", autoId, paso: 1 })}
       onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
       onLogout={cerrarSesion}
     />
