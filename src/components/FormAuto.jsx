@@ -7,8 +7,11 @@ import SelectorOrigen from "./SelectorOrigen";
 // Campos del auto y del titular, más la foto. Lo usan "Ingresar auto" y
 // "Editar datos". El estado vive en la pantalla (form / setForm); los valores
 // iniciales y el armado de la fila están en src/lib/formAuto.js.
+//
+// Se exportan por partes porque "Ingresar auto" las muestra en otro orden:
+// 1) cliente, 2) trabajos, 3) auto + foto del frente (obligatoria).
 
-function FotoAuto({ form, setForm }) {
+function FotoAuto({ form, setForm, obligatoria }) {
   // Vista previa de la foto nueva, hecha con la versión YA comprimida: así el
   // celular decodifica la foto original una sola vez (las fotos del iPhone
   // pesan mucho y dos copias a la vez pueden trabarlo). Se libera al
@@ -73,7 +76,7 @@ function FotoAuto({ form, setForm }) {
 
   return (
     <div style={S.field}>
-      <label style={S.label}>Foto del auto (opcional)</label>
+      <label style={S.label}>{obligatoria ? "Foto del frente *" : "Foto del auto (opcional)"}</label>
       <input id="input-foto-auto" type="file" accept="image/*" onChange={elegir} style={{ display: "none" }} />
       {procesando ? (
         <div style={{ ...S.fotoGrandeVacia, cursor: "default", marginBottom: 8 }}>
@@ -88,7 +91,7 @@ function FotoAuto({ form, setForm }) {
           htmlFor="input-foto-auto"
           style={{ ...S.btnSecondary, display: "block", textAlign: "center", boxSizing: "border-box", flex: 1 }}
         >
-          {mostrar || procesando ? "📷 Cambiar foto" : "📷 Agregar foto"}
+          {mostrar || procesando ? "📷 Cambiar foto" : obligatoria ? "📷 Sacar foto del frente" : "📷 Agregar foto"}
         </label>
         {form.fotoArchivo && (
           <button type="button" style={{ ...S.btnSecondary, width: "auto", color: "#A3A3A3", borderColor: "#333" }} onClick={quitarNueva}>
@@ -100,14 +103,18 @@ function FotoAuto({ form, setForm }) {
   );
 }
 
-export default function FormAuto({ form, setForm }) {
-  function set(campo) {
-    return (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
-  }
+function useSet(setForm) {
+  return (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
+}
+
+// Datos del auto + foto. Con fotoObligatoria (ingreso) la foto es la del
+// frente: es la de la card y también la foto "frente" del peritaje.
+export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObligatoria = false }) {
+  const set = useSet(setForm);
 
   return (
     <>
-      <p style={S.sectionTitle}>Datos del auto</p>
+      <p style={S.sectionTitle}>{titulo}</p>
 
       <div style={S.field}>
         <label style={S.label}>Patente *</label>
@@ -147,9 +154,27 @@ export default function FormAuto({ form, setForm }) {
         <input style={S.input} type="number" inputMode="numeric" value={form.km_ingreso} onChange={set("km_ingreso")} placeholder="85000" />
       </div>
 
-      <FotoAuto form={form} setForm={setForm} />
+      <SelectorOrigen
+        value={form.origen_id}
+        onChange={(id) => setForm((f) => ({ ...f, origen_id: id }))}
+      />
 
-      <p style={S.sectionTitle}>Cliente</p>
+      <FotoAuto form={form} setForm={setForm} obligatoria={fotoObligatoria} />
+
+      <div style={S.field}>
+        <label style={S.label}>Notas de ingreso</label>
+        <textarea style={S.textarea} value={form.notas_ingreso} onChange={set("notas_ingreso")} placeholder="Viene con ruido en el tren delantero..." />
+      </div>
+    </>
+  );
+}
+
+export function FormCliente({ form, setForm, titulo = "Cliente" }) {
+  const set = useSet(setForm);
+
+  return (
+    <>
+      <p style={S.sectionTitle}>{titulo}</p>
 
       <div style={S.field}>
         <label style={S.label}>Nombre y apellido</label>
@@ -160,16 +185,16 @@ export default function FormAuto({ form, setForm }) {
         <label style={S.label}>Teléfono</label>
         <input style={S.input} type="tel" inputMode="tel" value={form.cliente_telefono} onChange={set("cliente_telefono")} placeholder="11 2345 6789" />
       </div>
+    </>
+  );
+}
 
-      <SelectorOrigen
-        value={form.origen_id}
-        onChange={(id) => setForm((f) => ({ ...f, origen_id: id }))}
-      />
-
-      <div style={S.field}>
-        <label style={S.label}>Notas de ingreso</label>
-        <textarea style={S.textarea} value={form.notas_ingreso} onChange={set("notas_ingreso")} placeholder="Rayón en puerta trasera, radio no funciona..." />
-      </div>
+// "Editar datos": el auto primero y después el cliente.
+export default function FormAuto({ form, setForm }) {
+  return (
+    <>
+      <FormVehiculo form={form} setForm={setForm} />
+      <FormCliente form={form} setForm={setForm} />
     </>
   );
 }

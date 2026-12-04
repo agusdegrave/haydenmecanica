@@ -6,7 +6,7 @@ import { guardarFotoAuto } from "../lib/fotoAuto";
 import { conLimite, LIMITE_FOTO_MS } from "../lib/imagen";
 import { AUTO_VACIO, camposAuto } from "../lib/formAuto";
 import Header from "../components/Header";
-import FormAuto from "../components/FormAuto";
+import { FormCliente, FormVehiculo } from "../components/FormAuto";
 import MontoInput from "../components/MontoInput";
 
 const TRABAJO_VACIO = { titulo: "", mano_obra: null, repuestos_cobrados: null };
@@ -54,6 +54,11 @@ export default function NuevoAuto({ onCancel, onCreado }) {
     }
     if (cargados.length === 0) {
       setError("Cargá al menos un trabajo con su título.");
+      return;
+    }
+    // Foto del frente obligatoria: es la de la card y la "frente" del peritaje.
+    if (!form.fotoArchivo) {
+      setError("Falta la foto del frente del auto.");
       return;
     }
     enCurso.current = true;
@@ -136,9 +141,9 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       <Header title="Ingresar auto" onBack={onCancel} />
       <div style={S.page}>
         <form onSubmit={guardar}>
-          <FormAuto form={form} setForm={setForm} />
+          <FormCliente form={form} setForm={setForm} titulo="1 · Cliente" />
 
-          <p style={S.sectionTitle}>Trabajos a realizar</p>
+          <p style={S.sectionTitle}>2 · Trabajos que pide</p>
 
           {trabajos.map((t, i) => (
             <div key={i} style={{ ...S.card, cursor: "default", padding: 14 }}>
@@ -178,10 +183,12 @@ export default function NuevoAuto({ onCancel, onCreado }) {
             + Agregar otro trabajo
           </button>
 
-          <div style={{ ...S.totalRow, marginBottom: 16 }}>
+          <div style={{ ...S.totalRow, marginBottom: 24 }}>
             <span>Total general</span>
             <span>{fmtMoney(totalGeneral)}</span>
           </div>
+
+          <FormVehiculo form={form} setForm={setForm} titulo="3 · Datos del auto" fotoObligatoria />
 
           {error && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{error}</p>}
 
