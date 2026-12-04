@@ -161,29 +161,49 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               </div>
             )}
 
-            {auto.foto_url ? (
-              <img
-                src={auto.foto_url}
-                style={S.fotoGrande}
-                alt="Foto del auto"
-                onClick={() => setFotoAmpliada(auto.foto_url)}
-              />
-            ) : (
-              <button type="button" style={S.fotoGrandeVacia} onClick={soloLectura ? undefined : onEditar}>
-                <span style={{ fontSize: 44 }}>🚗</span>
-                <span>{soloLectura ? "Sin foto" : "+ Agregar foto"}</span>
-              </button>
-            )}
-
-            <div style={S.card}>
-              <p style={S.rowTitle}>
-                {[auto.marca, auto.modelo, auto.anio].filter(Boolean).join(" ") || "Auto sin datos"}
-              </p>
-              <div style={S.lineaFlex}>
-                <span style={S.patenteMini}>{auto.patente?.toUpperCase()}</span>
-                {auto.color && <span style={{ ...S.rowSub, margin: 0 }}>{auto.color}</span>}
+            <div style={{ ...S.card, position: "relative" }}>
+              {/* Arriba a la derecha: editar y compartir (íconos chicos, 44px tocables) */}
+              <div style={{ position: "absolute", top: 4, right: 4, display: "flex" }}>
+                {!soloLectura && (
+                  <button type="button" style={S.iconoBtn} onClick={onEditar} aria-label="Editar datos del auto" title="Editar datos">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 20h9" />
+                      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
+                  </button>
+                )}
+                <CompartirCliente token={ots[0]?.token_publico} auto={auto} />
               </div>
-              <span style={S.badge(`${estado.color}22`, estado.color)}>{estado.label}</span>
+
+              <div style={{ display: "flex", gap: 12, alignItems: "center", paddingRight: 88, minWidth: 0 }}>
+                {auto.foto_url ? (
+                  <img
+                    src={auto.foto_url}
+                    style={S.fotoFicha}
+                    alt="Foto del auto"
+                    onClick={() => setFotoAmpliada(auto.foto_url)}
+                  />
+                ) : soloLectura ? (
+                  <div style={{ ...S.fotoFicha, cursor: "default", fontSize: 28 }}>🚗</div>
+                ) : (
+                  <button type="button" style={S.fotoFicha} onClick={onEditar} aria-label="Agregar foto del auto">
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z" />
+                      <circle cx="12" cy="13" r="3" />
+                    </svg>
+                  </button>
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ ...S.rowTitle, margin: 0 }}>
+                    {[auto.marca, auto.modelo, auto.anio].filter(Boolean).join(" ") || "Auto sin datos"}
+                  </p>
+                  <div style={{ ...S.lineaFlex, marginTop: 4 }}>
+                    <span style={S.patenteMini}>{auto.patente?.toUpperCase()}</span>
+                    {auto.color && <span style={{ ...S.rowSub, margin: 0 }}>{auto.color}</span>}
+                  </div>
+                  <span style={{ ...S.badge(`${estado.color}22`, estado.color), marginTop: 6 }}>{estado.label}</span>
+                </div>
+              </div>
 
               <div style={{ marginTop: 12 }}>
                 <Dato label="Titular" valor={auto.cliente_nombre} />
@@ -224,11 +244,6 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               )}
             </div>
 
-            {!soloLectura && (
-              <button style={{ ...S.btnSecondary, marginBottom: 12 }} onClick={onEditar}>✎ Editar datos</button>
-            )}
-
-            <CompartirCliente token={ots[0]?.token_publico} auto={auto} />
 
             <div style={S.card}>
               <p style={S.sectionTitle}>Trabajos ({ots.length})</p>

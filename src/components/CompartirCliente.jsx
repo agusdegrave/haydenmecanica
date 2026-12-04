@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { S } from "../styles";
+import { S, COLORS } from "../styles";
 
+// Ícono chico "Compartir con el cliente" (arriba a la derecha de la card del
+// auto en la ficha): copia el link y abre WhatsApp con el mensaje.
 export default function CompartirCliente({ token, auto }) {
   const [copiado, setCopiado] = useState(false);
 
@@ -21,11 +23,22 @@ export default function CompartirCliente({ token, auto }) {
   }
 
   return (
-    <div style={{ marginBottom: 16 }}>
-      <button style={S.btnSecondary} onClick={compartir}>🔗 Compartir con el cliente</button>
-      {copiado && (
-        <p style={{ ...S.rowMeta, textAlign: "center", marginTop: 6 }}>Link copiado ✓</p>
+    <button
+      type="button"
+      style={{ ...S.iconoBtn, color: copiado ? COLORS.green : COLORS.textDim }}
+      onClick={compartir}
+      aria-label={copiado ? "Link copiado" : "Compartir con el cliente"}
+      title={copiado ? "Link copiado" : "Compartir con el cliente"}
+    >
+      {copiado ? (
+        <span style={{ fontSize: 18, fontWeight: 800 }}>✓</span>
+      ) : (
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 3v12" />
+          <path d="m7 8 5-5 5 5" />
+          <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
+        </svg>
       )}
-    </div>
+    </button>
   );
 }

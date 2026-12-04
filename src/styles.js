@@ -829,6 +829,38 @@ export const S = {
     cursor: "pointer",
     fontFamily: "inherit",
   },
+  // Ícono chico tocable (área de 44px aunque el dibujo sea chico).
+  iconoBtn: {
+    width: 44,
+    height: 44,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    background: "transparent",
+    border: "none",
+    borderRadius: 10,
+    color: COLORS.textDim,
+    cursor: "pointer",
+    padding: 0,
+    flexShrink: 0,
+    fontFamily: "inherit",
+  },
+  // Foto chica del auto en la ficha (al lado de los datos).
+  fotoFicha: {
+    width: 72,
+    height: 72,
+    borderRadius: 14,
+    objectFit: "cover",
+    flexShrink: 0,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: `1px solid ${COLORS.cardBorder}`,
+    background: COLORS.inputBg,
+    color: COLORS.textDim,
+    padding: 0,
+    cursor: "pointer",
+  },
   // Ítems del peritaje en formato compacto (un renglón por ítem).
   filaItem: {
     padding: "6px 0",
