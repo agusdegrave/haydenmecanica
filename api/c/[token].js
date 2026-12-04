@@ -11,6 +11,10 @@ import { createClient } from "@supabase/supabase-js";
 // LISTA BLANCA: la respuesta se arma a mano campo por campo. NUNCA se manda:
 // costo real de repuestos, tickets, tiempos (ot_eventos), complicaciones,
 // descripción interna de la OT, datos del cliente, ids ni tokens.
+//
+// Peritaje de ingreso: solo si está FIRMADO, y solo puntaje, fotos, daños
+// marcados, fecha de firma y el link al PDF firmado (el PDF es el documento
+// que firmó el propio cliente).
 
 const ESTADO_CLIENTE = {
   en_espera: "En espera",
@@ -50,7 +54,7 @@ export default async function handler(req, res) {
 
   const autoId = otDelToken.auto_id;
 
-  const [{ data: auto }, { data: ots }, { data: recomendaciones }] = await Promise.all([
+  const [{ data: auto }, { data: ots }, { data: recomendaciones }, { data: peritaje }] = await Promise.all([
     supabase.from("autos").select("patente, marca, modelo, anio, color, foto_url").eq("id", autoId).single(),
     supabase
       .from("ordenes_trabajo")
@@ -64,7 +68,17 @@ export default async function handler(req, res) {
       .select("texto, urgencia")
       .eq("auto_id", autoId)
       .eq("resuelta", false),
+    supabase
+      .from("peritajes")
+      .select("puntaje, pdf_url, firmado_at, peritaje_fotos(tipo, zona, nota, url, created_at)")
+      .eq("auto_id", autoId)
+      .eq("estado", "firmado")
+      .maybeSingle(),
   ]);
+
+  const fotosPeritaje = [...(peritaje?.peritaje_fotos || [])].sort(
+    (a, b) => new Date(a.created_at) - new Date(b.created_at)
+  );
 
   const trabajos = (ots || []).map((ot) => ({
     titulo: ot.titulo,
@@ -99,5 +113,16 @@ export default async function handler(req, res) {
     trabajos,
     total,
     recomendaciones: (recomendaciones || []).map((r) => ({ texto: r.texto, urgencia: r.urgencia })),
+    estado_ingreso: peritaje
+      ? {
+          puntaje: peritaje.puntaje,
+          firmado_at: peritaje.firmado_at,
+          pdf_url: peritaje.pdf_url,
+          fotos: fotosPeritaje.filter((f) => f.tipo !== "danio").map((f) => ({ tipo: f.tipo, url: f.url })),
+          danios: fotosPeritaje
+            .filter((f) => f.tipo === "danio")
+            .map((f) => ({ zona: f.zona, nota: f.nota, url: f.url })),
+        }
+      : null,
   });
 }

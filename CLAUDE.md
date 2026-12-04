@@ -13,7 +13,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 - React 18 + Vite, JavaScript (sin TypeScript).
 - Supabase (`@supabase/supabase-js`), cliente en `src/lib/supabaseClient.js`, variables en `.env.local` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`).
 - Login con Supabase Auth (email + contraseña, sin registro público — los usuarios se crean a mano desde el panel de Supabase). Sesión persistente en el navegador. Ver `src/screens/Login.jsx`, `src/lib/useSession.js`.
-- RLS activado en las 7 tablas: cualquier usuario autenticado puede leer y escribir todo (sin roles diferenciados todavía). Ver `supabase/etapa6_login_rls.sql`. La vista pública `/c/:token` no depende de esto: lee los datos a través de la función serverless con la service_role key (ver más abajo).
+- RLS activado en todas las tablas: cualquier usuario autenticado puede leer y escribir todo (sin roles diferenciados todavía). Ver `supabase/etapa6_login_rls.sql`. Excepción (etapa 9): los ítems y fotos de un peritaje **firmado** no se pueden tocar, y un trigger congela el peritaje firmado (solo se le puede cargar `pdf_url`). Ver `supabase/etapa9.sql`. La vista pública `/c/:token` no depende de esto: lee los datos a través de la función serverless con la service_role key (ver más abajo).
 - Deploy en Vercel, automático al hacer push a `main`.
 - PWA (manifest + íconos en `public/`), pensada para usarse desde el celular (iPhone) durante el trabajo en el taller.
 
@@ -26,13 +26,15 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 - `src/lib/estadoAuto.js` — estado general del auto a partir de sus OTs (`estadoAuto`), resumen de trabajos ("Enfriador de aceite + 4 más"), tiempo en el taller (`msEnTaller`), etiquetas de estado de cada OT (`ESTADO_OT`).
 - `src/lib/formAuto.js` — valores del formulario del auto y armado de la fila (`camposAuto`, `limpiarPatente`). `src/lib/fotoAuto.js` sube la foto principal al bucket `autos-fotos`.
 - `src/lib/cacheTaller.js` — última lista de autos (se borra al entregar o eliminar un auto).
+- Peritaje (ver sección propia más abajo): `src/lib/checklistPeritaje.js` (lista fija de ítems, puntaje, textos), `peritaje.js` (crear/traer, subir archivos, recomendaciones automáticas, PDF), `useAutoguardado.js`, `validarPeritaje.js`, `opcionesPeritaje.js`, `pdfPeritaje.js`, `compartirPeritaje.js`; componentes en `src/components/peritaje/`.
 - `src/components/` — piezas chicas reutilizables (`Header`, `AutoCard`, `FormAuto`, `OtFormModal`, ...).
 - `src/screens/` — una pantalla por archivo:
   - `Taller` — lista de autos con pestañas **En el taller** / **Entregados** (card visual con foto, datos, titular, trabajos, estado general y tiempo en el taller).
   - `FichaAuto` — ficha del auto: foto, datos, fechas, lista de sus OTs, resumen total de plata, recomendaciones, compartir, entregar y eliminar.
   - `DetalleOt` — una OT: cronómetro, botonera, checkpoints, repuestos, editar/eliminar la OT.
-  - `NuevoAuto` (ingreso con varias OTs desde el arranque), `EditarAuto`, `VistaCliente`, `Login`.
-- `src/App.jsx` — navegación por estado (`useState`), sin react-router: Taller → FichaAuto → DetalleOt (y EditarAuto desde la ficha).
+  - `NuevoAuto` (ingreso en este orden: 1) cliente, 2) trabajos con sus montos, 3) auto + **foto del frente obligatoria**; sin foto no deja guardar), `EditarAuto`, `VistaCliente`, `Login`.
+  - `Peritaje` — peritaje de entrada en 3 pantallas (se carga aparte, con `lazy`, porque trae el generador de PDF).
+- `src/App.jsx` — navegación por estado (`useState`), sin react-router: Taller → FichaAuto → DetalleOt (y EditarAuto desde la ficha). Peritaje se abre desde la card o la ficha; cada pantalla del peritaje (`paso` 1, 2, 3) va al historial.
 
 ## Diseño
 
@@ -52,10 +54,27 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 - `origenes`: opciones del origen del auto (editable desde la app). `autos.origen_id` apunta acá; la columna de texto `autos.origen` es vieja y no se usa.
 - En `ordenes_trabajo`, lo que se cobra es `mano_obra` + `repuestos_cobrados` (ver `totalOt` en `src/lib/dinero.js`). La columna `presupuesto` es vieja y no se usa.
 
+## Peritaje de entrada (etapa 9)
+
+Para qué: (A) dejar registrado cómo entró el auto, **firmado por el dueño**, para no tener reclamos por detalles que ya tenía; (B) revisar todo lo revisable y sugerir trabajos.
+
+- Tablas: `peritajes` (uno por auto, `auto_id` único; km, nafta, testigos, puntaje, próximo service, observaciones, estado `borrador`/`firmado`, firma, PDF), `peritaje_items` (un renglón por ítem: `seccion` + `item` únicos por peritaje, `valor`, `porcentaje`, `numero`, `nota`, `foto_url`), `peritaje_fotos` (`frente`/`atras`/`izquierda`/`derecha`/`tablero`/`danio`; en los daños, `zona` y el tipo de daño en `nota`). Archivos en el bucket público `peritajes`.
+- **La lista de ítems vive en el código** (`src/lib/checklistPeritaje.js`), no en la base. En la base solo van los ids de sección/ítem: cambiar un label no rompe nada; cambiar un id deja huérfanos los peritajes viejos.
+- La foto del frente es `autos.foto_url` (la del ingreso); al crear el peritaje se copia como foto `frente`.
+- Pendiente = el auto en el taller no tiene peritaje firmado → etiqueta "Peritaje pendiente" + botón "Hacer peritaje" en la card y en la ficha. El peritaje se crea (borrador) al tocar ese botón.
+- Pantallas: 1) estado de entrada (fotos obligatorias, km, nafta, testigos, daños, cristales, interior, radio, pertenencias); 2) revisión técnica (Bien/Regular/Mal/No aplica; Regular y Mal piden foto; barra "32 de 65"); 3) resumen + firma con el dedo + PDF.
+- **Guardado automático** (`useAutoguardado`): cada toque va a una cola que se copia al localStorage del celular y se manda a la base agrupada; sin señal se reintenta solo. Para pasar de pantalla o firmar, primero `guardarYa()` tiene que dejar todo en la base.
+- **Recomendaciones automáticas** (`sincronizarRecomendaciones`, al finalizar la Parte B y al firmar): Mal → urgente, Regular → pronto, con `recomendaciones.peritaje_item_id` (único). Si el ítem cambia se actualiza la misma; si pasa a Bien/No aplica queda resuelta (no se borra).
+- Puntaje: Bien = 1, Regular = 0,5, Mal = 0, sobre los ítems de la Parte B evaluados (No aplica y los vencimientos de GNC no cuentan). Próximo service = km + 10.000, editable.
+- Firmado = congelado (UI y base). Desde la vista del peritaje firmado solo se ve, se abre el PDF y se reenvía. Si el PDF falló al firmar, hay botón "Generar PDF".
+- PDF (`pdfPeritaje.js`, jsPDF cargado solo al usarlo): foja A4 con encabezado, auto y cliente, puntaje, fotos, estado de entrada, revisión en 3 columnas con colores, lo observado con fotos, observaciones, conformidad y firma con fecha y hora. Las fotos se bajan y achican antes de meterlas.
+- "Enviar por WhatsApp": menú de compartir del sistema con el PDF adjunto (`navigator.share` con el archivo). **El PDF tiene que estar ya descargado al tocar** (iOS bloquea el menú si antes hay una espera); por eso la vista lo baja apenas abre. Si el celular no comparte archivos: wa.me al teléfono del cliente con mensaje + link al PDF.
+
 ## Link del cliente (`/c/:token`)
 
 - El token es de una OT (`ordenes_trabajo.token_publico`), pero el link muestra el **auto entero con todas sus OTs** (estado, checkpoints y fotos de cada una) y el total a cobrar. Desde la ficha se comparte el token de la primera OT del auto.
 - `api/c/[token].js` arma la respuesta con **lista blanca**, campo por campo. Nunca mandar: costo real de repuestos, tickets, tiempos/eventos, complicaciones, descripción interna, datos del cliente, ids ni tokens.
+- Sección "Estado de ingreso" (solo con el peritaje firmado): puntaje, fotos, daños marcados y el botón al PDF firmado. Del peritaje no se manda nada más.
 
 ## Dinero
 

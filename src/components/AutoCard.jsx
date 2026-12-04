@@ -1,15 +1,26 @@
-import { S } from "../styles";
+import { S, COLORS } from "../styles";
 import { formatEstadia } from "../lib/tiempo";
 import { estadoAuto, msEnTaller, resumenTrabajos, tieneRecomendacionUrgente } from "../lib/estadoAuto";
+import { peritajePendiente } from "../lib/peritaje";
 
 // Card de un auto en la lista principal. Cada renglón es de UNA línea
 // (nowrap + ellipsis), nunca se parte en dos.
-export default function AutoCard({ auto, now, onClick }) {
+// Es un div (no un <button>) porque adentro va el botón "Hacer peritaje".
+export default function AutoCard({ auto, now, onClick, onPeritaje }) {
   const estado = estadoAuto(auto);
   const titulo = [auto.marca, auto.modelo, auto.anio].filter(Boolean).join(" ") || "Auto sin datos";
+  const conPeritajePendiente = !auto.fecha_egreso && peritajePendiente(auto);
 
   return (
-    <button style={{ ...S.card, position: "relative", padding: 12 }} onClick={onClick}>
+    <div
+      role="button"
+      tabIndex={0}
+      style={{ ...S.card, position: "relative", padding: 12 }}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") onClick();
+      }}
+    >
       {tieneRecomendacionUrgente(auto) && <span style={S.alertaDot} />}
       <div style={S.cardRow}>
         {auto.foto_url ? (
@@ -39,6 +50,22 @@ export default function AutoCard({ auto, now, onClick }) {
           </div>
         </div>
       </div>
-    </button>
+
+      {conPeritajePendiente && (
+        <div style={{ ...S.lineaFlex, marginTop: 10, justifyContent: "space-between" }}>
+          <span style={{ ...S.badge(`${COLORS.amber}22`, COLORS.amber), marginTop: 0 }}>Peritaje pendiente</span>
+          <button
+            type="button"
+            style={S.btnChico}
+            onClick={(e) => {
+              e.stopPropagation();
+              onPeritaje();
+            }}
+          >
+            Hacer peritaje
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

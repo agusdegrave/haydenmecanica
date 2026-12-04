@@ -13,7 +13,8 @@ import { guardarCacheTaller, leerCacheTaller } from "../lib/cacheTaller";
 const SELECT_LISTA =
   "id, patente, marca, modelo, anio, color, foto_url, cliente_nombre, fecha_ingreso, fecha_egreso, created_at, " +
   "ordenes_trabajo(id, titulo, estado, created_at), " +
-  "recomendaciones(urgencia, resuelta)";
+  "recomendaciones(urgencia, resuelta), " +
+  "peritajes(estado)";
 
 function traerAutos() {
   return supabase.from("autos").select(SELECT_LISTA).order("fecha_ingreso", { ascending: false });
@@ -22,7 +23,7 @@ function traerAutos() {
 // La pestaña elegida se recuerda al ir y volver de la ficha.
 let pestanaGuardada = "taller";
 
-export default function Taller({ onSelectAuto, onNuevoAuto, onLogout }) {
+export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje }) {
   const [autos, setAutos] = useState(leerCacheTaller);
   const [error, setError] = useState(null);
   const [pestana, setPestana] = useState(pestanaGuardada);
@@ -83,7 +84,13 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout }) {
         )}
 
         {lista.map((auto) => (
-          <AutoCard key={auto.id} auto={auto} now={now} onClick={() => onSelectAuto(auto.id)} />
+          <AutoCard
+            key={auto.id}
+            auto={auto}
+            now={now}
+            onClick={() => onSelectAuto(auto.id)}
+            onPeritaje={() => onPeritaje(auto.id)}
+          />
         ))}
       </div>
 
