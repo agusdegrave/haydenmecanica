@@ -23,7 +23,7 @@ function traerAutos() {
 // La pestaña elegida se recuerda al ir y volver de la ficha.
 let pestanaGuardada = "taller";
 
-export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje }) {
+export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje, onAjustes }) {
   const [autos, setAutos] = useState(leerCacheTaller);
   const [error, setError] = useState(null);
   const [pestana, setPestana] = useState(pestanaGuardada);
@@ -59,7 +59,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
 
   return (
     <div style={S.app}>
-      <Header title="Autos en el taller" subtitle="Hayden Mecánica" onLogout={onLogout} />
+      <Header title="Autos en el taller" subtitle="Hayden Mecánica" onLogout={onLogout} onAjustes={onAjustes} />
       <PullIndicador {...pull} />
       <div style={S.pageConTabs}>
         <div style={S.tabs}>

@@ -16,6 +16,7 @@ import { S } from "./styles";
 const Peritaje = lazy(() => import("./screens/Peritaje"));
 const Gastos = lazy(() => import("./screens/Gastos"));
 const Finanzas = lazy(() => import("./screens/Finanzas"));
+const Ajustes = lazy(() => import("./screens/Ajustes"));
 const NuevoAuto = lazy(() => import("./screens/NuevoAuto"));
 const DetalleOt = lazy(() => import("./screens/DetalleOt"));
 const EditarAuto = lazy(() => import("./screens/EditarAuto"));
@@ -177,6 +178,14 @@ function AppInterna() {
     );
   }
 
+  if (pantalla.nombre === "ajustes") {
+    return conAviso(
+      <Suspense fallback={CARGANDO}>
+        <Ajustes onBack={volver} />
+      </Suspense>
+    );
+  }
+
   if (pantalla.nombre === "editarAuto") {
     return conAviso(
       <Suspense fallback={CARGANDO}>
@@ -235,6 +244,7 @@ function AppInterna() {
           onPeritaje={(autoId) => navegarA({ nombre: "peritaje", autoId, paso: 1 })}
           onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
           onLogout={cerrarSesion}
+          onAjustes={() => navegarA({ nombre: "ajustes" })}
         />
       )}
       {!esCompu && <TabBar actual={pestana} onCambiar={cambiarPestana} />}
