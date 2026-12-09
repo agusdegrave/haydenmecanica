@@ -141,11 +141,23 @@ SQL: `supabase/etapa13.sql`.
 - `cajas.tipo`: `normal` | `titus` | `cliente` ("Pagó el cliente") | `a_pagar` ("A pagar (cuenta corriente)"). `esCajaTitus` usa el tipo.
 - **Pagó el cliente**: solo para repuestos. No mueve plata del taller, no suma al total a cobrar (vista `saldos_autos`, `montoDelTaller`/`pagadoPorCliente` en `dinero.js`) y se muestra "Lo pagó el cliente" en la ficha y el link. Por eso toda consulta de gastos que calcule plata trae `gasto_pagos(monto, cajas(tipo))`.
 - **A pagar**: la compra queda como deuda con su proveedor. `pagos_proveedor` (pago total o parcial desde una caja real, resta del saldo de esa caja). Vista `deudas_proveedores`. Cobros, movimientos y pagos solo ofrecen cajas `normal` (y Titus donde corresponde).
-- Pestaña **Caja**: "Tenemos · Nos deben · Debemos", cajas (arqueo, transferencia, retiro de socio, saldo inicial), Nos deben (autos con saldo, Registrar cobro) y Debemos (por proveedor, Pagar). Lista de cobros: tocar uno para editar caja, monto y fecha, o borrarlo (con confirmación).
+- Pestaña **Caja**: ver "Pestaña Caja (etapa 14)". Lista de cobros: tocar uno para editar caja, monto y fecha, o borrarlo (con confirmación).
 - Pestaña **Calendario** (`src/lib/calendario.js`): ocupación del día = lo trabajado (tramos del cronómetro) + lo que viene (`horasOcupadasDia`). Tocar un día: turnos, "+ Turno" con ese día, trabajos hechos con su tiempo neto de ese día.
 - Estadía = `fecha_ingreso` → `fecha_egreso` (o ahora): ficha, columna en autos entregados y promedio del mes.
 - Card de En taller: etiqueta chica "Peritaje" (sin firmar) que abre el peritaje; en Entregados, ganancia en verde (mano de obra − repuestos absorbidos).
 - Resumen de Finanzas: Facturado / Gastos se despliegan; "Esperado del mes" = facturado + mano de obra de los autos en el taller (solo mes actual) + `turnos.monto_estimado` de los turnos pendientes del mes.
+
+## Pestaña Caja (etapa 14, como la Caja de Titus)
+
+SQL: `supabase/etapa14.sql`. Pantalla `src/screens/Caja.jsx`; piezas en `src/components/caja/` (`GruposCajas`, `Herramientas`, `Modales`, `Arqueos`); datos en `src/lib/cajas.js`.
+
+- `grupos_caja` (nombre, orden; precargada Disponible y Diferidos) + `cajas.grupo_id` / `cajas.orden`. Grupos: crear, renombrar, subir/bajar y borrar (solo vacíos; la base lo impide con `on delete restrict`).
+- Cada caja es una tarjeta (nombre + saldo grande, negativo en rojo), en grilla de 7 por fila en la compu y 2 en el celular; cada grupo con su título y su total. "Pagó el cliente" no se muestra. Cajas sin grupo (p. ej. creadas desde un gasto) se ven en el primer grupo.
+- Diferidos: "Nos deben (clientes)" (tarjeta calculada, punteada, no se arrastra; tocarla baja a la lista), "A pagar (cuenta corriente)" (muestra −lo que debemos a proveedores) y Titus (saldo de su caja: cobros que entraron a Titus = a favor del taller, se descuentan del alquiler; gastos que pagó Titus = en contra).
+- Arriba: Tenemos (todos los grupos menos Diferidos) · Nos deben · Debemos. Pestañas Caja | Arqueos (globito = arqueos del mes; historial con contado, lo de la app y la diferencia).
+- Arrastrar: mouse en la compu; en el celular mantener apretado ~0,5 s (si el dedo se mueve antes es scroll). Soltar sobre una tarjeta = queda antes; sobre el grupo = al final. Además "⋯" de cada caja: ver movimientos, arqueo, transferir, renombrar, "Mover a…", archivar o borrar (`cajaUsada`: con movimientos se archiva = `activa` false; sin nada, se borra).
+- Barra: buscador, Movimientos (todas las cajas, filtros por caja, tipo y texto), Transferir, Retiro de socio, Saldo inicial, Nueva caja, Nuevo grupo y "+ Nuevo movimiento manual" (ingreso / egreso suelto = `movimientos_caja` tipo `ajuste` con signo y nota; el del arqueo lleva nota "Arqueo"). En el celular los botones son íconos que se deslizan y el principal va fijo abajo.
+- Debajo: Nos deben (Registrar cobro), Debemos (Pagar) y la lista de cobros editables.
 
 ## Autos que vuelven
 
