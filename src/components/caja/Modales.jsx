@@ -437,3 +437,18 @@ export function MovimientosModal({ cajas, onClose }) {
     </Modal>
   );
 }
+
+// "Hacer arqueo" desde el menú: primero de qué caja.
+export function ElegirCajaModal({ titulo, cajas, onElegir, onClose }) {
+  return (
+    <Modal title={titulo} onClose={onClose}>
+      {cajas.map((c) => (
+        <button key={c.id} style={itemMenu} onClick={() => onElegir(c)}>
+          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.nombre}</span>
+          <span style={{ ...F.num, color: c.saldo < 0 ? COLORS.danger : COLORS.textDim, fontSize: 14 }}>{fmtPlata(c.saldo)}</span>
+        </button>
+      ))}
+      <button style={{ ...S.btnSecondary, marginTop: 4 }} onClick={onClose}>Cancelar</button>
+    </Modal>
+  );
+}

@@ -1,6 +1,6 @@
 import { COLORS, F } from "../../styles";
 import { fmtPlata } from "../../lib/finanzas";
-import { Card, Tabla } from "../finanzas/Piezas";
+import { Card, Fila, Tabla } from "../finanzas/Piezas";
 
 // Historial de arqueos (pestaña Caja › Arqueos): fecha, caja, lo contado, lo
 // que decía la app y la diferencia.
@@ -10,6 +10,23 @@ function fechaHoraAR(ts) {
   const d = new Date(new Date(ts).getTime() - 3 * 3600000);
   const p = (n) => String(n).padStart(2, "0");
   return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+}
+
+const colorDif = (d) => (d === 0 ? COLORS.green : d < 0 ? COLORS.danger : COLORS.amber);
+const textoDif = (d) => (d === 0 ? "Coincide" : `${d > 0 ? "+" : ""}${fmtPlata(d)}`);
+
+// Celular: una fila por arqueo (sin tabla ancha).
+export function ArqueosLista({ arqueos }) {
+  if (arqueos.length === 0) return <p style={F.tarjetaSub}>Todavía no se hizo ningún arqueo.</p>;
+  return arqueos.map((a) => (
+    <Fila
+      key={a.id}
+      texto={`${fechaHoraAR(a.created_at)} · ${a.cajas?.nombre || "Caja borrada"}`}
+      sub={`Contado ${fmtPlata(a.contado)} · la app decía ${fmtPlata(a.saldo_app)}`}
+      valor={textoDif(a.diferencia)}
+      color={colorDif(a.diferencia)}
+    />
+  ));
 }
 
 export default function Arqueos({ arqueos }) {

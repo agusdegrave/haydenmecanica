@@ -5,12 +5,13 @@ import Modal from "../components/Modal";
 import MontoInput from "../components/MontoInput";
 import CobroModal from "../components/CobroModal";
 import GruposCajas from "../components/caja/GruposCajas";
-import Herramientas, { PestanasCaja } from "../components/caja/Herramientas";
-import Arqueos from "../components/caja/Arqueos";
+import Herramientas, { BotonMenuCaja, MenuCajaCelu, PestanasCaja } from "../components/caja/Herramientas";
+import Arqueos, { ArqueosLista } from "../components/caja/Arqueos";
 import {
   ArqueoModal,
   CajaFormModal,
   DetalleCajaModal,
+  ElegirCajaModal,
   GrupoFormModal,
   MenuCajaModal,
   MovimientoModal,
@@ -333,6 +334,13 @@ export default function Caja({ onAbrirAuto }) {
     setModal({ tipo: "detalle", caja: card.caja });
   }
 
+  // Menú ☰ del celular.
+  function elegirMenu(id) {
+    if (["manual", "transferencia", "retiro_socio", "saldo_inicial"].includes(id)) return setModal({ tipo: "mov", mov: id });
+    if (id === "arqueo") return setModal({ tipo: "elegirArqueo" });
+    setModal({ tipo: id }); // movimientos | arqueos | caja | grupo
+  }
+
   function accionMenu(caja, accion) {
     if (accion === "detalle") setModal({ tipo: "detalle", caja });
     if (accion === "arqueo") setModal({ tipo: "arqueo", caja });
@@ -342,7 +350,7 @@ export default function Caja({ onAbrirAuto }) {
 
   return (
     <div style={S.app}>
-      <Header title="Caja" subtitle="Hayden Mecánica" />
+      <Header title="Caja" subtitle="Hayden Mecánica" accion={!compu && datos ? <BotonMenuCaja onClick={() => setModal({ tipo: "menuCelu" })} /> : null} />
       <div style={{ ...F.page(compu), maxWidth: compu ? "none" : 640 }}>
         {error && <p style={{ color: COLORS.danger }}>Error: {error}</p>}
         {aviso && (
@@ -360,11 +368,12 @@ export default function Caja({ onAbrirAuto }) {
               <Resumen label="Debemos" valor={fmtPlata(debemos)} color={debemos > 0 ? COLORS.danger : COLORS.text} />
             </div>
 
-            <PestanasCaja tab={tab} onTab={setTab} arqueosMes={arqueosMes} />
+            {/* En el celular las pestañas no están: Arqueos se abre desde el menú ☰. */}
+            {compu && <PestanasCaja tab={tab} onTab={setTab} arqueosMes={arqueosMes} />}
 
-            {tab === "arqueos" && <Arqueos arqueos={datos.arqueos} />}
+            {compu && tab === "arqueos" && <Arqueos arqueos={datos.arqueos} />}
 
-            {tab === "caja" && (
+            {(tab === "caja" || !compu) && (
               <>
                 <Herramientas
                   compu={compu}
@@ -470,15 +479,6 @@ export default function Caja({ onAbrirAuto }) {
         )}
       </div>
 
-      {/* Celular: "+ Nuevo movimiento manual" fijo abajo, arriba de la barra de pestañas. */}
-      {!compu && datos && tab === "caja" && (
-        <div style={S.fabBar}>
-          <button style={S.btnPrimary} onClick={() => setModal({ tipo: "mov", mov: "manual" })}>
-            + Nuevo movimiento manual
-          </button>
-        </div>
-      )}
-
       {modal?.tipo === "cobro" && (
         <CobroModal autoId={modal.auto.auto_id} falta={modal.auto.falta} onClose={cerrar} onGuardado={listo} />
       )}
@@ -547,6 +547,16 @@ export default function Caja({ onAbrirAuto }) {
         </Modal>
       )}
       {modal?.tipo === "movimientos" && <MovimientosModal cajas={datos.cajas} onClose={cerrar} />}
+      {modal?.tipo === "menuCelu" && <MenuCajaCelu arqueosMes={arqueosMes} onElegir={elegirMenu} onClose={cerrar} />}
+      {modal?.tipo === "elegirArqueo" && (
+        <ElegirCajaModal titulo="¿De qué caja es el arqueo?" cajas={cajasReales} onElegir={(c) => setModal({ tipo: "arqueo", caja: c })} onClose={cerrar} />
+      )}
+      {modal?.tipo === "arqueos" && (
+        <Modal title={`Arqueos (${datos.arqueos.length})`} onClose={cerrar}>
+          <ArqueosLista arqueos={datos.arqueos} />
+          <button style={{ ...S.btnSecondary, marginTop: 14 }} onClick={cerrar}>Cerrar</button>
+        </Modal>
+      )}
     </div>
   );
 }

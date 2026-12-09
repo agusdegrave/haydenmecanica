@@ -206,7 +206,7 @@ export default function Herramientas({
           if (e.key === "Escape") onBuscar("");
         }}
         placeholder="Buscar caja…"
-        style={{ ...S.input, height: 36, padding: "0 30px 0 32px", fontSize: 14 }}
+        style={{ ...S.input, height: compu ? 36 : 34, minHeight: 0, padding: "0 30px 0 32px", fontSize: 14 }}
       />
       {buscar && (
         <button
@@ -254,11 +254,108 @@ export default function Herramientas({
   }
 
   return (
-    <div style={{ marginBottom: 14 }}>
-      {buscador}
-      <div data-no-swipe style={{ display: "flex", gap: 8, overflowX: "auto", marginTop: 10, paddingBottom: 2, scrollbarWidth: "none" }}>
-        {botones}
-        <Boton compu={false} icono={ICaja} texto="Nuevo grupo" onClick={onNuevoGrupo} />
+    // Celular: solo el buscador (las acciones están en el menú ☰ del encabezado).
+    <div style={{ marginBottom: 12 }}>{buscador}</div>
+  );
+}
+
+// ── Celular ────────────────────────────────────────────────────────────────
+// Botón ☰ del encabezado y el menú que sube desde abajo con todas las acciones.
+
+export function BotonMenuCaja({ onClick }) {
+  return (
+    <button type="button" style={S.iconoBtn} onClick={onClick} aria-label="Opciones de caja" title="Opciones de caja">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </svg>
+    </button>
+  );
+}
+
+const IMas = () => (
+  <Icono>
+    <path d="M12 5v14M5 12h14" />
+  </Icono>
+);
+const IArqueo = () => (
+  <Icono>
+    <rect x="4" y="3.5" width="16" height="17" rx="2.5" />
+    <path d="M8.5 12.5l2.5 2.5 4.5-5" />
+  </Icono>
+);
+const IReloj = () => (
+  <Icono>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5V12l3 2" />
+  </Icono>
+);
+const IGrupo = () => (
+  <Icono>
+    <rect x="3.5" y="4" width="7" height="7" rx="1.5" />
+    <rect x="13.5" y="4" width="7" height="7" rx="1.5" />
+    <rect x="3.5" y="14" width="7" height="7" rx="1.5" />
+    <path d="M17 14.5v6M14 17.5h6" />
+  </Icono>
+);
+
+const OPCIONES_MENU_CAJA = [
+  { id: "manual", texto: "Nuevo movimiento manual", icono: IMas },
+  { id: "arqueo", texto: "Hacer arqueo", icono: IArqueo },
+  { id: "transferencia", texto: "Transferir", icono: IFlechas },
+  { id: "retiro_socio", texto: "Retiro de socio", icono: IPersona },
+  { id: "movimientos", texto: "Movimientos", icono: ILista },
+  { id: "arqueos", texto: "Arqueos", icono: IReloj },
+  { id: "saldo_inicial", texto: "Saldo inicial", icono: IBandera },
+  { id: "caja", texto: "Nueva caja", icono: ICaja },
+  { id: "grupo", texto: "Nuevo grupo", icono: IGrupo },
+];
+
+export function MenuCajaCelu({ arqueosMes, onElegir, onClose }) {
+  return (
+    <div style={S.modalOverlay} data-no-swipe onClick={onClose}>
+      <div style={{ ...S.modalSheet, padding: "8px 8px", paddingBottom: "calc(10px + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ width: 36, height: 4, borderRadius: 2, background: COLORS.cardBorder, margin: "4px auto 8px" }} />
+        {OPCIONES_MENU_CAJA.map((o) => {
+          const I = o.icono;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              onClick={() => onElegir(o.id)}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 14,
+                width: "100%",
+                minHeight: 48,
+                padding: "0 12px",
+                background: "none",
+                border: "none",
+                borderRadius: 10,
+                color: o.id === "manual" ? COLORS.accent : COLORS.text,
+                fontSize: 15,
+                fontWeight: 700,
+                textAlign: "left",
+                cursor: "pointer",
+                fontFamily: "inherit",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <span style={{ display: "flex", color: o.id === "manual" ? COLORS.accent : COLORS.textDim }}>
+                <I />
+              </span>
+              <span style={{ flex: 1 }}>{o.texto}</span>
+              {o.id === "arqueos" && arqueosMes > 0 && (
+                <span
+                  title={`${arqueosMes} arqueo${arqueosMes === 1 ? "" : "s"} este mes`}
+                  style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 10, background: COLORS.accent, color: "#fff", fontSize: 11.5, fontWeight: 900, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                >
+                  {arqueosMes}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

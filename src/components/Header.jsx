@@ -1,7 +1,7 @@
 import { S } from "../styles";
 import { useAvisoVersion } from "../lib/avisoVersion";
 
-export default function Header({ title, subtitle, onBack, onLogout, onAjustes }) {
+export default function Header({ title, subtitle, onBack, onLogout, onAjustes, accion = null }) {
   const aviso = useAvisoVersion();
 
   return (
@@ -15,6 +15,7 @@ export default function Header({ title, subtitle, onBack, onLogout, onAjustes })
         <h1 style={S.headerTitle}>{title}</h1>
         {subtitle && <p style={S.headerSub}>{subtitle}</p>}
       </div>
+      {accion}
       {onAjustes && (
         <button type="button" style={S.iconoBtn} onClick={onAjustes} aria-label="Ajustes" title="Ajustes">
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
