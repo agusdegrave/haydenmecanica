@@ -17,6 +17,8 @@ const Peritaje = lazy(() => import("./screens/Peritaje"));
 const Gastos = lazy(() => import("./screens/Gastos"));
 const Finanzas = lazy(() => import("./screens/Finanzas"));
 const Ajustes = lazy(() => import("./screens/Ajustes"));
+const Agenda = lazy(() => import("./screens/Agenda"));
+const NuevoTurno = lazy(() => import("./screens/NuevoTurno"));
 const NuevoAuto = lazy(() => import("./screens/NuevoAuto"));
 const DetalleOt = lazy(() => import("./screens/DetalleOt"));
 const EditarAuto = lazy(() => import("./screens/EditarAuto"));
@@ -31,7 +33,7 @@ const HOME = { nombre: "taller" };
 
 // Pantallas donde se puede ofrecer "Actualizar": listas y fichas, nunca en
 // el medio de un ingreso, una edición o un peritaje.
-const PANTALLAS_SIN_CARGA = ["taller", "gastos", "finanzas", "ficha", "detalle", "ot"];
+const PANTALLAS_SIN_CARGA = ["taller", "gastos", "finanzas", "ficha", "detalle", "ot", "agenda"];
 
 function pushHistory(state) {
   try { window.history.pushState(state, "", window.location.pathname); } catch { /* noop */ }
@@ -149,6 +151,7 @@ function AppInterna() {
     return conAviso(
       <Suspense fallback={CARGANDO}>
         <NuevoAuto
+          turno={pantalla.turno || null}
           onCancel={volver}
           onCreado={(autoId, aviso) => {
             setAvisoFicha(aviso ? { autoId, texto: aviso } : null);
@@ -175,6 +178,26 @@ function AppInterna() {
         onAbrirVisita={(autoId) => navegarA({ nombre: "ficha", autoId, soloLectura: true })}
         soloLectura={Boolean(pantalla.soloLectura)}
       />
+    );
+  }
+
+  if (pantalla.nombre === "agenda") {
+    return conAviso(
+      <Suspense fallback={CARGANDO}>
+        <Agenda
+          onBack={volver}
+          onNuevoTurno={() => navegarA({ nombre: "nuevoTurno" })}
+          onIngresar={(turno) => navegarA({ nombre: "nuevoAuto", turno })}
+        />
+      </Suspense>
+    );
+  }
+
+  if (pantalla.nombre === "nuevoTurno") {
+    return conAviso(
+      <Suspense fallback={CARGANDO}>
+        <NuevoTurno onBack={volver} />
+      </Suspense>
     );
   }
 
@@ -245,6 +268,9 @@ function AppInterna() {
           onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
           onLogout={cerrarSesion}
           onAjustes={() => navegarA({ nombre: "ajustes" })}
+          onAgenda={() => navegarA({ nombre: "agenda" })}
+          onNuevoTurno={() => navegarA({ nombre: "nuevoTurno" })}
+          onIngresarTurno={(turno) => navegarA({ nombre: "nuevoAuto", turno })}
         />
       )}
       {!esCompu && <TabBar actual={pestana} onCambiar={cambiarPestana} />}

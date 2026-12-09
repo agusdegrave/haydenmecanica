@@ -1,5 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { tiempoTrabajadoNeto } from "./tiempo";
+import { telefonoWhatsapp } from "./compartirPeritaje";
 
 // ── Turnos y capacidad (etapa 12) ───────────────────────────────────────────
 // Cálculo simple (también en CLAUDE.md): un solo mecánico, un trabajo detrás
@@ -284,4 +285,10 @@ export function mensajeTurno(turno) {
   const auto = [turno.marca, turno.modelo].filter(Boolean).join(" ");
   const conAuto = auto ? ` (${auto}${turno.patente ? ` ${turno.patente}` : ""})` : turno.patente ? ` (${turno.patente})` : "";
   return `Hola${nombre ? ` ${nombre}` : ""}, te confirmamos el turno en Hayden Mecánica el ${fmtDiaLargo(ms)} a las ${fmtHoraCorta(ms)}${para}${conAuto}. ¡Te esperamos!`;
+}
+
+// "Confirmar por WhatsApp": abre WhatsApp al cliente con el mensaje armado.
+export function abrirWhatsappTurno(turno) {
+  const tel = telefonoWhatsapp(turno.cliente_telefono);
+  window.open(`https://wa.me/${tel || ""}?text=${encodeURIComponent(mensajeTurno(turno))}`, "_blank");
 }
