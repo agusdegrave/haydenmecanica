@@ -21,14 +21,12 @@ import SeccionResumen from "../components/finanzas/SeccionResumen";
 import SeccionTrabajos from "../components/finanzas/SeccionTrabajos";
 import SeccionGastos from "../components/finanzas/SeccionGastos";
 import SeccionSocios from "../components/finanzas/SeccionSocios";
-import SeccionCajas from "../components/finanzas/SeccionCajas";
 
 const SECCIONES = [
   { id: "resumen", label: "Resumen" },
   { id: "trabajos", label: "Trabajos" },
   { id: "gastos", label: "Gastos" },
   { id: "socios", label: "Socios" },
-  { id: "cajas", label: "Cajas" },
 ];
 
 const menor = (a, b) => (mesesEntre(a, b) >= 0 ? a : b);
@@ -36,7 +34,7 @@ const mayor = (a, b) => (mesesEntre(a, b) >= 0 ? b : a);
 
 // Pestaña Finanzas: cómo le fue al taller cada mes y cuánto le toca a cada
 // socio. Reglas de cálculo en src/lib/finanzas.js y en CLAUDE.md.
-export default function Finanzas({ onAbrirAuto }) {
+export default function Finanzas({ onAbrirAuto, onIrACaja }) {
   const compu = useEsCompu();
   const hoy = mesActual();
   const [mes, setMes] = useState(hoy);
@@ -102,6 +100,7 @@ export default function Finanzas({ onAbrirAuto }) {
   }, [datos, mes, hoy, cajaTitusId]);
 
   function irA(s, filtro = null) {
+    if (s === "cajas") return onIrACaja?.();
     setFiltroGastos(filtro);
     setSeccion(s);
   }
@@ -174,7 +173,6 @@ export default function Finanzas({ onAbrirAuto }) {
                 onCambio={recargar}
               />
             )}
-            {seccion === "cajas" && <SeccionCajas compu={compu} cajas={datos.cajas} numeros={calc.numeros} onCambio={recargar} />}
           </div>
         )}
       </div>

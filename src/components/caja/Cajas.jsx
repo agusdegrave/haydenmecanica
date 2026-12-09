@@ -6,7 +6,7 @@ import { fmtFechaCorta, hoyISO } from "../../lib/gastos";
 import { esCajaTitus, fmtPlata } from "../../lib/finanzas";
 import Modal from "../Modal";
 import MontoInput from "../MontoInput";
-import { Card, Fila } from "./Piezas";
+import { Card, Fila } from "../finanzas/Piezas";
 
 const TITULOS = {
   transferencia: "Transferencia entre cajas",
@@ -235,7 +235,7 @@ function CajaCard({ caja, titusPuso, onArqueo }) {
 
 // Saldo y movimientos de cada caja, arqueo, transferencia, retiro de socio,
 // saldo inicial y alta de cajas nuevas.
-export default function SeccionCajas({ compu, cajas, numeros, onCambio }) {
+export default function Cajas({ compu, cajas, numeros, onCambio }) {
   const [modal, setModal] = useState(null); // { tipo, caja? }
   const delTaller = cajas.filter((c) => (c.tipo || "normal") === "normal" && !esCajaTitus(c));
   const visibles = cajas.filter((c) => !["cliente", "a_pagar"].includes(c.tipo));
