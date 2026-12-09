@@ -1,6 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { SELECT_GASTO } from "./gastos";
-import { repuestosAbsorbidos, repuestosCobrados } from "./dinero";
+import { montoDelTaller, repuestosAbsorbidos, repuestosCobrados } from "./dinero";
 import { tiempoTrabajadoNeto } from "./tiempo";
 import { nombreEnCatalogo } from "./catalogos";
 
@@ -140,7 +140,7 @@ export const esCajaTitus = (caja) => caja?.tipo === "titus" || (!caja?.tipo && c
 const SELECT_AUTO_FIN =
   "id, patente, marca, modelo, fecha_ingreso, fecha_egreso, " +
   "ordenes_trabajo(id, titulo, mano_obra, tipo_trabajo_id, horas_estimadas, created_at, ot_eventos(tipo, created_at)), " +
-  "gastos(id, tipo, total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo)))";
+  "gastos(id, tipo, fecha, concepto, ot_id, total, cobrar_al_cliente, gasto_pagos(caja_id, monto, cajas(tipo)))";
 
 // Todo lo de los meses desde..hasta (inclusive) en 2 consultas: autos
 // entregados (con trabajos, eventos y repuestos) y gastos con fecha en el rango.
@@ -164,6 +164,43 @@ export async function traerDatosMeses(desde, hasta) {
   if (autos.error) throw autos.error;
   if (gastos.error) throw gastos.error;
   return { autos: autos.data, gastos: gastos.data };
+}
+
+// "Esperado del mes" (etapa 13): además de lo facturado, la mano de obra de
+// los trabajos de los autos que siguen en el taller (solo en el mes actual:
+// todavía no se entregaron ni se cobraron) y el monto estimado de los turnos
+// pendientes del mes (mes actual o futuro). 2 consultas.
+export async function traerEsperado(mes) {
+  const actual = mesActual();
+  if (mes < actual) return { trabajos: [], turnos: [] };
+  const r = rangoMes(mes);
+  const [autos, turnos] = await Promise.all([
+    mes === actual
+      ? supabase.from("autos").select("id, patente, marca, modelo, ordenes_trabajo(id, titulo, mano_obra, estado)").is("fecha_egreso", null)
+      : Promise.resolve({ data: [] }),
+    supabase
+      .from("turnos")
+      .select("id, fecha_hora, patente, cliente_nombre, descripcion, monto_estimado")
+      .eq("estado", "pendiente")
+      .gte("fecha_hora", r.desdeISO)
+      .lt("fecha_hora", r.hastaISO)
+      .order("fecha_hora", { ascending: true }),
+  ]);
+  if (autos.error) throw autos.error;
+  if (turnos.error) throw turnos.error;
+  return {
+    trabajos: autos.data.flatMap((a) =>
+      (a.ordenes_trabajo || []).map((o) => ({
+        id: o.id,
+        autoId: a.id,
+        patente: a.patente,
+        titulo: o.titulo,
+        terminado: o.estado === "terminada",
+        manoObra: Number(o.mano_obra || 0),
+      }))
+    ),
+    turnos: turnos.data.map((t) => ({ ...t, monto: Number(t.monto_estimado || 0) })),
+  };
 }
 
 export async function traerCierres() {
@@ -205,6 +242,11 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
           auto,
         }));
       const asignados = (a.gastos || []).filter((g) => g.tipo === "asignado");
+      // Repuestos que se cobran de cada trabajo (los que no tienen trabajo van
+      // en un renglón aparte del detalle de Facturado).
+      const idsOt = new Set(trabajos.map((t) => t.id));
+      for (const t of trabajos) t.repCobrados = repuestosCobrados(asignados.filter((g) => g.ot_id === t.id));
+      const repSueltos = repuestosCobrados(asignados.filter((g) => !idsOt.has(g.ot_id)));
       const manoObra = suma(trabajos, (t) => t.manoObra);
       const repCobrados = repuestosCobrados(asignados);
       return {
@@ -215,6 +257,9 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
         manoObra,
         repCobrados,
         repAbsorbidos: repuestosAbsorbidos(asignados),
+        repSueltos,
+        // Repuestos que absorbe el taller (van en el detalle de Gastos del mes).
+        absorbidos: asignados.filter((g) => !g.cobrar_al_cliente && montoDelTaller(g) > 0),
         horasMs: suma(trabajos, (t) => t.horasMs),
         // Estadía: de que entró hasta que se entregó (etapa 13).
         estadiaMs: a.fecha_ingreso ? new Date(a.fecha_egreso) - new Date(a.fecha_ingreso) : 0,
@@ -257,11 +302,21 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
     ? suma(gastos.flatMap((g) => g.gasto_pagos || []).filter((p) => p.caja_id === cajaTitusId), (p) => p.monto)
     : 0;
 
+  // Detalle de "Gastos del mes": generales del mes + repuestos absorbidos de
+  // los autos entregados (los que suman al número).
+  const detalleGastos = [
+    ...generales.map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, auto: null, pagos: g.gasto_pagos || [], monto: Number(g.total || 0) })),
+    ...autos.flatMap((a) =>
+      a.absorbidos.map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, auto: a, pagos: g.gasto_pagos || [], monto: montoDelTaller(g) }))
+    ),
+  ].sort((x, y) => (y.fecha || "").localeCompare(x.fecha || ""));
+
   return {
     mes,
     autos,
     trabajos,
     gastos,
+    detalleGastos,
     numeros: {
       cantAutos: autos.length,
       cantTrabajos: trabajos.length,

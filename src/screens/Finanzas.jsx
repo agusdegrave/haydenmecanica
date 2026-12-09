@@ -16,6 +16,7 @@ import {
   sumarMeses,
   traerCierres,
   traerDatosMeses,
+  traerEsperado,
 } from "../lib/finanzas";
 import SeccionResumen from "../components/finanzas/SeccionResumen";
 import SeccionTrabajos from "../components/finanzas/SeccionTrabajos";
@@ -54,14 +55,19 @@ export default function Finanzas({ onAbrirAuto, onIrACaja }) {
     let vivo = true;
     const pedido = `${mes}|${recarga}`;
     (async () => {
-      const [cierres, cajas, porCobrar] = await Promise.all([traerCierres(), traerSaldosCajas(), traerPorCobrar()]);
+      const [cierres, cajas, porCobrar, esperado] = await Promise.all([
+        traerCierres(),
+        traerSaldosCajas(),
+        traerPorCobrar(),
+        traerEsperado(mes),
+      ]);
       const cerrados = new Set(cierres.map((c) => c.mesKey));
       let primerAbierto = INICIO_PRUEBA;
       while (cerrados.has(primerAbierto) && mesesEntre(primerAbierto, hoy) > 0) primerAbierto = sumarMeses(primerAbierto, 1);
       const desde = menor(mes, menor(primerAbierto, hoy));
       const hasta = mayor(mes, hoy);
       const meses = await traerDatosMeses(desde, hasta);
-      return { cierres, cajas, porCobrar, meses };
+      return { cierres, cajas, porCobrar, esperado, meses };
     })().then(
       (d) => {
         if (!vivo) return;
@@ -153,6 +159,7 @@ export default function Finanzas({ onAbrirAuto, onIrACaja }) {
                 alertas={calc.alertas}
                 cajas={datos.cajas}
                 porCobrar={datos.porCobrar}
+                esperado={datos.esperado}
                 onAbrirAuto={onAbrirAuto}
                 irA={irA}
               />

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { S, COLORS } from "../styles";
 import Header from "../components/Header";
 import HorasInput from "../components/HorasInput";
+import MontoInput from "../components/MontoInput";
 import { limpiarPatente } from "../lib/formAuto";
 import { visitasDePatente } from "../lib/visitas";
 import { useNow } from "../lib/useNow";
@@ -33,6 +34,7 @@ export default function NuevoTurno({ onBack, fechaInicial = null }) {
   const now = useNow();
   const [form, setForm] = useState(VACIO);
   const [horas, setHoras] = useState(null);
+  const [monto, setMonto] = useState(null); // mano de obra estimada (opcional)
   const [fecha, setFecha] = useState(fechaInicial); // "YYYY-MM-DD"
   const [hora, setHora] = useState(null); // decimal: 9.5 = 9:30
   const [sobreturno, setSobreturno] = useState(false);
@@ -148,6 +150,7 @@ export default function NuevoTurno({ onBack, fechaInicial = null }) {
         modelo: form.modelo.trim() || null,
         descripcion: form.descripcion.trim(),
         horas_estimadas: horas,
+        monto_estimado: monto || null,
         sobreturno,
         nota: form.nota.trim() || null,
       });
@@ -225,6 +228,10 @@ export default function NuevoTurno({ onBack, fechaInicial = null }) {
                 <input style={S.input} value={form.descripcion} onChange={set("descripcion")} placeholder="Service completo" />
               </div>
               <HorasInput value={horas} onChange={setHoras} obligatorio />
+              <div style={{ ...S.field, marginTop: 12 }}>
+                <label style={S.label}>Mano de obra estimada (opcional)</label>
+                <MontoInput value={monto} onChange={setMonto} placeholder="Monto" />
+              </div>
             </div>
 
             <div style={{ ...S.card, cursor: "default" }}>
