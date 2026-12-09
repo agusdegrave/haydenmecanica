@@ -92,14 +92,18 @@ export default function Gastos() {
   );
 }
 
-// "04/12 · ABC123 · Absorbe taller · Efectivo + Transferencia"
+// "04/12 · JZQ665 · Ford Ka · Absorbe taller · Efectivo + Transferencia"
+// (un solo renglón; si no entra, se corta con "...").
 function detalleGasto(g) {
   const partes = [fmtFechaCorta(g.fecha)];
   if (g.tipo === "asignado") {
-    partes.push(g.autos?.patente || "Auto");
+    const a = g.autos;
+    const marcaModelo = [a?.marca, a?.modelo].filter(Boolean).join(" ");
+    partes.push(a?.patente || "Auto");
+    if (marcaModelo) partes.push(marcaModelo);
     if (!g.cobrar_al_cliente) partes.push("Absorbe taller");
   } else {
-    partes.push(g.es_herramienta ? "Herramienta" : "General");
+    partes.push("General");
   }
   const cajas = (g.gasto_pagos || []).map((p) => nombreEnCatalogo("cajas", p.caja_id)).filter(Boolean);
   if (cajas.length) partes.push(cajas.join(" + "));
