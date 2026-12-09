@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
 import { useNow } from "../lib/useNow";
@@ -7,6 +7,9 @@ import AutoCard from "../components/AutoCard";
 import PullIndicador from "../components/PullIndicador";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 import { guardarCacheTaller, leerCacheTaller } from "../lib/cacheTaller";
+import { calcularCapacidad, traerDatosCapacidad } from "../lib/capacidad";
+import ResumenCapacidad from "../components/ResumenCapacidad";
+import TurnoCard from "../components/TurnoCard";
 
 // Solo las columnas que usa la lista. El estado general del auto sale del
 // estado de cada OT; para la lista no hacen falta los eventos.
@@ -23,11 +26,26 @@ function traerAutos() {
 // La pestaña elegida se recuerda al ir y volver de la ficha.
 let pestanaGuardada = "taller";
 
-export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje }) {
+// Datos de turnos/capacidad (etapa 12): se recuerdan al ir y volver.
+let capacidadGuardada = null;
+
+export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje, onAjustes, onAgenda, onNuevoTurno, onIngresarTurno }) {
   const [autos, setAutos] = useState(leerCacheTaller);
   const [error, setError] = useState(null);
   const [pestana, setPestana] = useState(pestanaGuardada);
   const now = useNow();
+  const [datosCap, setDatosCap] = useState(capacidadGuardada);
+
+  function cargarCapacidad() {
+    return traerDatosCapacidad().then(
+      (d) => {
+        capacidadGuardada = d;
+        setDatosCap(d);
+      },
+      (err) => console.error("No se pudieron traer los turnos", err)
+    );
+  }
+  const cap = useMemo(() => (datosCap ? calcularCapacidad(datosCap, now) : null), [datosCap, now]);
 
   function aplicar({ data, error }) {
     if (error) setError(error.message);
@@ -41,10 +59,14 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
   useEffect(() => {
     let activo = true;
     traerAutos().then((res) => { if (activo) aplicar(res); });
+    cargarCapacidad();
     return () => { activo = false; };
   }, []);
 
-  const pull = usePullToRefresh(async () => aplicar(await traerAutos()));
+  const pull = usePullToRefresh(async () => {
+    aplicar(await traerAutos());
+    await cargarCapacidad();
+  });
 
   function elegirPestana(p) {
     pestanaGuardada = p;
@@ -59,9 +81,11 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
 
   return (
     <div style={S.app}>
-      <Header title="Autos en el taller" subtitle="Hayden Mecánica" onLogout={onLogout} />
+      <Header title="Autos en el taller" subtitle="Hayden Mecánica" onLogout={onLogout} onAjustes={onAjustes} />
       <PullIndicador {...pull} />
       <div style={S.pageConTabs}>
+        <ResumenCapacidad cap={cap} onClick={onAgenda} />
+
         <div style={S.tabs}>
           <button style={S.tab(pestana === "taller")} onClick={() => elegirPestana("taller")}>
             En el taller{autos ? ` (${enTaller.length})` : ""}
@@ -92,6 +116,24 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
             onPeritaje={() => onPeritaje(auto.id)}
           />
         ))}
+
+        {pestana === "taller" && datosCap && (
+          <>
+            <div style={{ ...S.recoHead, margin: "20px 0 12px" }}>
+              <p style={{ ...S.sectionTitle, marginBottom: 0 }}>Por ingresar ({datosCap.turnos.length})</p>
+              <button type="button" style={S.linkBtn} onClick={onNuevoTurno}>+ Turno</button>
+            </div>
+            {datosCap.turnos.length === 0 && <p style={S.rowMeta}>No hay turnos pendientes.</p>}
+            {datosCap.turnos.slice(0, 10).map((t) => (
+              <TurnoCard key={t.id} turno={t} onIngresar={onIngresarTurno} onCambio={cargarCapacidad} />
+            ))}
+            {datosCap.turnos.length > 10 && (
+              <button type="button" style={{ ...S.btnSecondary, marginTop: 4 }} onClick={onAgenda}>
+                Ver los {datosCap.turnos.length} turnos en la agenda
+              </button>
+            )}
+          </>
+        )}
       </div>
 
       <div style={S.fabBar}>

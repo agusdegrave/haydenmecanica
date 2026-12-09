@@ -10,19 +10,37 @@ import Header from "../components/Header";
 import { FormCliente, FormVehiculo } from "../components/FormAuto";
 import MontoInput from "../components/MontoInput";
 import SelectorCatalogo from "../components/SelectorCatalogo";
+import HorasInput from "../components/HorasInput";
+import { cambiarEstadoTurno } from "../lib/capacidad";
 
-const TRABAJO_VACIO = { titulo: "", tipo_trabajo_id: null, mano_obra: null };
+const TRABAJO_VACIO = { titulo: "", tipo_trabajo_id: null, mano_obra: null, horas_estimadas: null };
 
 // (Fuera del componente: el lint no distingue que solo se usa al guardar.)
 const ahoraMs = () => Date.now();
 
 function trabajoVacio(t) {
-  return !t.titulo.trim() && t.mano_obra == null && !t.tipo_trabajo_id;
+  return !t.titulo.trim() && t.mano_obra == null && !t.tipo_trabajo_id && t.horas_estimadas == null;
 }
 
-export default function NuevoAuto({ onCancel, onCreado }) {
-  const [form, setForm] = useState(AUTO_VACIO);
-  const [trabajos, setTrabajos] = useState([TRABAJO_VACIO]);
+// turno: si se ingresa desde un turno (etapa 12), viene todo precargado y al
+// guardar el turno queda "ingresado" y vinculado al auto.
+export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
+  const [form, setForm] = useState(() =>
+    turno
+      ? {
+          ...AUTO_VACIO,
+          patente: turno.patente || "",
+          marca: turno.marca || "",
+          modelo: turno.modelo || "",
+          cliente_nombre: turno.cliente_nombre || "",
+          cliente_telefono: turno.cliente_telefono || "",
+          notas_ingreso: turno.nota || "",
+        }
+      : AUTO_VACIO
+  );
+  const [trabajos, setTrabajos] = useState(() =>
+    turno ? [{ ...TRABAJO_VACIO, titulo: turno.descripcion || "", horas_estimadas: turno.horas_estimadas ?? null }] : [TRABAJO_VACIO]
+  );
   const [paso, setPaso] = useState(null); // "auto" | "foto" | null
   const enCurso = useRef(false);
   const autoIdRef = useRef(null);
@@ -104,6 +122,11 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       setError(`Falta el tipo del trabajo ${sinTipo + 1}.`);
       return;
     }
+    const sinHoras = trabajos.findIndex((t) => !trabajoVacio(t) && t.horas_estimadas == null);
+    if (sinHoras >= 0) {
+      setError(`Faltan las horas estimadas del trabajo ${sinHoras + 1}.`);
+      return;
+    }
     if (cargados.length === 0) {
       setError("Cargá al menos un trabajo con su título.");
       return;
@@ -161,6 +184,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
             tipo_trabajo_id: t.tipo_trabajo_id,
             descripcion: "",
             mano_obra: t.mano_obra,
+            horas_estimadas: t.horas_estimadas,
             estado: "en_espera",
             created_at: new Date(t0 + i).toISOString(),
           }))
@@ -176,6 +200,16 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       // (así no se duplica el auto al reintentar).
       console.error("No se pudieron guardar las órdenes de trabajo", errOt);
       avisos.push("Puede que no se hayan guardado los trabajos: revisá la lista y agregá los que falten.");
+    }
+
+    // Turno: queda ingresado y vinculado al auto.
+    if (turno) {
+      try {
+        await cambiarEstadoTurno(turno.id, "ingresado", { auto_id: autoId });
+      } catch (err) {
+        console.error("No se pudo marcar el turno como ingresado", err);
+        avisos.push("No se pudo marcar el turno como ingresado: cancelalo desde la agenda.");
+      }
     }
 
     // 3) Recién ahora la foto. Si falla o tarda demasiado, el auto queda igual.
@@ -194,7 +228,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
 
   return (
     <div style={S.app}>
-      <Header title="Ingresar auto" onBack={onCancel} />
+      <Header title={turno ? "Ingresar auto del turno" : "Ingresar auto"} onBack={onCancel} />
       <div style={S.page}>
         <form onSubmit={guardar}>
           <FormCliente form={form} setForm={setForm} titulo="1 · Cliente" />
@@ -237,6 +271,10 @@ export default function NuevoAuto({ onCancel, onCreado }) {
                   <label style={S.label}>Mano de obra</label>
                   <MontoInput value={t.mano_obra} onChange={(n) => setTrabajo(i, "mano_obra", n)} placeholder="150.000" />
                 </div>
+              </div>
+
+              <div style={{ marginTop: 14 }}>
+                <HorasInput value={t.horas_estimadas} onChange={(h) => setTrabajo(i, "horas_estimadas", h)} obligatorio />
               </div>
             </div>
           ))}

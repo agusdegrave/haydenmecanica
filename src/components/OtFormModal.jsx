@@ -4,6 +4,7 @@ import { S } from "../styles";
 import Modal from "./Modal";
 import MontoInput from "./MontoInput";
 import SelectorCatalogo from "./SelectorCatalogo";
+import HorasInput from "./HorasInput";
 
 // Alta y edición de una orden de trabajo (un trabajo dentro del auto).
 // - Para crear: pasar autoId (sin ot).
@@ -16,6 +17,7 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
     tipo_trabajo_id: ot?.tipo_trabajo_id || null,
     descripcion: ot?.descripcion || "",
     mano_obra: ot?.mano_obra ?? null,
+    horas_estimadas: ot?.horas_estimadas ?? null,
   });
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
@@ -31,6 +33,11 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
       setError("Elegí el tipo de trabajo.");
       return;
     }
+    // Horas estimadas: igual que el tipo (los trabajos viejos pueden quedar sin).
+    if (form.horas_estimadas == null && (!editando || ot.horas_estimadas != null)) {
+      setError("Cargá las horas estimadas.");
+      return;
+    }
     setGuardando(true);
     setError(null);
 
@@ -39,6 +46,7 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
       tipo_trabajo_id: form.tipo_trabajo_id,
       descripcion: form.descripcion.trim(),
       mano_obra: form.mano_obra,
+      horas_estimadas: form.horas_estimadas,
     };
 
     const { error: err } = editando
@@ -97,6 +105,12 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
             />
           </div>
         </div>
+
+        <HorasInput
+          value={form.horas_estimadas}
+          onChange={(h) => setForm((f) => ({ ...f, horas_estimadas: h }))}
+          obligatorio={!editando || ot.horas_estimadas != null}
+        />
 
         <p style={{ ...S.rowMeta, whiteSpace: "normal", margin: "0 0 16px" }}>
           Los repuestos se cargan aparte (+ Agregar repuesto) y se suman solos al total.

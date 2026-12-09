@@ -51,20 +51,24 @@ const PESTANAS = [
   { id: "finanzas", Icono: IconoGrafico, label: "Finanzas" },
 ];
 
-export default function TabBar({ actual, onCambiar }) {
+// arriba: en la compu el menú va arriba de la pantalla (mismas 3 opciones).
+export default function TabBar({ actual, onCambiar, arriba = false }) {
   return (
-    <nav style={S.tabBar} data-no-swipe>
-      {PESTANAS.map((p) => (
-        <button
-          key={p.id}
-          type="button"
-          style={S.tabBarBtn(actual === p.id)}
-          onClick={() => actual !== p.id && onCambiar(p.id)}
-        >
-          <p.Icono />
-          <span>{p.label}</span>
-        </button>
-      ))}
+    <nav style={arriba ? S.menuArriba : S.tabBar} data-no-swipe>
+      <div style={arriba ? S.menuArribaInner : { display: "flex", width: "100%" }}>
+        {arriba && <div style={{ ...S.logoBox, width: 34, height: 34, fontSize: 15, marginRight: 8 }}>H</div>}
+        {PESTANAS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            style={arriba ? S.menuArribaBtn(actual === p.id) : S.tabBarBtn(actual === p.id)}
+            onClick={() => actual !== p.id && onCambiar(p.id)}
+          >
+            <p.Icono />
+            <span>{p.label}</span>
+          </button>
+        ))}
+      </div>
     </nav>
   );
 }

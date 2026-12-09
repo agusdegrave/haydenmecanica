@@ -1,0 +1,198 @@
+import { COLORS, F } from "../../styles";
+import { textoArqueo } from "../../lib/cajas";
+import { fmtFechaCorta } from "../../lib/gastos";
+import {
+  esCajaTitus,
+  fmtHoras,
+  fmtPlata,
+  INICIO_PRUEBA,
+  LIMITE_DEUDA,
+  MESES_PRUEBA,
+  nombreMes,
+  nombreTipo,
+  numeroMesPrueba,
+  porHora,
+  PUNTO_EQUILIBRIO,
+} from "../../lib/finanzas";
+import { Barra, Card, Fila, Tabla, Tarjeta } from "./Piezas";
+
+const verde = COLORS.green;
+const rojo = COLORS.danger;
+
+// Reparto entre socios del mes (también se usa en Socios).
+export function Reparto({ mes, fila, alertas }) {
+  if (!fila) {
+    return (
+      <Card titulo="Reparto entre socios">
+        <p style={F.tarjetaSub}>El acuerdo de sociedad arranca en {nombreMes(INICIO_PRUEBA).toLowerCase()}.</p>
+      </Card>
+    );
+  }
+  const cambioDeuda = fila.deudaFinal - fila.deudaAnterior;
+  const n = numeroMesPrueba(mes);
+  return (
+    <Card titulo="Reparto entre socios" accion={<span style={F.estado(fila.cerrado)}>{fila.cerrado ? "Cerrado" : "Provisorio"}</span>}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10 }}>
+        <div style={{ ...F.card, background: "#181818", padding: 12 }}>
+          <p style={{ ...F.filaTexto, fontWeight: 800 }}>Agustín Hayden</p>
+          <p style={{ ...F.tarjetaSub, marginTop: 2 }}>Le toca (50%) {fmtPlata(fila.parte)}</p>
+          <p style={F.tarjetaValor(COLORS.text)}>{fmtPlata(fila.retiroHayden)}</p>
+          <p style={F.tarjetaSub}>retira</p>
+          {cambioDeuda > 0 && <p style={{ ...F.tarjetaSub, color: rojo, marginTop: 4 }}>Suma deuda {fmtPlata(cambioDeuda)}</p>}
+          {cambioDeuda < 0 && <p style={{ ...F.tarjetaSub, color: verde, marginTop: 4 }}>Baja deuda {fmtPlata(-cambioDeuda)}</p>}
+        </div>
+        <div style={{ ...F.card, background: "#181818", padding: 12 }}>
+          <p style={{ ...F.filaTexto, fontWeight: 800 }}>Titus SAS</p>
+          <p style={{ ...F.tarjetaSub, marginTop: 2 }}>Le toca (50%) {fmtPlata(fila.parte)}</p>
+          <p style={F.tarjetaValor(fila.titusRecibe < 0 ? rojo : COLORS.text)}>{fmtPlata(fila.titusRecibe)}</p>
+          <p style={F.tarjetaSub}>{fila.titusRecibe < 0 ? "pone (recibe negativo)" : "recibe"}</p>
+        </div>
+      </div>
+
+      <div style={{ marginTop: 14 }}>
+        <div style={{ ...F.fila, borderBottom: "none", padding: 0 }}>
+          <span style={F.tarjetaSub}>Deuda acumulada de Hayden</span>
+          <span style={{ ...F.num, color: fila.deudaFinal > LIMITE_DEUDA ? rojo : COLORS.text }}>
+            {fmtPlata(fila.deudaFinal)} <span style={{ color: COLORS.textFaint, fontWeight: 600 }}>de {fmtPlata(LIMITE_DEUDA)}</span>
+          </span>
+        </div>
+        <Barra pct={(fila.deudaFinal / LIMITE_DEUDA) * 100} color={fila.deudaFinal > LIMITE_DEUDA * 0.66 ? rojo : COLORS.amber} />
+        <p style={{ ...F.tarjetaSub, marginTop: 8 }}>
+          {n <= MESES_PRUEBA ? `Mes ${n} de ${MESES_PRUEBA} de prueba` : "Período de prueba terminado"}
+        </p>
+      </div>
+      {alertas.map((a) => (
+        <p key={a} style={F.alerta}>⚠ {a}</p>
+      ))}
+    </Card>
+  );
+}
+
+export function CajasResumen({ cajas, numeros, porCobrar, onVer }) {
+  const totalPorCobrar = porCobrar.reduce((acc, a) => acc + a.falta, 0);
+  return (
+    <Card titulo="Cajas" accion={<button type="button" style={F.btnChico} onClick={onVer}>Ver cajas</button>}>
+      {cajas.map((c) =>
+        esCajaTitus(c) ? (
+          <Fila key={c.id} texto={c.nombre} sub="No es plata del taller" valor={`Titus puso este mes ${fmtPlata(numeros.titusPuso)}`} />
+        ) : (
+          <Fila key={c.id} texto={c.nombre} sub={textoArqueo(c)} valor={fmtPlata(c.saldo)} color={c.saldo < 0 ? rojo : undefined} />
+        )
+      )}
+      <Fila
+        texto={`Por cobrar (${porCobrar.length} ${porCobrar.length === 1 ? "auto" : "autos"})`}
+        valor={fmtPlata(totalPorCobrar)}
+        color={totalPorCobrar > 0 ? COLORS.amber : undefined}
+      />
+    </Card>
+  );
+}
+
+export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas, cajas, porCobrar, onAbrirAuto, irA }) {
+  const pctEquilibrio = (numeros.ganancia / PUNTO_EQUILIBRIO) * 100;
+  const faltaEquilibrio = Math.max(0, PUNTO_EQUILIBRIO - numeros.ganancia);
+  const maxTipo = Math.max(1, ...res.porTipo.map((t) => t.manoObra));
+  const topGenerales = res.generalesPorConcepto.slice(0, 8);
+
+  return (
+    <>
+      <div style={F.grilla(compu, 4)}>
+        <Tarjeta
+          label="Facturado del mes"
+          valor={fmtPlata(numeros.facturado)}
+          sub={`${numeros.cantAutos} ${numeros.cantAutos === 1 ? "auto entregado" : "autos entregados"} · ${numeros.cantTrabajos} ${numeros.cantTrabajos === 1 ? "trabajo" : "trabajos"}`}
+        />
+        <Tarjeta
+          label="Gastos del mes"
+          valor={fmtPlata(numeros.gastosTotal)}
+          color={rojo}
+          sub={`Asignados a autos ${fmtPlata(numeros.repCobrados + numeros.repAbsorbidos)} · Generales ${fmtPlata(numeros.generales)}`}
+        />
+        <Tarjeta
+          label="Ganancia neta"
+          valor={fmtPlata(numeros.ganancia)}
+          color={numeros.ganancia >= 0 ? verde : rojo}
+          sub={`${fmtHoras(numeros.horasMs)} trabajadas · mano de obra ${porHora(numeros.manoObra, numeros.horasMs) != null ? `${fmtPlata(porHora(numeros.manoObra, numeros.horasMs))}/h` : "-"}`}
+        />
+        <Tarjeta
+          label="Punto de equilibrio"
+          valor={`${Math.max(0, Math.round(pctEquilibrio))}%`}
+          color={pctEquilibrio >= 100 ? verde : COLORS.text}
+          sub={faltaEquilibrio > 0 ? `Faltan ${fmtPlata(faltaEquilibrio)} para ${fmtPlata(PUNTO_EQUILIBRIO)}` : `Superado (${fmtPlata(PUNTO_EQUILIBRIO)})`}
+        >
+          <Barra pct={pctEquilibrio} color={pctEquilibrio >= 100 ? verde : COLORS.accent} />
+        </Tarjeta>
+      </div>
+
+      <div style={F.grilla(compu, 2)}>
+        <Reparto mes={mes} fila={fila} alertas={alertas} />
+        <CajasResumen cajas={cajas} numeros={numeros} porCobrar={porCobrar} onVer={() => irA("cajas")} />
+      </div>
+
+      <div style={F.grilla(compu, 2)}>
+        <Card titulo="De dónde viene la ganancia">
+          <Tabla
+            minWidth={460}
+            vacio="No hay autos entregados este mes."
+            filas={res.porTipo}
+            columnas={[
+              {
+                titulo: "Tipo",
+                render: (t) => (
+                  <div style={{ minWidth: 120 }}>
+                    <div>{nombreTipo(t.tipoId)}</div>
+                    <div style={{ ...F.barra, height: 4, marginTop: 4 }}>
+                      <div style={F.barraRelleno((t.manoObra / maxTipo) * 100, COLORS.accent)} />
+                    </div>
+                  </div>
+                ),
+              },
+              { titulo: "Cant.", derecha: true, render: (t) => t.cantidad },
+              { titulo: "Horas", derecha: true, render: (t) => fmtHoras(t.horasMs) },
+              { titulo: "$ / hora", derecha: true, render: (t) => fmtPlata(porHora(t.manoObra, t.horasMs)) },
+              { titulo: "Mano de obra", derecha: true, render: (t) => fmtPlata(t.manoObra) },
+            ]}
+          />
+          {numeros.repAbsorbidos > 0 && (
+            <Fila texto="Repuestos que absorbe el taller" valor={fmtPlata(-numeros.repAbsorbidos)} color={rojo} />
+          )}
+          <Fila texto="Gastos generales" valor={fmtPlata(-numeros.generales)} color={rojo} />
+          <Fila texto={<b>Ganancia neta</b>} valor={fmtPlata(numeros.ganancia)} color={numeros.ganancia >= 0 ? verde : rojo} />
+        </Card>
+
+        <Card
+          titulo="Gastos generales"
+          accion={<button type="button" style={F.btnChico} onClick={() => irA("gastos", { tipo: "general" })}>Ver todos</button>}
+        >
+          {topGenerales.length === 0 && <p style={F.tarjetaSub}>No hay gastos generales este mes.</p>}
+          {topGenerales.map((g) => (
+            <Fila key={g.concepto} texto={g.concepto} sub={g.cantidad > 1 ? `${g.cantidad} gastos` : null} valor={fmtPlata(g.total)} />
+          ))}
+          {res.generalesPorConcepto.length > topGenerales.length && (
+            <p style={{ ...F.tarjetaSub, marginTop: 8 }}>y {res.generalesPorConcepto.length - topGenerales.length} conceptos más</p>
+          )}
+          <Fila texto={<b>Total</b>} valor={fmtPlata(numeros.generales)} color={rojo} />
+        </Card>
+      </div>
+
+      <Card titulo="Autos entregados en el mes">
+        <Tabla
+          minWidth={760}
+          conTotal
+          vacio="Todavía no se entregó ningún auto este mes."
+          filas={res.autos}
+          onFila={(a) => onAbrirAuto?.(a.id)}
+          columnas={[
+            { titulo: "Entrega", render: (a) => fmtFechaCorta(new Date(new Date(a.fecha_egreso).getTime() - 3 * 3600000).toISOString()), total: "Total" },
+            { titulo: "Auto", render: (a) => [a.patente?.toUpperCase(), a.modelo].filter(Boolean).join(" · ") },
+            { titulo: "Trabajos", render: (a) => a.resumen },
+            { titulo: "Horas", derecha: true, render: (a) => fmtHoras(a.horasMs), total: fmtHoras(res.numeros.horasMs) },
+            { titulo: "Mano de obra", derecha: true, render: (a) => fmtPlata(a.manoObra), total: fmtPlata(res.numeros.manoObra) },
+            { titulo: "Repuestos", derecha: true, render: (a) => fmtPlata(a.repCobrados), total: fmtPlata(res.numeros.repCobrados) },
+            { titulo: "Total", derecha: true, render: (a) => fmtPlata(a.total), total: fmtPlata(res.numeros.facturado) },
+          ]}
+        />
+      </Card>
+    </>
+  );
+}

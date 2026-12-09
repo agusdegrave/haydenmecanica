@@ -3,18 +3,22 @@ import Taller from "./screens/Taller";
 import FichaAuto from "./screens/FichaAuto";
 import VistaCliente from "./screens/VistaCliente";
 import Login from "./screens/Login";
-import Proximamente from "./screens/Proximamente";
 import TabBar from "./components/TabBar";
 import { recargarConVersionNueva, useVersionNueva } from "./lib/useVersionNueva";
 import { useHaySinGuardar } from "./lib/sinGuardar";
 import { AvisoVersionContext } from "./lib/avisoVersion";
 import { useSession } from "./lib/useSession";
+import { useEsCompu } from "./lib/useEsCompu";
 import { supabase } from "./lib/supabaseClient";
 import { S } from "./styles";
 
 // El peritaje (con el generador de PDF) se descarga recién cuando se abre.
 const Peritaje = lazy(() => import("./screens/Peritaje"));
 const Gastos = lazy(() => import("./screens/Gastos"));
+const Finanzas = lazy(() => import("./screens/Finanzas"));
+const Ajustes = lazy(() => import("./screens/Ajustes"));
+const Agenda = lazy(() => import("./screens/Agenda"));
+const NuevoTurno = lazy(() => import("./screens/NuevoTurno"));
 const NuevoAuto = lazy(() => import("./screens/NuevoAuto"));
 const DetalleOt = lazy(() => import("./screens/DetalleOt"));
 const EditarAuto = lazy(() => import("./screens/EditarAuto"));
@@ -29,7 +33,7 @@ const HOME = { nombre: "taller" };
 
 // Pantallas donde se puede ofrecer "Actualizar": listas y fichas, nunca en
 // el medio de un ingreso, una edición o un peritaje.
-const PANTALLAS_SIN_CARGA = ["taller", "gastos", "finanzas", "ficha", "detalle", "ot"];
+const PANTALLAS_SIN_CARGA = ["taller", "gastos", "finanzas", "ficha", "detalle", "ot", "agenda"];
 
 function pushHistory(state) {
   try { window.history.pushState(state, "", window.location.pathname); } catch { /* noop */ }
@@ -40,6 +44,7 @@ function replaceHistory(state) {
 
 function AppInterna() {
   const session = useSession();
+  const esCompu = useEsCompu();
   const [pantalla, setPantalla] = useState(HOME);
   // Aviso para la ficha recién creada (ej.: "no se pudo subir la foto"). No va
   // al historial: se muestra una sola vez.
@@ -146,6 +151,7 @@ function AppInterna() {
     return conAviso(
       <Suspense fallback={CARGANDO}>
         <NuevoAuto
+          turno={pantalla.turno || null}
           onCancel={volver}
           onCreado={(autoId, aviso) => {
             setAvisoFicha(aviso ? { autoId, texto: aviso } : null);
@@ -172,6 +178,34 @@ function AppInterna() {
         onAbrirVisita={(autoId) => navegarA({ nombre: "ficha", autoId, soloLectura: true })}
         soloLectura={Boolean(pantalla.soloLectura)}
       />
+    );
+  }
+
+  if (pantalla.nombre === "agenda") {
+    return conAviso(
+      <Suspense fallback={CARGANDO}>
+        <Agenda
+          onBack={volver}
+          onNuevoTurno={() => navegarA({ nombre: "nuevoTurno" })}
+          onIngresar={(turno) => navegarA({ nombre: "nuevoAuto", turno })}
+        />
+      </Suspense>
+    );
+  }
+
+  if (pantalla.nombre === "nuevoTurno") {
+    return conAviso(
+      <Suspense fallback={CARGANDO}>
+        <NuevoTurno onBack={volver} />
+      </Suspense>
+    );
+  }
+
+  if (pantalla.nombre === "ajustes") {
+    return conAviso(
+      <Suspense fallback={CARGANDO}>
+        <Ajustes onBack={volver} />
+      </Suspense>
     );
   }
 
@@ -212,23 +246,34 @@ function AppInterna() {
   // Pestañas principales (con la barra de abajo). Cambiar de pestaña no suma
   // pasos al historial: "Volver" no recorre las pestañas.
   const pestana = ["gastos", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
+  const cambiarPestana = (nombre) => reemplazarPantalla({ nombre });
+  // En la compu el menú va arriba; en el celular, la barra fija de abajo.
   return conAviso(
     <>
+      {esCompu && <TabBar arriba actual={pestana} onCambiar={cambiarPestana} />}
       {pestana === "gastos" && (
         <Suspense fallback={CARGANDO}>
           <Gastos />
         </Suspense>
       )}
-      {pestana === "finanzas" && <Proximamente titulo="Finanzas" />}
+      {pestana === "finanzas" && (
+        <Suspense fallback={CARGANDO}>
+          <Finanzas onAbrirAuto={(autoId) => navegarA({ nombre: "ficha", autoId })} />
+        </Suspense>
+      )}
       {pestana === "taller" && (
         <Taller
           onSelectAuto={(autoId) => navegarA({ nombre: "ficha", autoId })}
           onPeritaje={(autoId) => navegarA({ nombre: "peritaje", autoId, paso: 1 })}
           onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
           onLogout={cerrarSesion}
+          onAjustes={() => navegarA({ nombre: "ajustes" })}
+          onAgenda={() => navegarA({ nombre: "agenda" })}
+          onNuevoTurno={() => navegarA({ nombre: "nuevoTurno" })}
+          onIngresarTurno={(turno) => navegarA({ nombre: "nuevoAuto", turno })}
         />
       )}
-      <TabBar actual={pestana} onCambiar={(nombre) => reemplazarPantalla({ nombre })} />
+      {!esCompu && <TabBar actual={pestana} onCambiar={cambiarPestana} />}
     </>
   );
 }

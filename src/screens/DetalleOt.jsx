@@ -15,6 +15,8 @@ import PullIndicador from "../components/PullIndicador";
 import Modal from "../components/Modal";
 import OtFormModal from "../components/OtFormModal";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
+import { tiempoTrabajadoNeto } from "../lib/tiempo";
+import { textoEstimado } from "../lib/capacidad";
 
 // Pantalla de UNA orden de trabajo (un trabajo dentro del auto): cronómetro,
 // botonera, checkpoints, repuestos. Se llega desde la ficha del auto.
@@ -108,6 +110,7 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
   // Solo se puede eliminar un trabajo que no arrancó nunca.
   const sePuedeEliminar = ot && ot.estado === "en_espera" && (ot.ot_eventos || []).length === 0;
   const auto = ot?.autos;
+  const estimado = ot ? textoEstimado(ot.horas_estimadas, tiempoTrabajadoNeto(ot.ot_eventos || [], now)) : null;
 
   return (
     <div style={S.app}>
@@ -126,6 +129,12 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
         {ot && (
           <>
             <Cronometro ot={ot} now={now} />
+
+            {estimado && (
+              <p style={{ ...S.rowSub, textAlign: "center", margin: "-4px 0 12px", fontWeight: 800, color: estimado.pasado ? COLORS.danger : COLORS.textDim }}>
+                {estimado.texto}
+              </p>
+            )}
 
             <Rentabilidad ot={ot} gastos={ot.gastos || []} now={now} />
 
