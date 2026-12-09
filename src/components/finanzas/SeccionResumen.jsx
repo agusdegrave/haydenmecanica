@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { COLORS, F } from "../../styles";
 import { nombreEnCatalogo, useCatalogo } from "../../lib/catalogos";
-import { textoArqueo } from "../../lib/cajas";
+import { textoArqueo, textoTitus } from "../../lib/cajas";
 import { fmtFechaCorta } from "../../lib/gastos";
 import { fmtDias, fmtEstadiaCorta } from "../../lib/tiempo";
 import {
@@ -73,13 +73,13 @@ export function Reparto({ mes, fila, alertas }) {
   );
 }
 
-export function CajasResumen({ cajas, numeros, porCobrar, onVer }) {
+export function CajasResumen({ cajas, porCobrar, onVer }) {
   const totalPorCobrar = porCobrar.reduce((acc, a) => acc + a.falta, 0);
   return (
     <Card titulo="Cajas" accion={<button type="button" style={F.btnChico} onClick={onVer}>Ver cajas</button>}>
       {cajas.filter((c) => !["cliente", "a_pagar"].includes(c.tipo)).map((c) =>
         esCajaTitus(c) ? (
-          <Fila key={c.id} texto={c.nombre} sub="No es plata del taller" valor={`Titus puso este mes ${fmtPlata(numeros.titusPuso)}`} />
+          <Fila key={c.id} texto={c.nombre} sub={textoTitus(c.saldo)} valor={fmtPlata(c.saldo)} color={c.saldo < 0 ? rojo : undefined} />
         ) : (
           <Fila key={c.id} texto={c.nombre} sub={textoArqueo(c)} valor={fmtPlata(c.saldo)} color={c.saldo < 0 ? rojo : undefined} />
         )
@@ -249,7 +249,7 @@ export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas
 
       <div style={F.grilla(compu, 2)}>
         <Reparto mes={mes} fila={fila} alertas={alertas} />
-        <CajasResumen cajas={cajas} numeros={numeros} porCobrar={porCobrar} onVer={() => irA("cajas")} />
+        <CajasResumen cajas={cajas} porCobrar={porCobrar} onVer={() => irA("cajas")} />
       </div>
 
       <div style={F.grilla(compu, 2)}>

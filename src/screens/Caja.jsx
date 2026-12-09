@@ -1,24 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { S, COLORS, F } from "../styles";
 import Header from "../components/Header";
 import Modal from "../components/Modal";
 import MontoInput from "../components/MontoInput";
 import CobroModal from "../components/CobroModal";
-import Cajas from "../components/caja/Cajas";
+import GruposCajas from "../components/caja/GruposCajas";
+import Herramientas, { PestanasCaja } from "../components/caja/Herramientas";
+import Arqueos from "../components/caja/Arqueos";
+import {
+  ArqueoModal,
+  CajaFormModal,
+  DetalleCajaModal,
+  GrupoFormModal,
+  MenuCajaModal,
+  MovimientoModal,
+  MovimientosModal,
+} from "../components/caja/Modales";
 import { Card } from "../components/finanzas/Piezas";
 import { useEsCompu } from "../lib/useEsCompu";
 import { useCatalogo } from "../lib/catalogos";
 import {
   borrarCobro,
+  borrarGrupoCaja,
   editarCobro,
+  ordenarCajas,
+  ordenarGrupos,
   pagarProveedor,
+  traerArqueos,
   traerCobros,
   traerDeudasProveedores,
+  traerGruposCaja,
   traerPorCobrar,
   traerSaldosCajas,
-  traerTitusPusoMes,
 } from "../lib/cajas";
-import { esCajaTitus, fmtPlata, mesActual } from "../lib/finanzas";
+import { esCajaTitus, fmtPlata, mesActual, mesDeTimestamp } from "../lib/finanzas";
 import { fmtFechaCorta, hoyISO } from "../lib/gastos";
 import { fmtFecha } from "../lib/tiempo";
 import { useNow } from "../lib/useNow";
@@ -157,36 +172,37 @@ function EditarCobroModal({ cobro, cajas, onClose, onGuardado }) {
 
 function Resumen({ label, valor, color }) {
   return (
-    <div style={{ ...F.card, padding: 12 }}>
+    <div style={{ ...F.card, padding: 12, minWidth: 0 }}>
       <p style={F.tarjetaLabel}>{label}</p>
-      <p style={{ ...F.tarjetaValor(color), fontSize: 20, margin: "4px 0 0" }}>{valor}</p>
+      <p style={{ ...F.tarjetaValor(color), fontSize: 20, margin: "4px 0 0", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{valor}</p>
     </div>
   );
 }
 
-// Pestaña Caja: lo que hay en cada caja, lo que nos deben los clientes y lo
-// que le debemos a los proveedores.
+const esReal = (c) => (c.tipo || "normal") === "normal";
+const esDiferidos = (g) => g.nombre.trim().toLowerCase() === "diferidos";
+
+// Pestaña Caja (etapa 14, como la Caja de Titus): arriba "Tenemos · Nos deben ·
+// Debemos", pestañas Caja | Arqueos, barra de herramientas, las cajas en
+// grupos (Disponible / Diferidos / los que se creen) y debajo Nos deben,
+// Debemos y los cobros editables.
 export default function Caja({ onAbrirAuto }) {
   const compu = useEsCompu();
   const hoy = useNow();
   const [datos, setDatos] = useState(null);
   const [error, setError] = useState(null);
-  const [modal, setModal] = useState(null); // { tipo: "cobro", auto } | { tipo: "pagar", deuda }
+  const [tab, setTab] = useState("caja");
+  const [buscar, setBuscar] = useState("");
+  // { tipo: "cobro" | "pagar" | "editarCobro" | "mov" | "arqueo" | "detalle" |
+  //   "menu" | "caja" | "grupo" | "menuGrupo" | "movimientos", ... }
+  const [modal, setModal] = useState(null);
+  const [aviso, setAviso] = useState(null);
   useCatalogo("cajas");
 
   const cargar = useCallback(() => {
-    (async () => {
-      const [cajas, porCobrar, deudas, cobros] = await Promise.all([
-        traerSaldosCajas(),
-        traerPorCobrar(),
-        traerDeudasProveedores(),
-        traerCobros(),
-      ]);
-      const titusPuso = await traerTitusPusoMes(cajas.find(esCajaTitus)?.id, mesActual());
-      return { cajas, porCobrar, deudas, cobros, titusPuso };
-    })().then(
-      (d) => {
-        setDatos(d);
+    Promise.all([traerSaldosCajas(), traerPorCobrar(), traerDeudasProveedores(), traerCobros(), traerGruposCaja(), traerArqueos()]).then(
+      ([cajas, porCobrar, deudas, cobros, grupos, arqueos]) => {
+        setDatos({ cajas, porCobrar, deudas, cobros, grupos, arqueos });
         setError(null);
       },
       (err) => setError(err.message)
@@ -201,106 +217,336 @@ export default function Caja({ onAbrirAuto }) {
     setModal(null);
     cargar();
   };
+  const cerrar = () => setModal(null);
 
-  const tenemos = (datos?.cajas || []).filter((c) => (c.tipo || "normal") === "normal").reduce((a, c) => a + c.saldo, 0);
   const nosDeben = (datos?.porCobrar || []).reduce((a, x) => a + x.falta, 0);
   const debemos = (datos?.deudas || []).reduce((a, x) => a + x.deuda, 0);
+
+  // Grupos con sus tarjetas. "Pagó el cliente" no se muestra. Las cajas sin
+  // grupo (p. ej. creadas desde un gasto) van al primer grupo. En Diferidos
+  // van además "Nos deben (clientes)" (calculada) y "A pagar" con lo que se
+  // debe a proveedores (en negativo).
+  const grupos = useMemo(() => {
+    if (!datos) return [];
+    const lista = datos.grupos.map((g) => ({ ...g, cards: [] }));
+    if (lista.length === 0) return [];
+    const porId = new Map(lista.map((g) => [g.id, g]));
+    const diferidos =
+      lista.find((g) => datos.cajas.some((c) => c.tipo === "a_pagar" && c.grupo_id === g.id)) || lista.find(esDiferidos) || lista[lista.length - 1];
+    diferidos.cards.push({
+      id: "nos-deben",
+      nombre: "Nos deben (clientes)",
+      valor: nosDeben,
+      sub: `${datos.porCobrar.length} ${datos.porCobrar.length === 1 ? "auto" : "autos"}`,
+      virtual: true,
+      ir: "nos-deben",
+    });
+    for (const c of datos.cajas) {
+      if (c.tipo === "cliente") continue;
+      const g = porId.get(c.grupo_id) || lista[0];
+      const card = { id: c.id, nombre: c.nombre, valor: c.saldo, caja: c, grupoId: g.id };
+      if (c.tipo === "a_pagar") {
+        card.valor = -debemos;
+        card.sub = "Lo que debemos a proveedores";
+      } else if (esCajaTitus(c)) {
+        card.sub = c.saldo > 0 ? "A favor del taller" : c.saldo < 0 ? "A compensarle a Titus" : "Sin pendientes";
+      }
+      g.cards.push(card);
+    }
+    return lista;
+  }, [datos, nosDeben, debemos]);
+
+  const t = buscar.trim().toLowerCase();
+  const gruposVistos = t
+    ? grupos.map((g) => ({ ...g, cards: g.cards.filter((c) => c.nombre.toLowerCase().includes(t)) })).filter((g) => g.cards.length > 0)
+    : grupos;
+  const encontradas = gruposVistos.reduce((a, g) => a + g.cards.length, 0);
+
+  const grupoDiferidosId = grupos.find((g) => g.cards.some((c) => c.id === "nos-deben"))?.id;
+  const tenemos = grupos.filter((g) => g.id !== grupoDiferidosId).reduce((a, g) => a + g.cards.reduce((x, c) => x + c.valor, 0), 0);
+
+  const cajasReales = (datos?.cajas || []).filter(esReal);
+  // Transferencias y movimientos manuales también con Titus (compensaciones).
+  const cajasMov = (datos?.cajas || []).filter((c) => esReal(c) || esCajaTitus(c));
+  const arqueosMes = (datos?.arqueos || []).filter((a) => mesDeTimestamp(a.created_at) === mesActual()).length;
+
+  // ── Arrastrar / mover ────────────────────────────────────────────────────
+  const soltar = useCallback(
+    (cajaId, grupoDestino, antesDe) => {
+      if (!grupoDestino) return;
+      const ids = (gid) => grupos.find((g) => g.id === gid)?.cards.filter((c) => !c.virtual).map((c) => c.id) || [];
+      const origen = grupos.find((g) => g.cards.some((c) => c.id === cajaId))?.id;
+      if (!origen) return;
+      const porGrupo = { [origen]: ids(origen).filter((id) => id !== cajaId) };
+      const destino = (porGrupo[grupoDestino] ?? ids(grupoDestino)).filter((id) => id !== cajaId);
+      const pos = antesDe ? destino.indexOf(antesDe) : -1;
+      destino.splice(pos < 0 ? destino.length : pos, 0, cajaId);
+      porGrupo[grupoDestino] = destino;
+      // Al instante en pantalla; después a la base.
+      setDatos((d) => ({
+        ...d,
+        cajas: d.cajas
+          .map((c) => {
+            for (const [gid, lista] of Object.entries(porGrupo)) {
+              const i = lista.indexOf(c.id);
+              if (i >= 0) return { ...c, grupo_id: gid, orden: i + 1 };
+            }
+            return c;
+          })
+          .sort((a, b) => a.orden - b.orden),
+      }));
+      ordenarCajas(porGrupo).then(cargar, (err) => {
+        setAviso(`No se pudo mover: ${err.message}`);
+        cargar();
+      });
+    },
+    [grupos, cargar]
+  );
+
+  function moverA(caja, grupoId) {
+    setModal(null);
+    soltar(caja.id, grupoId, null);
+  }
+
+  function moverGrupo(grupo, delta) {
+    const ids = datos.grupos.map((g) => g.id);
+    const i = ids.indexOf(grupo.id);
+    const j = i + delta;
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    setModal(null);
+    ordenarGrupos(ids).then(cargar, (err) => setAviso(err.message));
+  }
+
+  function borrarGrupo(grupo) {
+    setModal(null);
+    borrarGrupoCaja(grupo.id).then(cargar, (err) => setAviso(err.message));
+  }
+
+  const ordenNuevo = (grupoId) => (grupos.find((g) => g.id === grupoId)?.cards.filter((c) => !c.virtual).length || 0) + 1;
+
+  function abrirTarjeta(card) {
+    if (card.virtual || card.caja?.tipo === "a_pagar") {
+      document.getElementById(card.virtual ? "caja-nos-deben" : "caja-debemos")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    setModal({ tipo: "detalle", caja: card.caja });
+  }
+
+  function accionMenu(caja, accion) {
+    if (accion === "detalle") setModal({ tipo: "detalle", caja });
+    if (accion === "arqueo") setModal({ tipo: "arqueo", caja });
+    if (accion === "transferir") setModal({ tipo: "mov", mov: "transferencia", origen: caja.id });
+    if (accion === "renombrar") setModal({ tipo: "caja", caja });
+  }
 
   return (
     <div style={S.app}>
       <Header title="Caja" subtitle="Hayden Mecánica" />
-      <div style={F.page(compu)}>
+      <div style={{ ...F.page(compu), maxWidth: compu ? "none" : 640 }}>
         {error && <p style={{ color: COLORS.danger }}>Error: {error}</p>}
+        {aviso && (
+          <p style={{ color: COLORS.danger, fontSize: 14 }} onClick={() => setAviso(null)}>
+            {aviso}
+          </p>
+        )}
         {!datos && !error && <div style={S.spinnerWrap}><p style={{ color: COLORS.textDim }}>Cargando...</p></div>}
 
         {datos && (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8, marginBottom: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8, marginBottom: 12, maxWidth: compu ? 720 : "none" }}>
               <Resumen label="Tenemos" valor={fmtPlata(tenemos)} color={tenemos < 0 ? COLORS.danger : COLORS.text} />
               <Resumen label="Nos deben" valor={fmtPlata(nosDeben)} color={nosDeben > 0 ? COLORS.amber : COLORS.text} />
               <Resumen label="Debemos" valor={fmtPlata(debemos)} color={debemos > 0 ? COLORS.danger : COLORS.text} />
             </div>
 
-            <Cajas compu={compu} cajas={datos.cajas} numeros={{ titusPuso: datos.titusPuso }} onCambio={cargar} />
+            <PestanasCaja tab={tab} onTab={setTab} arqueosMes={arqueosMes} />
 
-            <div style={{ height: 4 }} />
-            <div style={F.grilla(compu, 2)}>
-              <Card titulo={`Nos deben (${datos.porCobrar.length})`} accion={<span style={{ ...F.num, color: COLORS.amber }}>{fmtPlata(nosDeben)}</span>}>
-                {datos.porCobrar.length === 0 && <p style={F.tarjetaSub}>Nadie nos debe nada.</p>}
-                {datos.porCobrar.map((a) => {
-                  const dias = Math.floor((hoy - new Date(a.fecha_egreso).getTime()) / DIA);
-                  return (
-                    <div key={a.auto_id} style={F.fila}>
-                      <button
-                        type="button"
-                        onClick={() => onAbrirAuto?.(a.auto_id)}
-                        style={{ flex: 1, minWidth: 0, background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}
-                      >
+            {tab === "arqueos" && <Arqueos arqueos={datos.arqueos} />}
+
+            {tab === "caja" && (
+              <>
+                <Herramientas
+                  compu={compu}
+                  buscar={buscar}
+                  onBuscar={setBuscar}
+                  encontradas={encontradas}
+                  onAbrirUnica={() => {
+                    const c = gruposVistos.flatMap((g) => g.cards)[0];
+                    if (c) abrirTarjeta(c);
+                  }}
+                  onMovimientos={() => setModal({ tipo: "movimientos" })}
+                  onTransferir={() => setModal({ tipo: "mov", mov: "transferencia" })}
+                  onRetiro={() => setModal({ tipo: "mov", mov: "retiro_socio" })}
+                  onSaldoInicial={() => setModal({ tipo: "mov", mov: "saldo_inicial" })}
+                  onNuevaCaja={() => setModal({ tipo: "caja" })}
+                  onNuevoGrupo={() => setModal({ tipo: "grupo" })}
+                  onManual={() => setModal({ tipo: "mov", mov: "manual" })}
+                />
+
+                {gruposVistos.length === 0 && <p style={F.tarjetaSub}>Ninguna caja coincide.</p>}
+                <GruposCajas
+                  compu={compu}
+                  grupos={gruposVistos}
+                  onAbrir={abrirTarjeta}
+                  onMenu={(card) => setModal({ tipo: "menu", caja: { ...card.caja, grupoVisto: card.grupoId } })}
+                  onMenuGrupo={t ? null : (g) => setModal({ tipo: "menuGrupo", grupo: g })}
+                  onSoltar={soltar}
+                />
+
+                <div style={F.grilla(compu, 2)}>
+                  <div id="caja-nos-deben" style={{ scrollMarginTop: 80 }}>
+                    <Card titulo={`Nos deben (${datos.porCobrar.length})`} accion={<span style={{ ...F.num, color: COLORS.amber }}>{fmtPlata(nosDeben)}</span>}>
+                      {datos.porCobrar.length === 0 && <p style={F.tarjetaSub}>Nadie nos debe nada.</p>}
+                      {datos.porCobrar.map((a) => {
+                        const dias = Math.floor((hoy - new Date(a.fecha_egreso).getTime()) / DIA);
+                        return (
+                          <div key={a.auto_id} style={F.fila}>
+                            <button
+                              type="button"
+                              onClick={() => onAbrirAuto?.(a.auto_id)}
+                              style={{ flex: 1, minWidth: 0, background: "none", border: "none", padding: 0, textAlign: "left", cursor: "pointer", fontFamily: "inherit" }}
+                            >
+                              <div style={F.filaTexto}>
+                                <b>{a.patente?.toUpperCase()}</b> · {a.cliente_nombre || "Sin titular"}
+                              </div>
+                              <div style={{ ...F.tarjetaSub, fontSize: 11.5, marginTop: 2 }}>
+                                Falta {fmtPlata(a.falta)} · desde {fmtFecha(a.fecha_egreso)} ({dias === 0 ? "hoy" : `${dias} ${dias === 1 ? "día" : "días"}`})
+                              </div>
+                            </button>
+                            <button type="button" style={F.btnChico} onClick={() => setModal({ tipo: "cobro", auto: a })}>
+                              Registrar cobro
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </Card>
+                  </div>
+
+                  <div id="caja-debemos" style={{ scrollMarginTop: 80 }}>
+                    <Card titulo={`Debemos (${datos.deudas.length})`} accion={<span style={{ ...F.num, color: COLORS.danger }}>{fmtPlata(debemos)}</span>}>
+                      {datos.deudas.length === 0 && <p style={F.tarjetaSub}>No le debemos nada a ningún proveedor.</p>}
+                      {datos.deudas.map((d) => (
+                        <div key={d.proveedor_id || "sin"} style={F.fila}>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={F.filaTexto}><b>{d.nombre}</b> · {fmtPlata(d.deuda)}</div>
+                            <div style={{ ...F.tarjetaSub, fontSize: 11.5, marginTop: 2 }}>
+                              {d.compras} {Number(d.compras) === 1 ? "compra" : "compras"} a pagar{d.desde ? ` · desde ${fmtFechaCorta(d.desde)}` : ""}
+                              {Number(d.pagado) > 0 ? ` · pagado ${fmtPlata(d.pagado)}` : ""}
+                            </div>
+                          </div>
+                          <button type="button" style={F.btnChico} onClick={() => setModal({ tipo: "pagar", deuda: d })}>
+                            Pagar
+                          </button>
+                        </div>
+                      ))}
+                      <p style={{ ...F.tarjetaSub, marginTop: 10, whiteSpace: "normal" }}>
+                        Para dejar una compra a pagar, cargá el gasto con la caja "A pagar (cuenta corriente)".
+                      </p>
+                    </Card>
+                  </div>
+                </div>
+
+                <Card titulo={`Cobros (${datos.cobros.length})`} accion={<span style={F.tarjetaSub}>Tocá uno para editarlo</span>}>
+                  {datos.cobros.length === 0 && <p style={F.tarjetaSub}>Todavía no hay cobros.</p>}
+                  {datos.cobros.map((c) => (
+                    <div key={c.id} style={{ ...F.fila, cursor: "pointer" }} onClick={() => setModal({ tipo: "editarCobro", cobro: c })} role="button">
+                      <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={F.filaTexto}>
-                          <b>{a.patente?.toUpperCase()}</b> · {a.cliente_nombre || "Sin titular"}
+                          <b>{c.autos?.patente?.toUpperCase() || "Sin auto"}</b>
+                          {c.autos ? ` · ${[c.autos.marca, c.autos.modelo].filter(Boolean).join(" ")}` : ""}
                         </div>
                         <div style={{ ...F.tarjetaSub, fontSize: 11.5, marginTop: 2 }}>
-                          Falta {fmtPlata(a.falta)} · desde {fmtFecha(a.fecha_egreso)} ({dias === 0 ? "hoy" : `${dias} ${dias === 1 ? "día" : "días"}`})
+                          {[fmtFechaCorta(c.fecha), c.cajas?.nombre, c.nota].filter(Boolean).join(" · ")}
                         </div>
-                      </button>
-                      <button type="button" style={F.btnChico} onClick={() => setModal({ tipo: "cobro", auto: a })}>
-                        Registrar cobro
-                      </button>
-                    </div>
-                  );
-                })}
-              </Card>
-
-              <Card titulo={`Debemos (${datos.deudas.length})`} accion={<span style={{ ...F.num, color: COLORS.danger }}>{fmtPlata(debemos)}</span>}>
-                {datos.deudas.length === 0 && <p style={F.tarjetaSub}>No le debemos nada a ningún proveedor.</p>}
-                {datos.deudas.map((d) => (
-                  <div key={d.proveedor_id || "sin"} style={F.fila}>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={F.filaTexto}><b>{d.nombre}</b> · {fmtPlata(d.deuda)}</div>
-                      <div style={{ ...F.tarjetaSub, fontSize: 11.5, marginTop: 2 }}>
-                        {d.compras} {Number(d.compras) === 1 ? "compra" : "compras"} a pagar{d.desde ? ` · desde ${fmtFechaCorta(d.desde)}` : ""}
-                        {Number(d.pagado) > 0 ? ` · pagado ${fmtPlata(d.pagado)}` : ""}
                       </div>
+                      <span style={{ ...F.num, color: COLORS.green }}>{fmtPlata(c.monto)}</span>
                     </div>
-                    <button type="button" style={F.btnChico} onClick={() => setModal({ tipo: "pagar", deuda: d })}>
-                      Pagar
-                    </button>
-                  </div>
-                ))}
-                <p style={{ ...F.tarjetaSub, marginTop: 10, whiteSpace: "normal" }}>
-                  Para dejar una compra a pagar, cargá el gasto con la caja "A pagar (cuenta corriente)".
-                </p>
-              </Card>
-            </div>
-
-            <Card titulo={`Cobros (${datos.cobros.length})`} accion={<span style={F.tarjetaSub}>Tocá uno para editarlo</span>}>
-              {datos.cobros.length === 0 && <p style={F.tarjetaSub}>Todavía no hay cobros.</p>}
-              {datos.cobros.map((c) => (
-                <div key={c.id} style={{ ...F.fila, cursor: "pointer" }} onClick={() => setModal({ tipo: "editarCobro", cobro: c })} role="button">
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={F.filaTexto}>
-                      <b>{c.autos?.patente?.toUpperCase() || "Sin auto"}</b>
-                      {c.autos ? ` · ${[c.autos.marca, c.autos.modelo].filter(Boolean).join(" ")}` : ""}
-                    </div>
-                    <div style={{ ...F.tarjetaSub, fontSize: 11.5, marginTop: 2 }}>
-                      {[fmtFechaCorta(c.fecha), c.cajas?.nombre, c.nota].filter(Boolean).join(" · ")}
-                    </div>
-                  </div>
-                  <span style={{ ...F.num, color: COLORS.green }}>{fmtPlata(c.monto)}</span>
-                </div>
-              ))}
-            </Card>
+                  ))}
+                </Card>
+              </>
+            )}
           </>
         )}
       </div>
 
+      {/* Celular: "+ Nuevo movimiento manual" fijo abajo, arriba de la barra de pestañas. */}
+      {!compu && datos && tab === "caja" && (
+        <div style={S.fabBar}>
+          <button style={S.btnPrimary} onClick={() => setModal({ tipo: "mov", mov: "manual" })}>
+            + Nuevo movimiento manual
+          </button>
+        </div>
+      )}
+
       {modal?.tipo === "cobro" && (
-        <CobroModal autoId={modal.auto.auto_id} falta={modal.auto.falta} onClose={() => setModal(null)} onGuardado={listo} />
+        <CobroModal autoId={modal.auto.auto_id} falta={modal.auto.falta} onClose={cerrar} onGuardado={listo} />
       )}
-      {modal?.tipo === "editarCobro" && (
-        <EditarCobroModal cobro={modal.cobro} cajas={datos.cajas} onClose={() => setModal(null)} onGuardado={listo} />
+      {modal?.tipo === "editarCobro" && <EditarCobroModal cobro={modal.cobro} cajas={datos.cajas} onClose={cerrar} onGuardado={listo} />}
+      {modal?.tipo === "pagar" && <PagarModal deuda={modal.deuda} cajas={datos.cajas} onClose={cerrar} onGuardado={listo} />}
+      {modal?.tipo === "mov" && (
+        <MovimientoModal
+          tipo={modal.mov}
+          cajas={modal.mov === "transferencia" || modal.mov === "manual" ? cajasMov : cajasReales}
+          origen={modal.origen}
+          onClose={cerrar}
+          onGuardado={listo}
+        />
       )}
-      {modal?.tipo === "pagar" && <PagarModal deuda={modal.deuda} cajas={datos.cajas} onClose={() => setModal(null)} onGuardado={listo} />}
+      {modal?.tipo === "arqueo" && <ArqueoModal caja={modal.caja} onClose={cerrar} onGuardado={listo} />}
+      {modal?.tipo === "detalle" && (
+        <DetalleCajaModal
+          caja={modal.caja}
+          onClose={cerrar}
+          onArqueo={() => setModal({ tipo: "arqueo", caja: modal.caja })}
+          onTransferir={() => setModal({ tipo: "mov", mov: "transferencia", origen: modal.caja.id })}
+        />
+      )}
+      {modal?.tipo === "menu" && (
+        <MenuCajaModal
+          caja={modal.caja}
+          grupos={datos.grupos}
+          onClose={cerrar}
+          onAccion={(a) => accionMenu(modal.caja, a)}
+          onMover={(gid) => moverA(modal.caja, gid)}
+          onListo={listo}
+        />
+      )}
+      {modal?.tipo === "caja" && (
+        <CajaFormModal
+          caja={modal.caja || null}
+          grupos={datos.grupos}
+          grupoInicial={datos.grupos[0]?.id}
+          ordenNuevo={ordenNuevo}
+          onClose={cerrar}
+          onGuardado={listo}
+        />
+      )}
+      {modal?.tipo === "grupo" && (
+        <GrupoFormModal grupo={modal.grupo || null} ordenNuevo={datos.grupos.length + 1} onClose={cerrar} onGuardado={listo} />
+      )}
+      {modal?.tipo === "menuGrupo" && (
+        <Modal title={`Grupo ${modal.grupo.nombre}`} onClose={cerrar}>
+          <button style={{ ...S.btnSecondary, marginBottom: 8, textAlign: "left" }} onClick={() => setModal({ tipo: "grupo", grupo: modal.grupo })}>
+            Renombrar
+          </button>
+          <button style={{ ...S.btnSecondary, marginBottom: 8, textAlign: "left" }} onClick={() => moverGrupo(modal.grupo, -1)}>
+            Subir
+          </button>
+          <button style={{ ...S.btnSecondary, marginBottom: 8, textAlign: "left" }} onClick={() => moverGrupo(modal.grupo, 1)}>
+            Bajar
+          </button>
+          {modal.grupo.cards.filter((c) => !c.virtual).length === 0 && !modal.grupo.cards.some((c) => c.virtual) ? (
+            <button style={{ ...S.btnSecondary, marginBottom: 8, textAlign: "left", color: COLORS.danger }} onClick={() => borrarGrupo(modal.grupo)}>
+              Borrar grupo
+            </button>
+          ) : (
+            <p style={{ ...S.rowMeta, whiteSpace: "normal", margin: "4px 0 12px" }}>Para borrarlo tiene que estar vacío.</p>
+          )}
+          <button style={S.btnSecondary} onClick={cerrar}>Cerrar</button>
+        </Modal>
+      )}
+      {modal?.tipo === "movimientos" && <MovimientosModal cajas={datos.cajas} onClose={cerrar} />}
     </div>
   );
 }

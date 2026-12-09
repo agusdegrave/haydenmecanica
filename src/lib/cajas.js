@@ -130,6 +130,7 @@ export async function traerMovimientos({ cajaId = null, limite = 40 } = {}) {
       return {
         id: `m-${m.id}`,
         clase: "movimiento",
+        tipo: m.tipo === "ajuste" && m.nota !== "Arqueo" ? "manual" : m.tipo,
         cajaId: m.caja_id,
         cajaDestinoId: m.caja_destino_id,
         fecha: m.fecha,
@@ -308,4 +309,13 @@ export async function borrarCaja(id) {
   const { error } = await supabase.from("cajas").delete().eq("id", id);
   if (error) throw error.code === "23503" ? new Error("La caja tiene movimientos: se puede archivar, no borrar.") : error;
   await refrescarCatalogo("cajas");
+}
+
+// Caja Titus: compensaciones con Titus. Positivo = a favor del taller (cobros
+// que entraron a Titus, se descuentan del alquiler); negativo = gastos que
+// pagó Titus y hay que devolverle.
+export function textoTitus(saldo) {
+  if (saldo > 0) return "A favor del taller: Titus nos debe (se descuenta del alquiler).";
+  if (saldo < 0) return "En contra: gastos que pagó Titus y hay que compensarle.";
+  return "Sin nada pendiente con Titus.";
 }
