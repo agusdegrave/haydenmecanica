@@ -20,7 +20,24 @@ import { nombreEnCatalogo } from "./catalogos";
 
 export const INICIO_PRUEBA = "2026-12"; // primer mes del acuerdo de sociedad
 export const MESES_PRUEBA = 6;
-export const PUNTO_EQUILIBRIO = 4_000_000; // ganancia neta por mes
+// Alerta del acuerdo: promedio de ganancia de los meses 4 a 6 de prueba.
+export const PROMEDIO_MINIMO_PRUEBA = 4_000_000;
+export const RETIRO_SOCIO = 2_000_000; // lo que tiene que sacar cada socio por mes
+
+// Puntos de equilibrio (etapa 13), medidos contra la mano de obra del mes:
+// - Negocio: gastos del mes + $2.000.000 de Agustín Hayden.
+// - Socios: gastos del mes + $2.000.000 (Hayden) + $2.000.000 (Titus).
+export function equilibrios(numeros) {
+  const medir = (meta) => ({
+    meta,
+    pct: meta > 0 ? (numeros.manoObra / meta) * 100 : 100,
+    falta: Math.max(0, meta - numeros.manoObra),
+  });
+  return {
+    negocio: medir(numeros.gastosTotal + RETIRO_SOCIO),
+    socios: medir(numeros.gastosTotal + 2 * RETIRO_SOCIO),
+  };
+}
 export const GARANTIA_HAYDEN = 2_000_000; // lo que retira Hayden como mínimo
 export const LIMITE_DEUDA = 6_000_000; // deuda acumulada de Hayden
 
@@ -338,9 +355,9 @@ export function alertasAcuerdo(filas, mes) {
   if (i >= MESES_PRUEBA - 1) {
     const ult = filas.slice(MESES_PRUEBA - 3, MESES_PRUEBA);
     const promedio = ult.reduce((acc, x) => acc + x.ganancia, 0) / ult.length;
-    if (promedio < PUNTO_EQUILIBRIO) {
+    if (promedio < PROMEDIO_MINIMO_PRUEBA) {
       alertas.push(
-        `Al cumplir el mes ${MESES_PRUEBA}, el promedio de los últimos 3 meses fue ${fmtPlata(promedio)} (menos de ${fmtPlata(PUNTO_EQUILIBRIO)}).`
+        `Al cumplir el mes ${MESES_PRUEBA}, el promedio de los últimos 3 meses fue ${fmtPlata(promedio)} (menos de ${fmtPlata(PROMEDIO_MINIMO_PRUEBA)}).`
       );
     }
   }

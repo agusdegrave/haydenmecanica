@@ -2,6 +2,7 @@ import { COLORS, F } from "../../styles";
 import { textoArqueo } from "../../lib/cajas";
 import { fmtFechaCorta } from "../../lib/gastos";
 import {
+  equilibrios,
   esCajaTitus,
   fmtHoras,
   fmtPlata,
@@ -12,7 +13,6 @@ import {
   nombreTipo,
   numeroMesPrueba,
   porHora,
-  PUNTO_EQUILIBRIO,
 } from "../../lib/finanzas";
 import { Barra, Card, Fila, Tabla, Tarjeta } from "./Piezas";
 
@@ -88,9 +88,27 @@ export function CajasResumen({ cajas, numeros, porCobrar, onVer }) {
   );
 }
 
+// Una barra de equilibrio: % de la meta cubierto por la mano de obra del mes.
+function Equilibrio({ titulo, detalle, e }) {
+  const ok = e.pct >= 100;
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+        <span style={{ ...F.filaTexto, fontWeight: 800 }}>
+          {titulo} <span style={{ color: COLORS.textFaint, fontWeight: 600, fontSize: 11.5 }}>{detalle}</span>
+        </span>
+        <span style={{ ...F.num, fontSize: 18, color: ok ? verde : COLORS.text }}>{Math.max(0, Math.round(e.pct))}%</span>
+      </div>
+      <Barra pct={e.pct} color={ok ? verde : COLORS.accent} />
+      <p style={{ ...F.tarjetaSub, fontSize: 11.5, marginTop: 4 }}>
+        {ok ? `Cubierto (meta ${fmtPlata(e.meta)})` : `Faltan ${fmtPlata(e.falta)} de mano de obra (meta ${fmtPlata(e.meta)})`}
+      </p>
+    </div>
+  );
+}
+
 export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas, cajas, porCobrar, onAbrirAuto, irA }) {
-  const pctEquilibrio = (numeros.ganancia / PUNTO_EQUILIBRIO) * 100;
-  const faltaEquilibrio = Math.max(0, PUNTO_EQUILIBRIO - numeros.ganancia);
+  const eq = equilibrios(numeros);
   const maxTipo = Math.max(1, ...res.porTipo.map((t) => t.manoObra));
   const topGenerales = res.generalesPorConcepto.slice(0, 8);
 
@@ -118,14 +136,11 @@ export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas
           color={numeros.ganancia >= 0 ? verde : rojo}
           sub={`${fmtHoras(numeros.horasMs)} trabajadas · mano de obra ${porHora(numeros.manoObra, numeros.horasMs) != null ? `${fmtPlata(porHora(numeros.manoObra, numeros.horasMs))}/h` : "-"}`}
         />
-        <Tarjeta
-          label="Punto de equilibrio"
-          valor={`${Math.max(0, Math.round(pctEquilibrio))}%`}
-          color={pctEquilibrio >= 100 ? verde : COLORS.text}
-          sub={faltaEquilibrio > 0 ? `Faltan ${fmtPlata(faltaEquilibrio)} para ${fmtPlata(PUNTO_EQUILIBRIO)}` : `Superado (${fmtPlata(PUNTO_EQUILIBRIO)})`}
-        >
-          <Barra pct={pctEquilibrio} color={pctEquilibrio >= 100 ? verde : COLORS.accent} />
-        </Tarjeta>
+        <div style={F.card}>
+          <p style={F.tarjetaLabel}>Punto de equilibrio</p>
+          <Equilibrio titulo="Negocio" detalle="gastos + Hayden" e={eq.negocio} />
+          <Equilibrio titulo="Socios" detalle="gastos + Hayden + Titus" e={eq.socios} />
+        </div>
       </div>
 
       <div style={F.grilla(compu, 2)}>
