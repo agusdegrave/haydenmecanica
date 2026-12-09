@@ -31,7 +31,7 @@ export async function visitasAnteriores(auto) {
     .from("autos")
     .select(
       "id, fecha_ingreso, fecha_egreso, km_ingreso, ordenes_trabajo(titulo, mano_obra, created_at), " +
-        "gastos(total, cobrar_al_cliente)"
+        "gastos(total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo)))"
     )
     .eq("patente", auto.patente)
     .neq("id", auto.id)

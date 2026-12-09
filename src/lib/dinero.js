@@ -8,7 +8,21 @@ export function fmtMoney(n) {
 // absorbe el taller. La ganancia sale de la mano de obra.
 // (Las columnas viejas `repuestos_cobrados` y `presupuesto` y la tabla
 // `repuestos` quedaron solo como historial.)
-const suma = (gastos) => (gastos || []).reduce((acc, g) => acc + Number(g.total || 0), 0);
+// Repuestos que pagó el cliente (caja especial "Pagó el cliente", etapa 13):
+// no mueven plata del taller y no se le cobran (ya los pagó). Para eso los
+// pagos del gasto traen el tipo de su caja: gasto_pagos(monto, cajas(tipo)).
+export function pagadoPorCliente(g) {
+  return (g?.gasto_pagos || [])
+    .filter((p) => p.cajas?.tipo === "cliente")
+    .reduce((acc, p) => acc + Number(p.monto || 0), 0);
+}
+
+// Lo que el gasto le cuesta al taller (total − lo que pagó el cliente).
+export function montoDelTaller(g) {
+  return Number(g?.total || 0) - pagadoPorCliente(g);
+}
+
+const suma = (gastos) => (gastos || []).reduce((acc, g) => acc + montoDelTaller(g), 0);
 
 export function repuestosCobrados(gastos) {
   return suma((gastos || []).filter((g) => g.cobrar_al_cliente));

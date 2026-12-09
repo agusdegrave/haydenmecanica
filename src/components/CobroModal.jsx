@@ -19,7 +19,9 @@ export default function CobroModal({ autoId, falta, intro, textoCancelar = "Canc
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
 
-  const cajaDe = (f, i) => f.caja_id || (i === 0 && cajas?.[0]?.id) || null;
+  // Solo cajas con plata de verdad (no "Pagó el cliente" ni "A pagar").
+  const cajasReales = (cajas || []).filter((c) => !["cliente", "a_pagar"].includes(c.tipo));
+  const cajaDe = (f, i) => f.caja_id || (i === 0 && cajasReales[0]?.id) || null;
   const total = filas.reduce((acc, f) => acc + Number(f.monto || 0), 0);
   const setFila = (i, campo, valor) => setFilas((fs) => fs.map((f, j) => (j === i ? { ...f, [campo]: valor } : f)));
 
@@ -54,7 +56,7 @@ export default function CobroModal({ autoId, falta, intro, textoCancelar = "Canc
             disabled={cajas === null}
           >
             {!cajaDe(f, i) && <option value="">{cajas === null ? "Cargando..." : "Caja..."}</option>}
-            {(cajas || []).map((c) => (
+            {cajasReales.map((c) => (
               <option key={c.id} value={c.id}>{c.nombre}</option>
             ))}
           </select>

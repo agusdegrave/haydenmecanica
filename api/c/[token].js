@@ -81,7 +81,7 @@ export default async function handler(req, res) {
       .maybeSingle(),
     supabase
       .from("gastos")
-      .select("concepto, total, ot_id, created_at")
+      .select("concepto, total, ot_id, created_at, gasto_pagos(monto, cajas(tipo))")
       .eq("auto_id", autoId)
       .eq("tipo", "asignado")
       .eq("cobrar_al_cliente", true)
@@ -93,7 +93,13 @@ export default async function handler(req, res) {
   const repuestosSueltos = [];
   const idsOt = new Set((ots || []).map((o) => o.id));
   for (const g of gastos || []) {
-    const r = { concepto: g.concepto, monto: Number(g.total || 0) };
+    // Lo que pagó el cliente directamente (caja "Pagó el cliente") no se le
+    // cobra: se manda el monto restante y la marca "Lo pagó el cliente".
+    const delCliente = (g.gasto_pagos || [])
+      .filter((p) => p.cajas?.tipo === "cliente")
+      .reduce((acc, p) => acc + Number(p.monto || 0), 0);
+    const r = { concepto: g.concepto, monto: Math.max(0, Number(g.total || 0) - delCliente) };
+    if (delCliente > 0) r.pago_el_cliente = true;
     if (g.ot_id && idsOt.has(g.ot_id)) {
       if (!repuestosPorOt.has(g.ot_id)) repuestosPorOt.set(g.ot_id, []);
       repuestosPorOt.get(g.ot_id).push(r);

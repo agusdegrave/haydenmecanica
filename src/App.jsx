@@ -16,8 +16,9 @@ import { S } from "./styles";
 const Peritaje = lazy(() => import("./screens/Peritaje"));
 const Gastos = lazy(() => import("./screens/Gastos"));
 const Finanzas = lazy(() => import("./screens/Finanzas"));
+const Caja = lazy(() => import("./screens/Caja"));
 const Ajustes = lazy(() => import("./screens/Ajustes"));
-const Agenda = lazy(() => import("./screens/Agenda"));
+const Calendario = lazy(() => import("./screens/Calendario"));
 const NuevoTurno = lazy(() => import("./screens/NuevoTurno"));
 const NuevoAuto = lazy(() => import("./screens/NuevoAuto"));
 const DetalleOt = lazy(() => import("./screens/DetalleOt"));
@@ -33,7 +34,7 @@ const HOME = { nombre: "taller" };
 
 // Pantallas donde se puede ofrecer "Actualizar": listas y fichas, nunca en
 // el medio de un ingreso, una edición o un peritaje.
-const PANTALLAS_SIN_CARGA = ["taller", "gastos", "finanzas", "ficha", "detalle", "ot", "agenda"];
+const PANTALLAS_SIN_CARGA = ["taller", "gastos", "caja", "calendario", "finanzas", "ficha", "detalle", "ot"];
 
 function pushHistory(state) {
   try { window.history.pushState(state, "", window.location.pathname); } catch { /* noop */ }
@@ -181,22 +182,10 @@ function AppInterna() {
     );
   }
 
-  if (pantalla.nombre === "agenda") {
-    return conAviso(
-      <Suspense fallback={CARGANDO}>
-        <Agenda
-          onBack={volver}
-          onNuevoTurno={() => navegarA({ nombre: "nuevoTurno" })}
-          onIngresar={(turno) => navegarA({ nombre: "nuevoAuto", turno })}
-        />
-      </Suspense>
-    );
-  }
-
   if (pantalla.nombre === "nuevoTurno") {
     return conAviso(
       <Suspense fallback={CARGANDO}>
-        <NuevoTurno onBack={volver} />
+        <NuevoTurno fechaInicial={pantalla.fecha || null} onBack={volver} />
       </Suspense>
     );
   }
@@ -245,7 +234,7 @@ function AppInterna() {
 
   // Pestañas principales (con la barra de abajo). Cambiar de pestaña no suma
   // pasos al historial: "Volver" no recorre las pestañas.
-  const pestana = ["gastos", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
+  const pestana = ["gastos", "caja", "calendario", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
   const cambiarPestana = (nombre) => reemplazarPantalla({ nombre });
   // En la compu el menú va arriba; en el celular, la barra fija de abajo.
   return conAviso(
@@ -256,9 +245,25 @@ function AppInterna() {
           <Gastos />
         </Suspense>
       )}
+      {pestana === "calendario" && (
+        <Suspense fallback={CARGANDO}>
+          <Calendario
+            onNuevoTurno={(fecha) => navegarA({ nombre: "nuevoTurno", fecha })}
+            onIngresar={(turno) => navegarA({ nombre: "nuevoAuto", turno })}
+          />
+        </Suspense>
+      )}
+      {pestana === "caja" && (
+        <Suspense fallback={CARGANDO}>
+          <Caja onAbrirAuto={(autoId) => navegarA({ nombre: "ficha", autoId })} />
+        </Suspense>
+      )}
       {pestana === "finanzas" && (
         <Suspense fallback={CARGANDO}>
-          <Finanzas onAbrirAuto={(autoId) => navegarA({ nombre: "ficha", autoId })} />
+          <Finanzas
+            onAbrirAuto={(autoId) => navegarA({ nombre: "ficha", autoId })}
+            onIrACaja={() => cambiarPestana("caja")}
+          />
         </Suspense>
       )}
       {pestana === "taller" && (
@@ -268,7 +273,7 @@ function AppInterna() {
           onNuevoAuto={() => navegarA({ nombre: "nuevoAuto" })}
           onLogout={cerrarSesion}
           onAjustes={() => navegarA({ nombre: "ajustes" })}
-          onAgenda={() => navegarA({ nombre: "agenda" })}
+          onVerCalendario={() => cambiarPestana("calendario")}
           onNuevoTurno={() => navegarA({ nombre: "nuevoTurno" })}
           onIngresarTurno={(turno) => navegarA({ nombre: "nuevoAuto", turno })}
         />

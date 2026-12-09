@@ -2,7 +2,7 @@ import { S, COLORS } from "../styles";
 import { fmtDiaHora } from "../lib/capacidad";
 
 // Tarjeta chica: "Trabajo hasta jue 11/12 15:00 · Primer turno libre: jue
-// 11/12 15:00" (+ trabajos sin estimar). Tocarla abre la agenda.
+// 11/12 15:00" (+ trabajos sin estimar). Va arriba del Calendario.
 export default function ResumenCapacidad({ cap, onClick }) {
   if (!cap) return null;
   return (
@@ -16,6 +16,7 @@ export default function ResumenCapacidad({ cap, onClick }) {
         gap: 10,
         padding: "12px 14px",
         borderColor: `${COLORS.accent}55`,
+        cursor: onClick ? "pointer" : "default",
         fontFamily: "inherit",
         color: COLORS.text,
       }}
@@ -41,7 +42,7 @@ export default function ResumenCapacidad({ cap, onClick }) {
           </p>
         )}
       </div>
-      <span style={{ color: COLORS.textFaint, fontSize: 22, flexShrink: 0 }}>›</span>
+      {onClick && <span style={{ color: COLORS.textFaint, fontSize: 22, flexShrink: 0 }}>›</span>}
     </button>
   );
 }

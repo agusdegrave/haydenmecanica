@@ -54,7 +54,7 @@ export async function hacerArqueo(cajaId, contado) {
 // Últimos movimientos de una caja (cobros, pagos de gastos y movimientos),
 // del más nuevo al más viejo. 3 consultas.
 export async function traerMovimientosCaja(cajaId, limite = 40) {
-  const [cobros, pagos, movs] = await Promise.all([
+  const [cobros, pagos, movs, aProveedores] = await Promise.all([
     supabase
       .from("cobros")
       .select("id, fecha, monto, created_at, autos(patente)")
@@ -75,8 +75,14 @@ export async function traerMovimientosCaja(cajaId, limite = 40) {
       .or(`caja_id.eq.${cajaId},caja_destino_id.eq.${cajaId}`)
       .order("fecha", { ascending: false })
       .limit(limite),
+    supabase
+      .from("pagos_proveedor")
+      .select("id, fecha, monto, created_at, proveedores(nombre)")
+      .eq("caja_id", cajaId)
+      .order("fecha", { ascending: false })
+      .limit(limite),
   ]);
-  for (const r of [cobros, pagos, movs]) if (r.error) throw r.error;
+  for (const r of [cobros, pagos, movs, aProveedores]) if (r.error) throw r.error;
 
   const lista = [
     ...cobros.data.map((c) => ({
@@ -95,6 +101,13 @@ export async function traerMovimientosCaja(cajaId, limite = 40) {
         monto: -Number(p.monto),
       }))
     ),
+    ...aProveedores.data.map((p) => ({
+      id: `pp-${p.id}`,
+      fecha: p.fecha,
+      creado: p.created_at,
+      texto: `Pago a ${p.proveedores?.nombre || "proveedor"}`,
+      monto: -Number(p.monto),
+    })),
     ...movs.data.map((m) => {
       const entra = m.tipo === "transferencia" && m.caja_destino_id === cajaId;
       const textos = {
@@ -130,4 +143,36 @@ export function textoArqueo(caja, ahora = Date.now()) {
         : dia;
   const dif = Number(caja.ultimo_arqueo_diferencia || 0);
   return `Último arqueo: ${cuando} ${fmtHora(caja.ultimo_arqueo_at)} · ${dif === 0 ? "coincide" : `diferencia ${fmtPlata(dif)}`}`;
+}
+
+// ── Debemos (etapa 13) ─────────────────────────────────────────────────────
+// Compras con la caja "A pagar (cuenta corriente)" − pagos al proveedor.
+export async function traerDeudasProveedores() {
+  const { data, error } = await supabase.from("deudas_proveedores").select("*");
+  if (error) throw error;
+  return data
+    .map((d) => ({ ...d, deuda: Number(d.deuda), nombre: d.nombre || "Sin proveedor" }))
+    .filter((d) => d.deuda > 0)
+    .sort((a, b) => b.deuda - a.deuda);
+}
+
+export async function pagarProveedor({ proveedor_id, caja_id, monto, fecha, nota }) {
+  const { error } = await supabase
+    .from("pagos_proveedor")
+    .insert({ proveedor_id: proveedor_id || null, caja_id, monto, fecha, nota: nota || null });
+  if (error) throw error;
+}
+
+// "Titus puso este mes": lo pagado con la caja Titus en gastos con fecha del mes.
+export async function traerTitusPusoMes(cajaTitusId, mes) {
+  if (!cajaTitusId) return 0;
+  const r = rangoMes(mes);
+  const { data, error } = await supabase
+    .from("gastos")
+    .select("id, gasto_pagos!inner(monto, caja_id)")
+    .eq("gasto_pagos.caja_id", cajaTitusId)
+    .gte("fecha", r.desdeFecha)
+    .lt("fecha", r.hastaFecha);
+  if (error) throw error;
+  return data.flatMap((g) => g.gasto_pagos).reduce((acc, p) => acc + Number(p.monto || 0), 0);
 }

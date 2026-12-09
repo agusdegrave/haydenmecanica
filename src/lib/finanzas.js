@@ -1,6 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { SELECT_GASTO } from "./gastos";
-import { repuestosAbsorbidos, repuestosCobrados } from "./dinero";
+import { montoDelTaller, repuestosAbsorbidos, repuestosCobrados } from "./dinero";
 import { tiempoTrabajadoNeto } from "./tiempo";
 import { nombreEnCatalogo } from "./catalogos";
 
@@ -12,13 +12,32 @@ import { nombreEnCatalogo } from "./catalogos";
 //   cobran. Los repuestos que se cobran van al costo: no son ganancia.
 // - Ganancia neta = mano de obra de los autos entregados − sus repuestos
 //   absorbidos − gastos generales con fecha del mes.
-// - Gastos del mes = repuestos (cobrados y absorbidos) de los autos entregados
-//   + gastos generales. Así Facturado − Gastos = Ganancia neta.
+// - Gastos del mes = gastos generales + repuestos que absorbe el taller (de
+//   los autos entregados). Los repuestos que se le cobran al cliente NO van
+//   (entran y salen igual): se muestran aparte como "Repuestos de clientes".
+//   Lo que pagó el cliente directo (caja "Pagó el cliente") no cuenta en nada.
 // - Horas = tiempo neto del cronómetro (ot_eventos).
 
 export const INICIO_PRUEBA = "2026-12"; // primer mes del acuerdo de sociedad
 export const MESES_PRUEBA = 6;
-export const PUNTO_EQUILIBRIO = 4_000_000; // ganancia neta por mes
+// Alerta del acuerdo: promedio de ganancia de los meses 4 a 6 de prueba.
+export const PROMEDIO_MINIMO_PRUEBA = 4_000_000;
+export const RETIRO_SOCIO = 2_000_000; // lo que tiene que sacar cada socio por mes
+
+// Puntos de equilibrio (etapa 13), medidos contra la mano de obra del mes:
+// - Negocio: gastos del mes + $2.000.000 de Agustín Hayden.
+// - Socios: gastos del mes + $2.000.000 (Hayden) + $2.000.000 (Titus).
+export function equilibrios(numeros) {
+  const medir = (meta) => ({
+    meta,
+    pct: meta > 0 ? (numeros.manoObra / meta) * 100 : 100,
+    falta: Math.max(0, meta - numeros.manoObra),
+  });
+  return {
+    negocio: medir(numeros.gastosTotal + RETIRO_SOCIO),
+    socios: medir(numeros.gastosTotal + 2 * RETIRO_SOCIO),
+  };
+}
 export const GARANTIA_HAYDEN = 2_000_000; // lo que retira Hayden como mínimo
 export const LIMITE_DEUDA = 6_000_000; // deuda acumulada de Hayden
 
@@ -115,13 +134,13 @@ export function nombreTipo(tipoId) {
   return nombreEnCatalogo("tipos_trabajo", tipoId) || "Otro tipo";
 }
 
-export const esCajaTitus = (caja) => caja?.nombre?.trim().toLowerCase() === "titus";
+export const esCajaTitus = (caja) => caja?.tipo === "titus" || (!caja?.tipo && caja?.nombre?.trim().toLowerCase() === "titus");
 
 // ── Datos ───────────────────────────────────────────────────────────────────
 const SELECT_AUTO_FIN =
-  "id, patente, marca, modelo, fecha_egreso, " +
+  "id, patente, marca, modelo, fecha_ingreso, fecha_egreso, " +
   "ordenes_trabajo(id, titulo, mano_obra, tipo_trabajo_id, horas_estimadas, created_at, ot_eventos(tipo, created_at)), " +
-  "gastos(id, tipo, total, cobrar_al_cliente)";
+  "gastos(id, tipo, fecha, concepto, ot_id, total, cobrar_al_cliente, gasto_pagos(caja_id, monto, cajas(tipo)))";
 
 // Todo lo de los meses desde..hasta (inclusive) en 2 consultas: autos
 // entregados (con trabajos, eventos y repuestos) y gastos con fecha en el rango.
@@ -145,6 +164,43 @@ export async function traerDatosMeses(desde, hasta) {
   if (autos.error) throw autos.error;
   if (gastos.error) throw gastos.error;
   return { autos: autos.data, gastos: gastos.data };
+}
+
+// "Esperado del mes" (etapa 13): además de lo facturado, la mano de obra de
+// los trabajos de los autos que siguen en el taller (solo en el mes actual:
+// todavía no se entregaron ni se cobraron) y el monto estimado de los turnos
+// pendientes del mes (mes actual o futuro). 2 consultas.
+export async function traerEsperado(mes) {
+  const actual = mesActual();
+  if (mes < actual) return { trabajos: [], turnos: [] };
+  const r = rangoMes(mes);
+  const [autos, turnos] = await Promise.all([
+    mes === actual
+      ? supabase.from("autos").select("id, patente, marca, modelo, ordenes_trabajo(id, titulo, mano_obra, estado)").is("fecha_egreso", null)
+      : Promise.resolve({ data: [] }),
+    supabase
+      .from("turnos")
+      .select("id, fecha_hora, patente, cliente_nombre, descripcion, monto_estimado")
+      .eq("estado", "pendiente")
+      .gte("fecha_hora", r.desdeISO)
+      .lt("fecha_hora", r.hastaISO)
+      .order("fecha_hora", { ascending: true }),
+  ]);
+  if (autos.error) throw autos.error;
+  if (turnos.error) throw turnos.error;
+  return {
+    trabajos: autos.data.flatMap((a) =>
+      (a.ordenes_trabajo || []).map((o) => ({
+        id: o.id,
+        autoId: a.id,
+        patente: a.patente,
+        titulo: o.titulo,
+        terminado: o.estado === "terminada",
+        manoObra: Number(o.mano_obra || 0),
+      }))
+    ),
+    turnos: turnos.data.map((t) => ({ ...t, monto: Number(t.monto_estimado || 0) })),
+  };
 }
 
 export async function traerCierres() {
@@ -186,6 +242,11 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
           auto,
         }));
       const asignados = (a.gastos || []).filter((g) => g.tipo === "asignado");
+      // Repuestos que se cobran de cada trabajo (los que no tienen trabajo van
+      // en un renglón aparte del detalle de Facturado).
+      const idsOt = new Set(trabajos.map((t) => t.id));
+      for (const t of trabajos) t.repCobrados = repuestosCobrados(asignados.filter((g) => g.ot_id === t.id));
+      const repSueltos = repuestosCobrados(asignados.filter((g) => !idsOt.has(g.ot_id)));
       const manoObra = suma(trabajos, (t) => t.manoObra);
       const repCobrados = repuestosCobrados(asignados);
       return {
@@ -196,7 +257,12 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
         manoObra,
         repCobrados,
         repAbsorbidos: repuestosAbsorbidos(asignados),
+        repSueltos,
+        // Repuestos que absorbe el taller (van en el detalle de Gastos del mes).
+        absorbidos: asignados.filter((g) => !g.cobrar_al_cliente && montoDelTaller(g) > 0),
         horasMs: suma(trabajos, (t) => t.horasMs),
+        // Estadía: de que entró hasta que se entregó (etapa 13).
+        estadiaMs: a.fecha_ingreso ? new Date(a.fecha_egreso) - new Date(a.fecha_ingreso) : 0,
         total: manoObra + repCobrados,
       };
     })
@@ -236,11 +302,21 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
     ? suma(gastos.flatMap((g) => g.gasto_pagos || []).filter((p) => p.caja_id === cajaTitusId), (p) => p.monto)
     : 0;
 
+  // Detalle de "Gastos del mes": generales del mes + repuestos absorbidos de
+  // los autos entregados (los que suman al número).
+  const detalleGastos = [
+    ...generales.map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, auto: null, pagos: g.gasto_pagos || [], monto: Number(g.total || 0) })),
+    ...autos.flatMap((a) =>
+      a.absorbidos.map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, auto: a, pagos: g.gasto_pagos || [], monto: montoDelTaller(g) }))
+    ),
+  ].sort((x, y) => (y.fecha || "").localeCompare(x.fecha || ""));
+
   return {
     mes,
     autos,
     trabajos,
     gastos,
+    detalleGastos,
     numeros: {
       cantAutos: autos.length,
       cantTrabajos: trabajos.length,
@@ -249,9 +325,10 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
       repAbsorbidos,
       generales: totalGenerales,
       facturado: manoObra + repCobrados,
-      gastosTotal: repCobrados + repAbsorbidos + totalGenerales,
+      gastosTotal: repAbsorbidos + totalGenerales,
       ganancia: manoObra - repAbsorbidos - totalGenerales,
       horasMs: suma(autos, (a) => a.horasMs),
+      estadiaPromedioMs: autos.length ? suma(autos, (a) => a.estadiaMs) / autos.length : 0,
       titusPuso,
     },
     porTipo: [...tipos.values()].sort((x, y) => y.manoObra - x.manoObra),
@@ -336,9 +413,9 @@ export function alertasAcuerdo(filas, mes) {
   if (i >= MESES_PRUEBA - 1) {
     const ult = filas.slice(MESES_PRUEBA - 3, MESES_PRUEBA);
     const promedio = ult.reduce((acc, x) => acc + x.ganancia, 0) / ult.length;
-    if (promedio < PUNTO_EQUILIBRIO) {
+    if (promedio < PROMEDIO_MINIMO_PRUEBA) {
       alertas.push(
-        `Al cumplir el mes ${MESES_PRUEBA}, el promedio de los últimos 3 meses fue ${fmtPlata(promedio)} (menos de ${fmtPlata(PUNTO_EQUILIBRIO)}).`
+        `Al cumplir el mes ${MESES_PRUEBA}, el promedio de los últimos 3 meses fue ${fmtPlata(promedio)} (menos de ${fmtPlata(PROMEDIO_MINIMO_PRUEBA)}).`
       );
     }
   }

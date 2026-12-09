@@ -1,7 +1,11 @@
+import { useState } from "react";
 import { COLORS, F } from "../../styles";
+import { nombreEnCatalogo, useCatalogo } from "../../lib/catalogos";
 import { textoArqueo } from "../../lib/cajas";
 import { fmtFechaCorta } from "../../lib/gastos";
+import { fmtDias, fmtEstadiaCorta } from "../../lib/tiempo";
 import {
+  equilibrios,
   esCajaTitus,
   fmtHoras,
   fmtPlata,
@@ -12,11 +16,12 @@ import {
   nombreTipo,
   numeroMesPrueba,
   porHora,
-  PUNTO_EQUILIBRIO,
 } from "../../lib/finanzas";
 import { Barra, Card, Fila, Tabla, Tarjeta } from "./Piezas";
 
 const verde = COLORS.green;
+// Timestamp → "dd/mm" en hora argentina (UTC-3).
+const fechaAR = (ts) => fmtFechaCorta(new Date(new Date(ts).getTime() - 3 * 3600000).toISOString());
 const rojo = COLORS.danger;
 
 // Reparto entre socios del mes (también se usa en Socios).
@@ -72,7 +77,7 @@ export function CajasResumen({ cajas, numeros, porCobrar, onVer }) {
   const totalPorCobrar = porCobrar.reduce((acc, a) => acc + a.falta, 0);
   return (
     <Card titulo="Cajas" accion={<button type="button" style={F.btnChico} onClick={onVer}>Ver cajas</button>}>
-      {cajas.map((c) =>
+      {cajas.filter((c) => !["cliente", "a_pagar"].includes(c.tipo)).map((c) =>
         esCajaTitus(c) ? (
           <Fila key={c.id} texto={c.nombre} sub="No es plata del taller" valor={`Titus puso este mes ${fmtPlata(numeros.titusPuso)}`} />
         ) : (
@@ -88,41 +93,157 @@ export function CajasResumen({ cajas, numeros, porCobrar, onVer }) {
   );
 }
 
-export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas, cajas, porCobrar, onAbrirAuto, irA }) {
-  const pctEquilibrio = (numeros.ganancia / PUNTO_EQUILIBRIO) * 100;
-  const faltaEquilibrio = Math.max(0, PUNTO_EQUILIBRIO - numeros.ganancia);
+// Una barra de equilibrio: % de la meta cubierto por la mano de obra del mes.
+function Equilibrio({ titulo, detalle, e }) {
+  const ok = e.pct >= 100;
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+        <span style={{ ...F.filaTexto, fontWeight: 800 }}>
+          {titulo} <span style={{ color: COLORS.textFaint, fontWeight: 600, fontSize: 11.5 }}>{detalle}</span>
+        </span>
+        <span style={{ ...F.num, fontSize: 18, color: ok ? verde : COLORS.text }}>{Math.max(0, Math.round(e.pct))}%</span>
+      </div>
+      <Barra pct={e.pct} color={ok ? verde : COLORS.accent} />
+      <p style={{ ...F.tarjetaSub, fontSize: 11.5, marginTop: 4 }}>
+        {ok ? `Cubierto (meta ${fmtPlata(e.meta)})` : `Faltan ${fmtPlata(e.falta)} de mano de obra (meta ${fmtPlata(e.meta)})`}
+      </p>
+    </div>
+  );
+}
+
+// Detalle que se despliega al tocar una tarjeta del Resumen (etapa 13).
+function DetalleFacturado({ res, onAbrirAuto }) {
+  const filas = res.autos.flatMap((a) => [
+    ...a.trabajos.map((t) => ({ id: t.id, a, titulo: t.titulo, tipo: nombreTipo(t.tipoId), manoObra: t.manoObra, rep: t.repCobrados })),
+    ...(a.repSueltos > 0 ? [{ id: `s-${a.id}`, a, titulo: "Repuestos sin trabajo", tipo: "-", manoObra: 0, rep: a.repSueltos }] : []),
+  ]);
+  return (
+    <Card titulo={`Facturado: ${res.numeros.cantTrabajos} trabajos`}>
+      <Tabla
+        minWidth={760}
+        conTotal
+        vacio="Todavía no se entregó ningún auto este mes."
+        filas={filas}
+        onFila={(f) => onAbrirAuto?.(f.a.id)}
+        columnas={[
+          { titulo: "Entrega", render: (f) => fechaAR(f.a.fecha_egreso), total: "Total" },
+          { titulo: "Patente", render: (f) => <b>{f.a.patente?.toUpperCase()}</b> },
+          { titulo: "Trabajo", render: (f) => f.titulo },
+          { titulo: "Tipo", render: (f) => f.tipo },
+          { titulo: "Mano de obra", derecha: true, render: (f) => fmtPlata(f.manoObra), total: fmtPlata(res.numeros.manoObra) },
+          { titulo: "Repuestos", derecha: true, render: (f) => fmtPlata(f.rep), total: fmtPlata(res.numeros.repCobrados) },
+          { titulo: "Total", derecha: true, render: (f) => fmtPlata(f.manoObra + f.rep), total: fmtPlata(res.numeros.facturado) },
+        ]}
+      />
+    </Card>
+  );
+}
+
+function DetalleGastos({ res }) {
+  useCatalogo("cajas");
+  const cajasDe = (g) => [...new Set(g.pagos.map((p) => nombreEnCatalogo("cajas", p.caja_id)).filter(Boolean))].join(" + ") || "-";
+  return (
+    <Card titulo={`Gastos del mes (${res.detalleGastos.length})`}>
+      <Tabla
+        minWidth={640}
+        conTotal
+        vacio="No hay gastos este mes."
+        filas={res.detalleGastos}
+        columnas={[
+          { titulo: "Fecha", render: (g) => fmtFechaCorta(g.fecha), total: "Total" },
+          { titulo: "Concepto", render: (g) => g.concepto },
+          { titulo: "Auto", render: (g) => (g.auto ? `${g.auto.patente?.toUpperCase()} · absorbe taller` : "General") },
+          { titulo: "Caja", render: cajasDe },
+          { titulo: "Monto", derecha: true, render: (g) => fmtPlata(g.monto), total: fmtPlata(res.numeros.gastosTotal) },
+        ]}
+      />
+    </Card>
+  );
+}
+
+function DetalleEsperado({ numeros, esperado, total, onAbrirAuto }) {
+  const filas = [
+    { id: "fact", texto: "Facturado (autos entregados)", sub: `${numeros.cantAutos} autos`, monto: numeros.facturado },
+    ...esperado.trabajos.map((t) => ({
+      id: t.id,
+      autoId: t.autoId,
+      texto: `${t.patente?.toUpperCase()} · ${t.titulo}`,
+      sub: t.terminado ? "En el taller · terminado, sin cobrar" : "En el taller · sin terminar",
+      monto: t.manoObra,
+    })),
+    ...esperado.turnos.map((t) => ({
+      id: t.id,
+      texto: `Turno ${fechaAR(t.fecha_hora)} · ${t.patente || t.cliente_nombre || "sin patente"}`,
+      sub: t.monto > 0 ? t.descripcion || "Turno" : `${t.descripcion || "Turno"} · sin monto estimado`,
+      monto: t.monto,
+    })),
+  ];
+  return (
+    <Card titulo="Esperado del mes" accion={<span style={F.num}>{fmtPlata(total)}</span>}>
+      {filas.map((f) => (
+        <Fila key={f.id} texto={f.texto} sub={f.sub} valor={fmtPlata(f.monto)} onClick={f.autoId ? () => onAbrirAuto?.(f.autoId) : undefined} />
+      ))}
+    </Card>
+  );
+}
+
+export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas, cajas, porCobrar, esperado, onAbrirAuto, irA }) {
+  const eq = equilibrios(numeros);
+  const [abierta, setAbierta] = useState(null); // "facturado" | "gastos" | "esperado"
+  const alternar = (k) => setAbierta((x) => (x === k ? null : k));
+  const esp = esperado || { trabajos: [], turnos: [] };
+  const totalEsperado =
+    numeros.facturado + esp.trabajos.reduce((a, t) => a + t.manoObra, 0) + esp.turnos.reduce((a, t) => a + t.monto, 0);
   const maxTipo = Math.max(1, ...res.porTipo.map((t) => t.manoObra));
   const topGenerales = res.generalesPorConcepto.slice(0, 8);
 
   return (
     <>
-      <div style={F.grilla(compu, 4)}>
+      <div style={F.grilla(compu, 5)}>
         <Tarjeta
           label="Facturado del mes"
           valor={fmtPlata(numeros.facturado)}
-          sub={`${numeros.cantAutos} ${numeros.cantAutos === 1 ? "auto entregado" : "autos entregados"} · ${numeros.cantTrabajos} ${numeros.cantTrabajos === 1 ? "trabajo" : "trabajos"}`}
+          sub={`${numeros.cantTrabajos} ${numeros.cantTrabajos === 1 ? "trabajo" : "trabajos"}`}
+          onClick={() => alternar("facturado")}
+          abierta={abierta === "facturado"}
         />
         <Tarjeta
+          onClick={() => alternar("gastos")}
+          abierta={abierta === "gastos"}
           label="Gastos del mes"
           valor={fmtPlata(numeros.gastosTotal)}
           color={rojo}
-          sub={`Asignados a autos ${fmtPlata(numeros.repCobrados + numeros.repAbsorbidos)} · Generales ${fmtPlata(numeros.generales)}`}
-        />
+          sub={`Generales ${fmtPlata(numeros.generales)} · Absorbe el taller ${fmtPlata(numeros.repAbsorbidos)}`}
+        >
+          <p style={{ ...F.tarjetaSub, fontSize: 11.5, color: COLORS.textFaint, marginTop: 4 }}>
+            Repuestos de clientes {fmtPlata(numeros.repCobrados)}
+          </p>
+        </Tarjeta>
         <Tarjeta
           label="Ganancia neta"
           valor={fmtPlata(numeros.ganancia)}
           color={numeros.ganancia >= 0 ? verde : rojo}
           sub={`${fmtHoras(numeros.horasMs)} trabajadas · mano de obra ${porHora(numeros.manoObra, numeros.horasMs) != null ? `${fmtPlata(porHora(numeros.manoObra, numeros.horasMs))}/h` : "-"}`}
         />
+        <div style={F.card}>
+          <p style={F.tarjetaLabel}>Punto de equilibrio</p>
+          <Equilibrio titulo="Negocio" detalle="gastos + Hayden" e={eq.negocio} />
+          <Equilibrio titulo="Socios" detalle="gastos + Hayden + Titus" e={eq.socios} />
+        </div>
         <Tarjeta
-          label="Punto de equilibrio"
-          valor={`${Math.max(0, Math.round(pctEquilibrio))}%`}
-          color={pctEquilibrio >= 100 ? verde : COLORS.text}
-          sub={faltaEquilibrio > 0 ? `Faltan ${fmtPlata(faltaEquilibrio)} para ${fmtPlata(PUNTO_EQUILIBRIO)}` : `Superado (${fmtPlata(PUNTO_EQUILIBRIO)})`}
-        >
-          <Barra pct={pctEquilibrio} color={pctEquilibrio >= 100 ? verde : COLORS.accent} />
-        </Tarjeta>
+          label="Esperado del mes"
+          valor={fmtPlata(totalEsperado)}
+          sub={`Facturado + ${esp.trabajos.length} en el taller + ${esp.turnos.length} turnos`}
+          onClick={() => alternar("esperado")}
+          abierta={abierta === "esperado"}
+        />
       </div>
+
+      {abierta === "facturado" && <DetalleFacturado res={res} onAbrirAuto={onAbrirAuto} />}
+      {abierta === "gastos" && <DetalleGastos res={res} />}
+      {abierta === "esperado" && <DetalleEsperado numeros={numeros} esperado={esp} total={totalEsperado} onAbrirAuto={onAbrirAuto} />}
+      {abierta && <div style={{ height: 12 }} />}
 
       <div style={F.grilla(compu, 2)}>
         <Reparto mes={mes} fila={fila} alertas={alertas} />
@@ -175,9 +296,12 @@ export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas
         </Card>
       </div>
 
-      <Card titulo="Autos entregados en el mes">
+      <Card
+        titulo="Autos entregados en el mes"
+        accion={res.autos.length > 0 && <span style={F.tarjetaSub}>Estadía promedio del mes {fmtDias(res.numeros.estadiaPromedioMs)}</span>}
+      >
         <Tabla
-          minWidth={760}
+          minWidth={840}
           conTotal
           vacio="Todavía no se entregó ningún auto este mes."
           filas={res.autos}
@@ -186,6 +310,7 @@ export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas
             { titulo: "Entrega", render: (a) => fmtFechaCorta(new Date(new Date(a.fecha_egreso).getTime() - 3 * 3600000).toISOString()), total: "Total" },
             { titulo: "Auto", render: (a) => [a.patente?.toUpperCase(), a.modelo].filter(Boolean).join(" · ") },
             { titulo: "Trabajos", render: (a) => a.resumen },
+            { titulo: "Estadía", derecha: true, render: (a) => fmtEstadiaCorta(a.estadiaMs) },
             { titulo: "Horas", derecha: true, render: (a) => fmtHoras(a.horasMs), total: fmtHoras(res.numeros.horasMs) },
             { titulo: "Mano de obra", derecha: true, render: (a) => fmtPlata(a.manoObra), total: fmtPlata(res.numeros.manoObra) },
             { titulo: "Repuestos", derecha: true, render: (a) => fmtPlata(a.repCobrados), total: fmtPlata(res.numeros.repCobrados) },

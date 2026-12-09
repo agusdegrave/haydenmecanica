@@ -17,10 +17,18 @@ export function Card({ titulo, accion, children, style }) {
 }
 
 // Tarjeta de un número grande (Resumen).
-export function Tarjeta({ label, valor, color, sub, children }) {
+// Con onClick se despliega su detalle (abierta = marcada en naranja).
+export function Tarjeta({ label, valor, color, sub, children, onClick, abierta }) {
   return (
-    <div style={F.card}>
-      <p style={F.tarjetaLabel}>{label}</p>
+    <div
+      style={{ ...F.card, cursor: onClick ? "pointer" : "default", ...(abierta ? { border: "1px solid #F97316" } : null) }}
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+    >
+      <p style={F.tarjetaLabel}>
+        {label}
+        {onClick && <span style={{ float: "right", color: abierta ? "#F97316" : undefined }}>{abierta ? "▴" : "▾"}</span>}
+      </p>
       <p style={F.tarjetaValor(color)}>{valor}</p>
       {sub && <p style={F.tarjetaSub}>{sub}</p>}
       {children}

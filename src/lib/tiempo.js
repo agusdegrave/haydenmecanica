@@ -127,3 +127,21 @@ export function fmtFechaHoraLarga(fechaISO) {
   const p = (n) => String(n).padStart(2, "0");
   return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
+
+// Estadía corta: "3 d 4 h", "5 h 20 m", "40 m" (etapa 13).
+export function fmtEstadiaCorta(ms) {
+  if (!ms || ms < 0) ms = 0;
+  const totalMin = Math.floor(ms / 60000);
+  const dias = Math.floor(totalMin / 1440);
+  const horas = Math.floor((totalMin % 1440) / 60);
+  const min = totalMin % 60;
+  if (dias > 0) return `${dias} d ${horas} h`;
+  if (horas > 0) return `${horas} h ${min} m`;
+  return `${min} m`;
+}
+
+// "2,5 días" (promedio de estadía).
+export function fmtDias(ms) {
+  const d = (ms || 0) / 86_400_000;
+  return `${String(Math.round(d * 10) / 10).replace(".", ",")} ${Math.round(d * 10) / 10 === 1 ? "día" : "días"}`;
+}
