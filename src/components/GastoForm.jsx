@@ -81,7 +81,13 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
   const trabajosDelAuto = autoElegido?.ordenes_trabajo || [];
 
   // La primera fila de pago arranca en la primera caja (Efectivo).
-  const cajaDe = (p, i) => p.caja_id || (i === 0 && cajas?.[0]?.id) || null;
+  // "Pagó el cliente" solo tiene sentido en un repuesto (gasto asignado).
+  const cajasVisibles = (cajas || []).filter((c) => tipo === "asignado" || c.tipo !== "cliente");
+  const cajaNormal = cajasVisibles.find((c) => (c.tipo || "normal") === "normal") || cajasVisibles[0];
+  const cajaDe = (p, i) => p.caja_id || (i === 0 && cajaNormal?.id) || null;
+  const tipoCajaDe = (p, i) => (cajas || []).find((c) => c.id === cajaDe(p, i))?.tipo || "normal";
+  const usaAPagar = pagos.some((p, i) => p.monto > 0 && tipoCajaDe(p, i) === "a_pagar");
+  const usaCliente = pagos.some((p, i) => p.monto > 0 && tipoCajaDe(p, i) === "cliente");
   const total = pagos.reduce((acc, p) => acc + Number(p.monto || 0), 0);
   const sugerencias = conceptoEnfocado ? sugerirConceptos(conceptosUsados, tipo, concepto) : [];
 
@@ -292,7 +298,7 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
             disabled={cajas === null}
           >
             {!cajaDe(p, i) && <option value="">{cajas === null ? "Cargando..." : "Caja..."}</option>}
-            {(cajas || []).map((c) => (
+            {cajasVisibles.map((c) => (
               <option key={c.id} value={c.id}>{c.nombre}</option>
             ))}
           </select>
@@ -345,6 +351,29 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
             ✕
           </button>
         </div>
+      )}
+
+      {usaCliente && (
+        <p style={{ ...S.rowMeta, whiteSpace: "normal", color: COLORS.green, marginBottom: 8 }}>
+          Lo pagó el cliente: no mueve plata del taller y no se le suma al total a cobrar.
+        </p>
+      )}
+      {usaAPagar && (
+        <p style={{ ...S.rowMeta, whiteSpace: "normal", color: COLORS.amber, marginBottom: 8 }}>
+          A pagar: queda como deuda con el proveedor (Caja › Debemos).
+        </p>
+      )}
+      {usaAPagar && tipo === "general" && (
+        <SelectorCatalogo
+          catalogo="proveedores"
+          label="Proveedor"
+          value={proveedorId}
+          onChange={setProveedorId}
+          opcional
+          vacioLabel="Sin proveedor"
+          textoNuevo="+ Nuevo proveedor"
+          placeholderNuevo="Ej: Repuestos Norte"
+        />
       )}
 
       <div style={{ ...S.totalRow, marginBottom: 16 }}>

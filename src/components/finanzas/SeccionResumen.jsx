@@ -72,7 +72,7 @@ export function CajasResumen({ cajas, numeros, porCobrar, onVer }) {
   const totalPorCobrar = porCobrar.reduce((acc, a) => acc + a.falta, 0);
   return (
     <Card titulo="Cajas" accion={<button type="button" style={F.btnChico} onClick={onVer}>Ver cajas</button>}>
-      {cajas.map((c) =>
+      {cajas.filter((c) => !["cliente", "a_pagar"].includes(c.tipo)).map((c) =>
         esCajaTitus(c) ? (
           <Fila key={c.id} texto={c.nombre} sub="No es plata del taller" valor={`Titus puso este mes ${fmtPlata(numeros.titusPuso)}`} />
         ) : (
@@ -106,8 +106,12 @@ export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas
           label="Gastos del mes"
           valor={fmtPlata(numeros.gastosTotal)}
           color={rojo}
-          sub={`Asignados a autos ${fmtPlata(numeros.repCobrados + numeros.repAbsorbidos)} · Generales ${fmtPlata(numeros.generales)}`}
-        />
+          sub={`Generales ${fmtPlata(numeros.generales)} · Absorbe el taller ${fmtPlata(numeros.repAbsorbidos)}`}
+        >
+          <p style={{ ...F.tarjetaSub, fontSize: 11.5, color: COLORS.textFaint, marginTop: 4 }}>
+            Repuestos de clientes {fmtPlata(numeros.repCobrados)}
+          </p>
+        </Tarjeta>
         <Tarjeta
           label="Ganancia neta"
           valor={fmtPlata(numeros.ganancia)}

@@ -12,8 +12,10 @@ import { nombreEnCatalogo } from "./catalogos";
 //   cobran. Los repuestos que se cobran van al costo: no son ganancia.
 // - Ganancia neta = mano de obra de los autos entregados − sus repuestos
 //   absorbidos − gastos generales con fecha del mes.
-// - Gastos del mes = repuestos (cobrados y absorbidos) de los autos entregados
-//   + gastos generales. Así Facturado − Gastos = Ganancia neta.
+// - Gastos del mes = gastos generales + repuestos que absorbe el taller (de
+//   los autos entregados). Los repuestos que se le cobran al cliente NO van
+//   (entran y salen igual): se muestran aparte como "Repuestos de clientes".
+//   Lo que pagó el cliente directo (caja "Pagó el cliente") no cuenta en nada.
 // - Horas = tiempo neto del cronómetro (ot_eventos).
 
 export const INICIO_PRUEBA = "2026-12"; // primer mes del acuerdo de sociedad
@@ -115,13 +117,13 @@ export function nombreTipo(tipoId) {
   return nombreEnCatalogo("tipos_trabajo", tipoId) || "Otro tipo";
 }
 
-export const esCajaTitus = (caja) => caja?.nombre?.trim().toLowerCase() === "titus";
+export const esCajaTitus = (caja) => caja?.tipo === "titus" || (!caja?.tipo && caja?.nombre?.trim().toLowerCase() === "titus");
 
 // ── Datos ───────────────────────────────────────────────────────────────────
 const SELECT_AUTO_FIN =
   "id, patente, marca, modelo, fecha_egreso, " +
   "ordenes_trabajo(id, titulo, mano_obra, tipo_trabajo_id, horas_estimadas, created_at, ot_eventos(tipo, created_at)), " +
-  "gastos(id, tipo, total, cobrar_al_cliente)";
+  "gastos(id, tipo, total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo)))";
 
 // Todo lo de los meses desde..hasta (inclusive) en 2 consultas: autos
 // entregados (con trabajos, eventos y repuestos) y gastos con fecha en el rango.
@@ -249,7 +251,7 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
       repAbsorbidos,
       generales: totalGenerales,
       facturado: manoObra + repCobrados,
-      gastosTotal: repCobrados + repAbsorbidos + totalGenerales,
+      gastosTotal: repAbsorbidos + totalGenerales,
       ganancia: manoObra - repAbsorbidos - totalGenerales,
       horasMs: suma(autos, (a) => a.horasMs),
       titusPuso,

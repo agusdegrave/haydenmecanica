@@ -237,7 +237,8 @@ function CajaCard({ caja, titusPuso, onArqueo }) {
 // saldo inicial y alta de cajas nuevas.
 export default function SeccionCajas({ compu, cajas, numeros, onCambio }) {
   const [modal, setModal] = useState(null); // { tipo, caja? }
-  const delTaller = cajas.filter((c) => !esCajaTitus(c));
+  const delTaller = cajas.filter((c) => (c.tipo || "normal") === "normal" && !esCajaTitus(c));
+  const visibles = cajas.filter((c) => !["cliente", "a_pagar"].includes(c.tipo));
   const cerrar = () => setModal(null);
   const listo = () => {
     setModal(null);
@@ -256,7 +257,7 @@ export default function SeccionCajas({ compu, cajas, numeros, onCambio }) {
       </Card>
       <div style={{ height: 12 }} />
       <div style={F.grilla(compu, 3)}>
-        {cajas.map((c) => (
+        {visibles.map((c) => (
           <CajaCard key={c.id} caja={c} titusPuso={numeros.titusPuso} onArqueo={() => setModal({ tipo: "arqueo", caja: c })} />
         ))}
       </div>

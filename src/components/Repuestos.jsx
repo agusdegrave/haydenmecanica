@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { S, COLORS } from "../styles";
-import { fmtMoney, repuestosAbsorbidos, repuestosCobrados } from "../lib/dinero";
+import { fmtMoney, montoDelTaller, pagadoPorCliente, repuestosAbsorbidos, repuestosCobrados } from "../lib/dinero";
 import { fmtFechaCorta } from "../lib/gastos";
 import Lightbox from "./Lightbox";
 
@@ -28,7 +28,10 @@ export default function Repuestos({ gastos, preset, onCambio, soloLectura = fals
 
       {gastos.length === 0 && <p style={S.rowMeta}>Todavía no hay repuestos cargados.</p>}
 
-      {gastos.map((g) => (
+      {gastos.map((g) => {
+        const delCliente = pagadoPorCliente(g);
+        const todoDelCliente = delCliente > 0 && montoDelTaller(g) <= 0;
+        return (
         <div key={g.id} style={S.checkpointRow}>
           <button
             type="button"
@@ -36,8 +39,12 @@ export default function Repuestos({ gastos, preset, onCambio, soloLectura = fals
             onClick={() => !soloLectura && setModal(g)}
           >
             <p style={{ ...S.rowTitle, margin: 0 }}>{g.concepto}</p>
-            <p style={{ ...S.rowMeta, margin: "2px 0 0", color: g.cobrar_al_cliente ? COLORS.textFaint : COLORS.amber }}>
-              {[fmtFechaCorta(g.fecha), g.proveedores?.nombre, g.cobrar_al_cliente ? null : "Absorbe taller"]
+            <p style={{ ...S.rowMeta, margin: "2px 0 0", color: delCliente > 0 ? COLORS.green : g.cobrar_al_cliente ? COLORS.textFaint : COLORS.amber }}>
+              {[
+                fmtFechaCorta(g.fecha),
+                g.proveedores?.nombre,
+                todoDelCliente ? "Lo pagó el cliente" : delCliente > 0 ? `El cliente pagó ${fmtMoney(delCliente)}` : g.cobrar_al_cliente ? null : "Absorbe taller",
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -47,7 +54,8 @@ export default function Repuestos({ gastos, preset, onCambio, soloLectura = fals
             <button style={S.ticketBtn} onClick={() => setComprobante(g.comprobante_url)}>🧾</button>
           )}
         </div>
-      ))}
+        );
+      })}
 
       {gastos.length > 0 && (
         <>

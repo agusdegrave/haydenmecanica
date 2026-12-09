@@ -7,7 +7,7 @@ import { supabase } from "./supabaseClient";
 
 export const CATALOGOS = {
   tipos_trabajo: { tabla: "tipos_trabajo", activo: "activo" },
-  cajas: { tabla: "cajas", activo: "activa" },
+  cajas: { tabla: "cajas", activo: "activa", campos: "id, nombre, tipo" },
   proveedores: { tabla: "proveedores", activo: "activo" },
 };
 
@@ -22,10 +22,10 @@ function avisar(clave) {
 export function cargarCatalogo(clave) {
   if (cache.has(clave)) return Promise.resolve(cache.get(clave));
   if (pedidos.has(clave)) return pedidos.get(clave);
-  const { tabla, activo } = CATALOGOS[clave];
+  const { tabla, activo, campos = "id, nombre" } = CATALOGOS[clave];
   const p = supabase
     .from(tabla)
-    .select("id, nombre")
+    .select(campos)
     .eq(activo, true)
     .order("created_at", { ascending: true })
     .then(({ data, error }) => {
@@ -46,12 +46,18 @@ export async function agregarACatalogo(clave, nombre) {
   const lista = await cargarCatalogo(clave);
   const existente = lista.find((x) => x.nombre.trim().toLowerCase() === limpio.toLowerCase());
   if (existente) return existente;
-  const { tabla } = CATALOGOS[clave];
-  const { data, error } = await supabase.from(tabla).insert({ nombre: limpio }).select("id, nombre").single();
+  const { tabla, campos = "id, nombre" } = CATALOGOS[clave];
+  const { data, error } = await supabase.from(tabla).insert({ nombre: limpio }).select(campos).single();
   if (error) throw error.code === "23505" ? new Error("Ya existe uno con ese nombre.") : error;
   cache.set(clave, [...(cache.get(clave) || []), data]);
   avisar(clave);
   return data;
+}
+
+// Cajas especiales (etapa 13): "titus", "cliente" (Pagó el cliente) y
+// "a_pagar" (cuenta corriente con el proveedor). Las demás son "normal".
+export function tipoDeCaja(id) {
+  return (cache.get("cajas") || []).find((x) => x.id === id)?.tipo || "normal";
 }
 
 export function nombreEnCatalogo(clave, id) {
