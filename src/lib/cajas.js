@@ -176,3 +176,25 @@ export async function traerTitusPusoMes(cajaTitusId, mes) {
   if (error) throw error;
   return data.flatMap((g) => g.gasto_pagos).reduce((acc, p) => acc + Number(p.monto || 0), 0);
 }
+
+// ── Cobros editables (pestaña Caja) ────────────────────────────────────────
+export async function traerCobros(limite = 60) {
+  const { data, error } = await supabase
+    .from("cobros")
+    .select("id, fecha, caja_id, monto, nota, created_at, autos(id, patente, marca, modelo), cajas(nombre)")
+    .order("fecha", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(limite);
+  if (error) throw error;
+  return data.map((c) => ({ ...c, monto: Number(c.monto) }));
+}
+
+export async function editarCobro(id, { caja_id, monto, fecha }) {
+  const { error } = await supabase.from("cobros").update({ caja_id, monto, fecha }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function borrarCobro(id) {
+  const { error } = await supabase.from("cobros").delete().eq("id", id);
+  if (error) throw error;
+}
