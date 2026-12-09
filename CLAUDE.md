@@ -32,9 +32,8 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
   - `Taller` — lista de autos con pestañas **En el taller** / **Entregados** (card visual con foto, datos, titular, trabajos, estado general y tiempo en el taller).
   - `FichaAuto` — ficha del auto: card con foto chica (72px, se amplía al tocarla; sin foto, ícono de cámara para agregarla) al lado de los datos, e íconos de editar y compartir arriba a la derecha; fechas, lista de sus OTs, resumen total de plata, recomendaciones, compartir, entregar y eliminar.
   - `DetalleOt` — una OT: cronómetro, rentabilidad, botonera, checkpoints, repuestos (gastos asignados al trabajo), editar/eliminar la OT.
-  - `Gastos` — cargar gasto + últimos gastos (editar / eliminar).
   - `Calendario` (pestaña: mes con ocupación, día con turnos y trabajos hechos), `NuevoTurno` (+ Turno), `Ajustes` (horario del taller, desde el engranaje de En taller). Ver "Turnos (etapa 12)" y "Etapa 13".
-  - `Caja` (pestaña: saldos, Nos deben, Debemos; piezas en `src/components/caja/`).
+  - `Caja` (pestaña: cajas, Nos deben, Debemos, y también donde se cargan los gastos; piezas en `src/components/caja/`). Ya no hay pestaña Gastos.
   - `Finanzas` — selector de mes y 4 secciones (Resumen, Trabajos, Gastos, Socios); piezas en `src/components/finanzas/`. Ver sección "Finanzas (etapa 11)".
   - `NuevoAuto` (ingreso en este orden: 1) cliente, 2) trabajos con sus montos, 3) auto + **foto del frente obligatoria**; sin foto no deja guardar), `EditarAuto`, `VistaCliente`, `Login`.
   - `Peritaje` — peritaje de entrada en 3 pantallas (se carga aparte, con `lazy`, porque trae el generador de PDF).
@@ -86,10 +85,10 @@ Para qué: (A) dejar registrado cómo entró el auto, **firmado por el dueño**,
 
 ## Gastos y repuestos (etapa 10)
 
-- Pestañas de abajo (`TabBar`, íconos SVG de línea fina): En taller / Calendario / Gastos / Caja / Finanzas. Cambiar de pestaña no suma pasos al historial. En la compu (>= 900px, `useEsCompu`) el mismo menú va arriba (`<TabBar arriba>`) y la variable CSS `--tabbar-h` pasa a 0 para que el botón fijo de abajo no deje el hueco.
+- Pestañas de abajo (`TabBar`, íconos SVG de línea fina): En taller / Calendario / Caja / Finanzas (la pestaña Gastos se sacó: los gastos se cargan en Caja › "Nuevo movimiento"). Cambiar de pestaña no suma pasos al historial. En la compu (>= 900px, `useEsCompu`) el mismo menú va arriba (`<TabBar arriba>`) y la variable CSS `--tabbar-h` pasa a 0 para que el botón fijo de abajo no deje el hueco.
 - `gastos` (fecha, `tipo` general|asignado, concepto, `auto_id`, `ot_id`, `proveedor_id`, `cobrar_al_cliente`, `es_herramienta`, `total`, `comprobante_url`) + `gasto_pagos` (una o más cajas con su monto). El total es la suma de los pagos. **Se guarda siempre con la función `guardar_gasto`** (gasto + pagos juntos, alta o edición). Comprobantes en el bucket público `comprobantes`, nombre único por foto.
 - **Los repuestos de un auto SON sus gastos asignados.** Se le cobran al cliente al costo (`cobrar_al_cliente`) o los absorbe el taller. Total a cobrar del auto = mano de obra de sus trabajos + gastos asignados que se cobran (también los que no tienen trabajo). Ganancia de un trabajo = mano de obra − repuestos que absorbe el taller.
-- Formulario único: `GastoForm` (pestaña Gastos, editar, y "+ Agregar repuesto" en la ficha y en el trabajo con `preset` asignado). Si se borra un auto o un trabajo, sus gastos quedan (auto_id / ot_id pasan a null) para las finanzas.
+- Formulario único: `GastoForm` (Caja › "Nuevo movimiento", editar desde Caja › Movimientos, y "+ Agregar repuesto" en la ficha y en el trabajo con `preset` asignado). Si se borra un auto o un trabajo, sus gastos quedan (auto_id / ot_id pasan a null) para las finanzas.
 - Link del cliente: ve cada repuesto que se le cobra (concepto y monto) y el total. Nunca proveedores, repuestos absorbidos ni comprobantes.
 
 ## Finanzas (etapa 11)
@@ -154,9 +153,11 @@ SQL: `supabase/etapa14.sql`. Pantalla `src/screens/Caja.jsx`; piezas en `src/com
 - `grupos_caja` (nombre, orden; precargada Disponible y Diferidos) + `cajas.grupo_id` / `cajas.orden`. Grupos: crear, renombrar, subir/bajar y borrar (solo vacíos; la base lo impide con `on delete restrict`).
 - Cada caja es una tarjeta (nombre + saldo grande, negativo en rojo), en grilla de 7 por fila en la compu y 2 en el celular; cada grupo con su título y su total. "Pagó el cliente" no se muestra. Cajas sin grupo (p. ej. creadas desde un gasto) se ven en el primer grupo.
 - Diferidos: "Nos deben (clientes)" (tarjeta calculada, punteada, no se arrastra; tocarla baja a la lista), "A pagar (cuenta corriente)" (muestra −lo que debemos a proveedores) y Titus (saldo de su caja: cobros que entraron a Titus = a favor del taller, se descuentan del alquiler; gastos que pagó Titus = en contra).
-- Arriba: Tenemos (todos los grupos menos Diferidos) · Nos deben · Debemos. Pestañas Caja | Arqueos (globito = arqueos del mes; historial con contado, lo de la app y la diferencia).
+- Arriba: Tenemos (todos los grupos menos Diferidos) · Nos deben · Debemos. En la compu, pestañas Caja | Arqueos (globito = arqueos del mes; historial con contado, lo de la app y la diferencia).
 - Arrastrar: mouse en la compu; en el celular mantener apretado ~0,5 s (si el dedo se mueve antes es scroll). Soltar sobre una tarjeta = queda antes; sobre el grupo = al final. Además "⋯" de cada caja: ver movimientos, arqueo, transferir, renombrar, "Mover a…", archivar o borrar (`cajaUsada`: con movimientos se archiva = `activa` false; sin nada, se borra).
-- Barra: buscador, Movimientos (todas las cajas, filtros por caja, tipo y texto), Transferir, Retiro de socio, Saldo inicial, Nueva caja, Nuevo grupo y "+ Nuevo movimiento manual" (ingreso / egreso suelto = `movimientos_caja` tipo `ajuste` con signo y nota; el del arqueo lleva nota "Arqueo"). En el celular los botones son íconos que se deslizan y el principal va fijo abajo.
+- Compu: barra con buscador, Movimientos, Transferir, Retiro de socio, Saldo inicial, Nueva caja, "⋯" (Nuevo grupo) y el botón naranja "+ Nuevo movimiento". Celular: sin barra, sin pestañas y sin buscador; todo va en el menú ☰ del encabezado (bottom sheet: Nuevo movimiento, Hacer arqueo (pregunta la caja), Transferir, Retiro de socio, Movimientos, Arqueos con su globito, Saldo inicial, Nueva caja, Nuevo grupo) y debajo de los 3 números van directo las cajas.
+- **"Nuevo movimiento"** (`caja/NuevoMovimiento.jsx`) reemplaza a "Cargar gasto" y a "Nuevo movimiento manual". Arriba se elige qué es: Gasto general / Gasto de un auto (`GastoForm` con `preset.tipo`), Cobro de un auto (los que deben primero con lo que falta, después los del taller; `CobroModal embebido`) u Otro ingreso (`movimientos_caja` tipo `ajuste` positivo con "De qué es"; el ajuste del arqueo lleva nota "Arqueo"). "+ Agregar repuesto" de la ficha sigue abriendo directo el gasto del auto.
+- **Movimientos**: una sola lista de todo lo que entra y sale (cada gasto en un renglón con sus cajas, cobros, pagos a proveedores, transferencias, retiros, saldos iniciales, ajustes), filtros por caja, tipo, auto y texto. Tocar uno: gasto → `GastoModal` (editar / eliminar), cobro → editar / borrar, movimiento de caja → monto, fecha, nota o borrar; pago a proveedor solo borrar (vuelve a la deuda); el ajuste por arqueo no se toca.
 - Debajo: Nos deben (Registrar cobro), Debemos (Pagar) y la lista de cobros editables.
 
 ## Autos que vuelven

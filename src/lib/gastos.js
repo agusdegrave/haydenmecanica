@@ -37,6 +37,13 @@ export async function traerUltimosGastos(limite = 30) {
   return data;
 }
 
+// Un gasto completo (para abrirlo a editar desde Caja › Movimientos).
+export async function traerGasto(id) {
+  const { data, error } = await supabase.from("gastos").select(SELECT_GASTO).eq("id", id).single();
+  if (error) throw error;
+  return data;
+}
+
 // Autos en el taller (no entregados), para elegir a cuál va el gasto.
 export async function traerAutosEnTaller() {
   const { data, error } = await supabase

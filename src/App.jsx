@@ -15,7 +15,6 @@ import { S } from "./styles";
 
 // El peritaje (con el generador de PDF) se descarga recién cuando se abre.
 const Peritaje = lazy(() => import("./screens/Peritaje"));
-const Gastos = lazy(() => import("./screens/Gastos"));
 const Finanzas = lazy(() => import("./screens/Finanzas"));
 const Caja = lazy(() => import("./screens/Caja"));
 const Ajustes = lazy(() => import("./screens/Ajustes"));
@@ -35,7 +34,7 @@ const HOME = { nombre: "taller" };
 
 // Pantallas donde se puede ofrecer "Actualizar": listas y fichas, nunca en
 // el medio de un ingreso, una edición o un peritaje.
-const PANTALLAS_SIN_CARGA = ["taller", "gastos", "caja", "calendario", "finanzas", "ficha", "detalle", "ot"];
+const PANTALLAS_SIN_CARGA = ["taller", "caja", "calendario", "finanzas", "ficha", "detalle", "ot"];
 
 function pushHistory(state) {
   try { window.history.pushState(state, "", window.location.pathname); } catch { /* noop */ }
@@ -260,17 +259,12 @@ function AppInterna() {
 
   // Pestañas principales (con la barra de abajo). Cambiar de pestaña no suma
   // pasos al historial: "Volver" no recorre las pestañas.
-  const pestana = ["gastos", "caja", "calendario", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
+  const pestana = ["caja", "calendario", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
   const cambiarPestana = (nombre) => reemplazarPantalla({ nombre });
   // En la compu el menú va arriba; en el celular, la barra fija de abajo.
   return conAviso(
     <>
       {esCompu && <TabBar arriba actual={pestana} onCambiar={cambiarPestana} />}
-      {pestana === "gastos" && (
-        <Suspense fallback={CARGANDO}>
-          <Gastos />
-        </Suspense>
-      )}
       {pestana === "calendario" && (
         <Suspense fallback={CARGANDO}>
           <Calendario

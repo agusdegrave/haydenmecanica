@@ -29,13 +29,6 @@ const IconoAuto = () => (
   </Icono>
 );
 
-const IconoRecibo = () => (
-  <Icono>
-    <path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z" />
-    <path d="M9 8h6M9 12h6M9 16h3" />
-  </Icono>
-);
-
 const IconoGrafico = () => (
   <Icono>
     <path d="M4 20h16" />
@@ -62,7 +55,6 @@ const IconoCalendario = () => (
 const PESTANAS = [
   { id: "taller", Icono: IconoAuto, label: "En taller" },
   { id: "calendario", Icono: IconoCalendario, label: "Calendario" },
-  { id: "gastos", Icono: IconoRecibo, label: "Gastos" },
   { id: "caja", Icono: IconoCaja, label: "Caja" },
   { id: "finanzas", Icono: IconoGrafico, label: "Finanzas" },
 ];

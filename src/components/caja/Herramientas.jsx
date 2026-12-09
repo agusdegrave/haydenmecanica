@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { S, COLORS } from "../../styles";
 
 // Barra de herramientas de la pestaña Caja (como la de Titus): buscador a la
-// izquierda y los botones a la derecha, con "+ Nuevo movimiento manual" como
-// el principal. En el celular: el buscador arriba y los botones como íconos
+// izquierda y los botones a la derecha, con "+ Nuevo movimiento" (gastos,
+// cobros, otros ingresos) como el principal. En el celular no hay barra: todo
+// va en el menú ☰ del encabezado y las cajas quedan directo debajo de los
 // chicos que se deslizan de costado (el principal va fijo abajo).
 
 const Icono = ({ children }) => (
@@ -194,7 +195,7 @@ export default function Herramientas({
 }) {
   const buscando = buscar.trim() !== "";
   const buscador = (
-    <div style={{ position: "relative", width: compu ? 280 : "100%", flexShrink: 0 }}>
+    <div style={{ position: "relative", width: 280, flexShrink: 0 }}>
       <span style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: COLORS.textFaint, display: "flex" }}>
         <IBuscar />
       </span>
@@ -206,7 +207,7 @@ export default function Herramientas({
           if (e.key === "Escape") onBuscar("");
         }}
         placeholder="Buscar caja…"
-        style={{ ...S.input, height: compu ? 36 : 34, minHeight: 0, padding: "0 30px 0 32px", fontSize: 14 }}
+        style={{ ...S.input, height: 36, minHeight: 0, padding: "0 30px 0 32px", fontSize: 14 }}
       />
       {buscar && (
         <button
@@ -246,17 +247,15 @@ export default function Herramientas({
           onClick={onManual}
           style={{ flexShrink: 0, height: 36, padding: "0 14px", borderRadius: 10, border: "none", background: COLORS.accent, color: "#fff", fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}
         >
-          + Nuevo movimiento manual
+          + Nuevo movimiento
         </button>
         <MenuMas items={[{ texto: "Nuevo grupo", onClick: onNuevoGrupo }]} />
       </div>
     );
   }
 
-  return (
-    // Celular: solo el buscador (las acciones están en el menú ☰ del encabezado).
-    <div style={{ marginBottom: 12 }}>{buscador}</div>
-  );
+  // Celular: nada (las acciones están en el menú ☰ del encabezado).
+  return null;
 }
 
 // ── Celular ────────────────────────────────────────────────────────────────
@@ -299,7 +298,7 @@ const IGrupo = () => (
 );
 
 const OPCIONES_MENU_CAJA = [
-  { id: "manual", texto: "Nuevo movimiento manual", icono: IMas },
+  { id: "nuevo", texto: "Nuevo movimiento", icono: IMas },
   { id: "arqueo", texto: "Hacer arqueo", icono: IArqueo },
   { id: "transferencia", texto: "Transferir", icono: IFlechas },
   { id: "retiro_socio", texto: "Retiro de socio", icono: IPersona },
@@ -332,7 +331,7 @@ export function MenuCajaCelu({ arqueosMes, onElegir, onClose }) {
                 background: "none",
                 border: "none",
                 borderRadius: 10,
-                color: o.id === "manual" ? COLORS.accent : COLORS.text,
+                color: o.id === "nuevo" ? COLORS.accent : COLORS.text,
                 fontSize: 15,
                 fontWeight: 700,
                 textAlign: "left",
@@ -341,7 +340,7 @@ export function MenuCajaCelu({ arqueosMes, onElegir, onClose }) {
                 whiteSpace: "nowrap",
               }}
             >
-              <span style={{ display: "flex", color: o.id === "manual" ? COLORS.accent : COLORS.textDim }}>
+              <span style={{ display: "flex", color: o.id === "nuevo" ? COLORS.accent : COLORS.textDim }}>
                 <I />
               </span>
               <span style={{ flex: 1 }}>{o.texto}</span>

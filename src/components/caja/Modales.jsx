@@ -3,9 +3,12 @@ import { S, COLORS, F } from "../../styles";
 import {
   archivarCaja,
   borrarCaja,
+  borrarMovimiento,
+  borrarPagoProveedor,
   cajaUsada,
   crearCaja,
   crearGrupoCaja,
+  editarMovimiento,
   guardarMovimiento,
   hacerArqueo,
   renombrarCaja,
@@ -57,16 +60,17 @@ const TITULOS = {
   transferencia: "Transferencia entre cajas",
   retiro_socio: "Retiro de socio",
   saldo_inicial: "Saldo inicial",
-  manual: "Nuevo movimiento manual",
+  manual: "Otro ingreso",
 };
 
-// Transferencia, retiro de socio, saldo inicial o movimiento manual (ingreso /
-// egreso suelto = movimientos_caja "ajuste" con signo).
-export function MovimientoModal({ tipo, cajas, origen = null, onClose, onGuardado }) {
+// Transferencia, retiro de socio, saldo inicial u "Otro ingreso" (ingreso
+// suelto = movimientos_caja "ajuste" positivo; los egresos sueltos ahora se
+// cargan como gasto general). embebido: sin su propio Modal (va dentro de
+// "Nuevo movimiento").
+export function MovimientoModal({ tipo, cajas, origen = null, embebido = false, onClose, onGuardado }) {
   const [caja, setCaja] = useState(origen || cajas[0]?.id || "");
   const [destino, setDestino] = useState(cajas.find((c) => c.id !== (origen || cajas[0]?.id))?.id || "");
   const [socio, setSocio] = useState("hayden");
-  const [sentido, setSentido] = useState("egreso");
   const [monto, setMonto] = useState(null);
   const [fecha, setFecha] = useState(hoyISO());
   const [nota, setNota] = useState("");
@@ -83,7 +87,7 @@ export function MovimientoModal({ tipo, cajas, origen = null, onClose, onGuardad
         caja_id: caja,
         caja_destino_id: tipo === "transferencia" ? destino : null,
         socio: tipo === "retiro_socio" ? socio : null,
-        monto: tipo === "manual" && sentido === "egreso" ? -monto : monto,
+        monto,
         fecha,
         nota: nota.trim() || null,
       })
@@ -98,14 +102,8 @@ export function MovimientoModal({ tipo, cajas, origen = null, onClose, onGuardad
     </select>
   );
 
-  return (
-    <Modal title={TITULOS[tipo]} onClose={() => !guardando && onClose()}>
-      {tipo === "manual" && (
-        <div style={{ ...S.opcionesFila(2), marginBottom: 16 }}>
-          <button type="button" style={S.opcion(sentido === "ingreso", COLORS.green)} onClick={() => setSentido("ingreso")}>Ingreso</button>
-          <button type="button" style={S.opcion(sentido === "egreso", COLORS.danger)} onClick={() => setSentido("egreso")}>Egreso</button>
-        </div>
-      )}
+  const contenido = (
+    <>
       <div style={S.field}>
         <label style={S.label}>{tipo === "transferencia" ? "Sale de" : "Caja"}</label>
         {selectCaja(caja, setCaja)}
@@ -132,10 +130,16 @@ export function MovimientoModal({ tipo, cajas, origen = null, onClose, onGuardad
       </div>
       <div style={S.field}>
         <label style={S.label}>{tipo === "manual" ? "De qué es *" : "Nota (opcional)"}</label>
-        <input style={S.input} value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tipo === "manual" ? "Ej: Descontado del alquiler" : ""} />
+        <input style={S.input} value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tipo === "manual" ? "Ej: Venta de chatarra" : ""} />
       </div>
       <Error_ error={error} />
       <Botones onCancelar={onClose} onOk={guardar} textoOk="Guardar" guardando={guardando} />
+    </>
+  );
+  if (embebido) return contenido;
+  return (
+    <Modal title={TITULOS[tipo]} onClose={() => !guardando && onClose()}>
+      {contenido}
     </Modal>
   );
 }
@@ -372,20 +376,31 @@ const FILTROS_TIPO = [
   { id: "transferencia", label: "Transferencias" },
   { id: "retiro_socio", label: "Retiros de socio" },
   { id: "saldo_inicial", label: "Saldos iniciales" },
-  { id: "manual", label: "Movimientos manuales" },
+  { id: "manual", label: "Otros ingresos / egresos" },
   { id: "ajuste", label: "Ajustes por arqueo" },
 ];
 
-// Todos los movimientos (de todas las cajas), con filtros por caja, tipo y texto.
-export function MovimientosModal({ cajas, onClose }) {
+// Todo lo que entra y sale (gastos, cobros, pagos a proveedores,
+// transferencias, retiros, saldos iniciales, ajustes), de todas las cajas, con
+// filtros por caja, tipo, auto y texto. Tocar uno lo abre (onTocar) para
+// editarlo o borrarlo. version: al cambiar, se vuelve a traer la lista.
+export function MovimientosModal({ cajas, version = 0, onTocar, onClose }) {
   const [movs, setMovs] = useState(null);
   const [error, setError] = useState(null);
   const [caja, setCaja] = useState("");
   const [tipo, setTipo] = useState("");
+  const [auto, setAuto] = useState("");
   const [texto, setTexto] = useState("");
   useEffect(() => {
     traerMovimientos({ limite: 300 }).then(setMovs, (err) => setError(err.message));
-  }, []);
+  }, [version]);
+
+  // Autos que aparecen en la lista (para el filtro).
+  const autos = useMemo(() => {
+    const m = new Map();
+    for (const x of movs || []) if (x.auto?.id && !m.has(x.auto.id)) m.set(x.auto.id, x.auto);
+    return [...m.values()].sort((a, b) => (a.patente || "").localeCompare(b.patente || ""));
+  }, [movs]);
 
   const lista = useMemo(() => {
     const nombre = (id) => cajas.find((c) => c.id === id)?.nombre || "Caja archivada";
@@ -396,14 +411,17 @@ export function MovimientosModal({ cajas, onClose }) {
         linea:
           m.tipo === "transferencia"
             ? `${m.texto} ${nombre(m.cajaId)} → ${nombre(m.cajaDestinoId)}`
-            : `${m.texto} · ${nombre(m.cajaId)}`,
+            : m.cajaIds
+              ? `${m.texto}${m.cajaIds.length ? ` · ${m.cajaIds.map(nombre).join(" + ")}` : ""}`
+              : `${m.texto} · ${nombre(m.cajaId)}`,
       }))
-      .filter((m) => !caja || m.cajaId === caja || m.cajaDestinoId === caja)
+      .filter((m) => !caja || m.cajaId === caja || m.cajaDestinoId === caja || m.cajaIds?.includes(caja))
+      .filter((m) => !auto || m.auto?.id === auto)
       .filter((m) => !tipo || (m.clase === "movimiento" ? m.tipo === tipo : m.clase === tipo))
       .filter((m) => !t || m.linea.toLowerCase().includes(t))
       // Una transferencia vista desde la caja filtrada: sale (−) o entra (+).
       .map((m) => (m.tipo === "transferencia" && caja ? { ...m, monto: m.cajaDestinoId === caja ? m.monto : -m.monto } : m));
-  }, [movs, cajas, caja, tipo, texto]);
+  }, [movs, cajas, caja, tipo, auto, texto]);
 
   return (
     <Modal title="Movimientos" onClose={onClose}>
@@ -420,6 +438,14 @@ export function MovimientosModal({ cajas, onClose }) {
           ))}
         </select>
       </div>
+      {autos.length > 0 && (
+        <select style={{ ...S.select, marginBottom: 8 }} value={auto} onChange={(e) => setAuto(e.target.value)}>
+          <option value="">Todos los autos</option>
+          {autos.map((a) => (
+            <option key={a.id} value={a.id}>{[a.patente?.toUpperCase(), a.marca, a.modelo].filter(Boolean).join(" · ")}</option>
+          ))}
+        </select>
+      )}
       <input style={{ ...S.input, marginBottom: 12 }} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar (patente, concepto, nota...)" />
       {error && <p style={{ color: COLORS.danger, fontSize: 13 }}>{error}</p>}
       {!movs && !error && <p style={F.tarjetaSub}>Cargando...</p>}
@@ -430,9 +456,10 @@ export function MovimientosModal({ cajas, onClose }) {
           texto={`${fmtFechaCorta(m.fecha)} · ${m.linea}`}
           valor={m.tipo === "transferencia" && !caja ? fmtPlata(m.monto) : conSigno(m.monto)}
           color={m.tipo === "transferencia" && !caja ? COLORS.textDim : colorMonto(m.monto)}
+          onClick={onTocar ? () => onTocar(m) : undefined}
         />
       ))}
-      {movs && <p style={{ ...F.tarjetaSub, marginTop: 10 }}>Últimos 300 de cada clase.</p>}
+      {movs && <p style={{ ...F.tarjetaSub, marginTop: 10 }}>Últimos 300. Tocá uno para editarlo o borrarlo.</p>}
       <button style={{ ...S.btnSecondary, marginTop: 14 }} onClick={onClose}>Cerrar</button>
     </Modal>
   );
@@ -449,6 +476,81 @@ export function ElegirCajaModal({ titulo, cajas, onElegir, onClose }) {
         </button>
       ))}
       <button style={{ ...S.btnSecondary, marginTop: 4 }} onClick={onClose}>Cancelar</button>
+    </Modal>
+  );
+}
+
+const NOMBRE_MOV = {
+  transferencia: "Transferencia",
+  retiro_socio: "Retiro de socio",
+  saldo_inicial: "Saldo inicial",
+  manual: "Ingreso / egreso",
+};
+
+// Editar o borrar un movimiento de caja (transferencia, retiro, saldo inicial,
+// ingreso / egreso suelto): monto, fecha y nota. Un ajuste por arqueo y un
+// pago a proveedor solo se pueden borrar.
+export function EditarMovimientoModal({ mov, onClose, onGuardado }) {
+  const m = mov.raw;
+  const esProveedor = mov.clase === "proveedor";
+  const soloBorrar = esProveedor || mov.tipo === "ajuste";
+  const [monto, setMonto] = useState(Math.abs(Number(m.monto)));
+  const [fecha, setFecha] = useState(m.fecha);
+  const [nota, setNota] = useState(m.nota || "");
+  const [confirmar, setConfirmar] = useState(false);
+  const { guardando, error, setError, correr } = useGuardar(onGuardado);
+
+  function guardar() {
+    if (!monto || monto <= 0) return setError("Cargá el monto.");
+    if (mov.tipo === "manual" && !nota.trim()) return setError("Escribí de qué es el movimiento.");
+    const signo = Number(m.monto) < 0 ? -1 : 1;
+    correr(() => editarMovimiento(m.id, { monto: signo * monto, fecha, nota: nota.trim() || null }));
+  }
+  const borrar = () => correr(() => (esProveedor ? borrarPagoProveedor(m.id) : borrarMovimiento(m.id)));
+
+  const titulo = esProveedor ? mov.texto : mov.tipo === "ajuste" ? "Ajuste por arqueo" : NOMBRE_MOV[mov.tipo] || "Movimiento";
+  return (
+    <Modal title={titulo} onClose={() => !guardando && onClose()}>
+      {soloBorrar ? (
+        <p style={{ ...S.rowSub, whiteSpace: "normal", marginBottom: 14 }}>
+          {fmtFechaCorta(m.fecha)} · {fmtPlata(Math.abs(Number(m.monto)))}.{" "}
+          {esProveedor ? "Si lo borrás, vuelve a la deuda con el proveedor." : "Se generó al hacer un arqueo: no se edita."}
+        </p>
+      ) : (
+        <>
+          <div style={S.field}>
+            <label style={S.label}>Monto</label>
+            <MontoInput value={monto} onChange={setMonto} placeholder="Monto" />
+          </div>
+          <div style={S.field}>
+            <label style={S.label}>Fecha</label>
+            <input style={S.inputFecha} type="date" value={fecha} onChange={(e) => setFecha(e.target.value || fecha)} />
+          </div>
+          <div style={S.field}>
+            <label style={S.label}>{mov.tipo === "manual" ? "De qué es *" : "Nota (opcional)"}</label>
+            <input style={S.input} value={nota} onChange={(e) => setNota(e.target.value)} />
+          </div>
+        </>
+      )}
+      <Error_ error={error} />
+      {confirmar ? (
+        <>
+          <p style={{ ...S.rowTitle, whiteSpace: "normal", marginBottom: 12 }}>¿Borrar este movimiento? Cambia el saldo de la caja.</p>
+          <Botones onCancelar={() => setConfirmar(false)} onOk={borrar} textoOk="Borrar" guardando={guardando} peligro />
+        </>
+      ) : (
+        <>
+          {!soloBorrar && <Botones onCancelar={onClose} onOk={guardar} textoOk="Guardar" guardando={guardando} />}
+          {!(mov.tipo === "ajuste") && (
+            <button style={{ ...S.btnSecondary, marginTop: 10, color: COLORS.danger }} onClick={() => setConfirmar(true)} disabled={guardando}>
+              Borrar
+            </button>
+          )}
+          {soloBorrar && (
+            <button style={{ ...S.btnSecondary, marginTop: 10 }} onClick={onClose}>Cerrar</button>
+          )}
+        </>
+      )}
     </Modal>
   );
 }

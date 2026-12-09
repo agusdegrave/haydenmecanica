@@ -61,16 +61,21 @@ export async function traerMovimientosCaja(cajaId, limite = 40) {
 
 // Movimientos de una caja o de TODAS (cajaId null). Cada renglón:
 // { id, clase: cobro | gasto | proveedor | movimiento, fecha, creado, texto,
-//   monto (con signo, visto desde la caja), cajaId }. Una transferencia, vista
-// en "todas", es un solo renglón "A → B" (monto sin signo).
+//   monto (con signo, visto desde la caja), cajaId, auto, raw }. Una
+// transferencia, vista en "todas", es un solo renglón "A → B" (monto sin
+// signo). En "todas", cada gasto es UN renglón (su total, con todas sus cajas
+// en cajaIds); en una caja, solo lo que se pagó con ella.
 export async function traerMovimientos({ cajaId = null, limite = 40 } = {}) {
   const porCaja = (q, campo = "caja_id") => (cajaId ? q.eq(campo, cajaId) : q);
   const [cobros, pagos, movs, aProveedores] = await Promise.all([
-    porCaja(supabase.from("cobros").select("id, fecha, monto, caja_id, created_at, autos(patente)"))
+    porCaja(supabase.from("cobros").select("id, fecha, monto, caja_id, nota, created_at, autos(id, patente, marca, modelo), cajas(nombre)"))
       .order("fecha", { ascending: false })
       .limit(limite),
     // Gastos pagados (al menos en parte) con esta caja; solo su pago con ella.
-    porCaja(supabase.from("gastos").select("fecha, concepto, created_at, gasto_pagos!inner(id, monto, caja_id)"), "gasto_pagos.caja_id")
+    (cajaId
+      ? supabase.from("gastos").select("id, fecha, concepto, created_at, gasto_pagos!inner(id, monto, caja_id)").eq("gasto_pagos.caja_id", cajaId)
+      : supabase.from("gastos").select("id, fecha, tipo, concepto, total, cobrar_al_cliente, comprobante_url, created_at, gasto_pagos(id, monto, caja_id), autos(id, patente, marca, modelo)")
+    )
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(limite),
@@ -95,11 +100,28 @@ export async function traerMovimientos({ cajaId = null, limite = 40 } = {}) {
       creado: c.created_at,
       texto: `Cobro${c.autos?.patente ? ` ${c.autos.patente}` : ""}`,
       monto: Number(c.monto),
+      auto: c.autos,
+      raw: { ...c, monto: Number(c.monto) },
     })),
-    ...pagos.data.flatMap((g) =>
-      g.gasto_pagos.filter((p) => !cajaId || p.caja_id === cajaId).map((p) => ({
+    ...(cajaId ? [] : pagos.data).map((g) => ({
+      id: `g-${g.id}`,
+      clase: "gasto",
+      gastoId: g.id,
+      cajaIds: (g.gasto_pagos || []).map((p) => p.caja_id),
+      fecha: g.fecha,
+      creado: g.created_at,
+      texto:
+        g.concepto +
+        (g.tipo === "asignado" ? ` · ${g.autos?.patente || "Auto"}${g.cobrar_al_cliente ? "" : " · Absorbe taller"}` : " · General") +
+        (g.comprobante_url ? " 🧾" : ""),
+      monto: -Number(g.total),
+      auto: g.autos,
+    })),
+    ...(cajaId ? pagos.data : []).flatMap((g) =>
+      g.gasto_pagos.map((p) => ({
         id: `p-${p.id}`,
         clase: "gasto",
+        gastoId: g.id,
         cajaId: p.caja_id,
         fecha: g.fecha,
         creado: g.created_at,
@@ -115,6 +137,7 @@ export async function traerMovimientos({ cajaId = null, limite = 40 } = {}) {
       creado: p.created_at,
       texto: `Pago a ${p.proveedores?.nombre || "proveedor"}`,
       monto: -Number(p.monto),
+      raw: p,
     })),
     ...movs.data.map((m) => {
       const entra = m.tipo === "transferencia" && m.caja_destino_id === cajaId;
@@ -137,6 +160,7 @@ export async function traerMovimientos({ cajaId = null, limite = 40 } = {}) {
         creado: m.created_at,
         texto: textos[m.tipo] + (m.nota && m.nota !== "Arqueo" ? ` · ${m.nota}` : ""),
         monto: signo * Number(m.monto),
+        raw: { ...m, monto: Number(m.monto) },
       };
     }),
   ];
@@ -205,6 +229,23 @@ export async function traerCobros(limite = 60) {
 
 export async function editarCobro(id, { caja_id, monto, fecha }) {
   const { error } = await supabase.from("cobros").update({ caja_id, monto, fecha }).eq("id", id);
+  if (error) throw error;
+}
+
+// Editar / borrar un movimiento de caja (transferencia, retiro, saldo inicial,
+// ingreso o egreso manual). monto con el signo que se guarda.
+export async function editarMovimiento(id, { monto, fecha, nota }) {
+  const { error } = await supabase.from("movimientos_caja").update({ monto, fecha, nota }).eq("id", id);
+  if (error) throw error;
+}
+
+export async function borrarMovimiento(id) {
+  const { error } = await supabase.from("movimientos_caja").delete().eq("id", id);
+  if (error) throw error;
+}
+
+export async function borrarPagoProveedor(id) {
+  const { error } = await supabase.from("pagos_proveedor").delete().eq("id", id);
   if (error) throw error;
 }
 

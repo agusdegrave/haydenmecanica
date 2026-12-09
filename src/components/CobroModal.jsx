@@ -11,7 +11,8 @@ import MontoInput from "./MontoInput";
 // en varias partes: cada vez que se registra, se suma a lo cobrado).
 // falta: lo que queda por cobrar (arranca precargado en la primera fila).
 // intro: texto de arriba (ej.: al entregar el auto). textoCancelar: "Ahora no".
-export default function CobroModal({ autoId, falta, intro, textoCancelar = "Cancelar", onClose, onGuardado }) {
+// embebido: sin su propio Modal (va dentro de Caja › "Nuevo movimiento").
+export default function CobroModal({ autoId, falta, intro, textoCancelar = "Cancelar", embebido = false, onClose, onGuardado }) {
   const [cajas] = useCatalogo("cajas");
   const [filas, setFilas] = useState([{ caja_id: null, monto: falta > 0 ? falta : null }]);
   const [fecha, setFecha] = useState(hoyISO());
@@ -40,8 +41,8 @@ export default function CobroModal({ autoId, falta, intro, textoCancelar = "Canc
     }
   }
 
-  return (
-    <Modal title="Registrar cobro" onClose={() => !guardando && onClose()}>
+  const contenido = (
+    <>
       {intro && <p style={{ ...S.rowSub, whiteSpace: "normal", marginBottom: 12 }}>{intro}</p>}
       {falta > 0 && (
         <p style={{ ...S.rowMeta, marginBottom: 12 }}>Falta cobrar {fmtPlata(falta)}</p>
@@ -107,6 +108,12 @@ export default function CobroModal({ autoId, falta, intro, textoCancelar = "Canc
           {guardando ? "Guardando..." : "Guardar cobro"}
         </button>
       </div>
+    </>
+  );
+  if (embebido) return contenido;
+  return (
+    <Modal title="Registrar cobro" onClose={() => !guardando && onClose()}>
+      {contenido}
     </Modal>
   );
 }

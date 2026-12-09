@@ -20,7 +20,7 @@ import SelectorCatalogo from "./SelectorCatalogo";
 const PAGO_VACIO = { caja_id: null, monto: null };
 
 // Formulario "Cargar gasto". Sirve para:
-//  - la pestaña Gastos (alta, en la pantalla),
+//  - Caja › "Nuevo movimiento" (Gasto general / Gasto de un auto; preset = el tipo),
 //  - editar un gasto (inicial = el gasto, con su botón Eliminar),
 //  - "+ Agregar repuesto" en la ficha o en un trabajo (preset = asignado al
 //    auto, y al trabajo si viene de ahí).

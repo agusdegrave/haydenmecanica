@@ -4,6 +4,8 @@ import Header from "../components/Header";
 import Modal from "../components/Modal";
 import MontoInput from "../components/MontoInput";
 import CobroModal from "../components/CobroModal";
+import GastoModal from "../components/GastoModal";
+import NuevoMovimientoModal from "../components/caja/NuevoMovimiento";
 import GruposCajas from "../components/caja/GruposCajas";
 import Herramientas, { BotonMenuCaja, MenuCajaCelu, PestanasCaja } from "../components/caja/Herramientas";
 import Arqueos, { ArqueosLista } from "../components/caja/Arqueos";
@@ -11,6 +13,7 @@ import {
   ArqueoModal,
   CajaFormModal,
   DetalleCajaModal,
+  EditarMovimientoModal,
   ElegirCajaModal,
   GrupoFormModal,
   MenuCajaModal,
@@ -35,7 +38,7 @@ import {
   traerSaldosCajas,
 } from "../lib/cajas";
 import { esCajaTitus, fmtPlata, mesActual, mesDeTimestamp } from "../lib/finanzas";
-import { fmtFechaCorta, hoyISO } from "../lib/gastos";
+import { fmtFechaCorta, hoyISO, traerGasto } from "../lib/gastos";
 import { fmtFecha } from "../lib/tiempo";
 import { useNow } from "../lib/useNow";
 
@@ -198,6 +201,11 @@ export default function Caja({ onAbrirAuto }) {
   //   "menu" | "caja" | "grupo" | "menuGrupo" | "movimientos", ... }
   const [modal, setModal] = useState(null);
   const [aviso, setAviso] = useState(null);
+  const [exito, setExito] = useState(null);
+  // Editor abierto ENCIMA de la lista de Movimientos (gasto, cobro o
+  // movimiento de caja); al guardar se refresca la lista (version).
+  const [sub, setSub] = useState(null);
+  const [version, setVersion] = useState(0);
   useCatalogo("cajas");
 
   const cargar = useCallback(() => {
@@ -213,6 +221,23 @@ export default function Caja({ onAbrirAuto }) {
   useEffect(() => {
     cargar();
   }, [cargar]);
+
+  const subListo = () => {
+    setSub(null);
+    setVersion((v) => v + 1);
+    cargar();
+  };
+
+  // Tocar un renglón de Movimientos: abre su editor.
+  function tocarMovimiento(m) {
+    if (m.clase === "gasto") {
+      traerGasto(m.gastoId).then((g) => setSub({ tipo: "gasto", gasto: g }), (err) => setAviso(err.message));
+    } else if (m.clase === "cobro") {
+      setSub({ tipo: "cobro", cobro: m.raw });
+    } else {
+      setSub({ tipo: "mov", mov: m });
+    }
+  }
 
   const listo = () => {
     setModal(null);
@@ -336,9 +361,9 @@ export default function Caja({ onAbrirAuto }) {
 
   // Menú ☰ del celular.
   function elegirMenu(id) {
-    if (["manual", "transferencia", "retiro_socio", "saldo_inicial"].includes(id)) return setModal({ tipo: "mov", mov: id });
+    if (["transferencia", "retiro_socio", "saldo_inicial"].includes(id)) return setModal({ tipo: "mov", mov: id });
     if (id === "arqueo") return setModal({ tipo: "elegirArqueo" });
-    setModal({ tipo: id }); // movimientos | arqueos | caja | grupo
+    setModal({ tipo: id }); // nuevo | movimientos | arqueos | caja | grupo
   }
 
   function accionMenu(caja, accion) {
@@ -353,6 +378,11 @@ export default function Caja({ onAbrirAuto }) {
       <Header title="Caja" subtitle="Hayden Mecánica" accion={!compu && datos ? <BotonMenuCaja onClick={() => setModal({ tipo: "menuCelu" })} /> : null} />
       <div style={{ ...F.page(compu), maxWidth: compu ? "none" : 640 }}>
         {error && <p style={{ color: COLORS.danger }}>Error: {error}</p>}
+        {exito && (
+          <p style={{ ...S.aviso, marginBottom: 12 }} onClick={() => setExito(null)}>
+            {exito}
+          </p>
+        )}
         {aviso && (
           <p style={{ color: COLORS.danger, fontSize: 14 }} onClick={() => setAviso(null)}>
             {aviso}
@@ -390,7 +420,7 @@ export default function Caja({ onAbrirAuto }) {
                   onSaldoInicial={() => setModal({ tipo: "mov", mov: "saldo_inicial" })}
                   onNuevaCaja={() => setModal({ tipo: "caja" })}
                   onNuevoGrupo={() => setModal({ tipo: "grupo" })}
-                  onManual={() => setModal({ tipo: "mov", mov: "manual" })}
+                  onManual={() => setModal({ tipo: "nuevo" })}
                 />
 
                 {gruposVistos.length === 0 && <p style={F.tarjetaSub}>Ninguna caja coincide.</p>}
@@ -546,7 +576,28 @@ export default function Caja({ onAbrirAuto }) {
           <button style={S.btnSecondary} onClick={cerrar}>Cerrar</button>
         </Modal>
       )}
-      {modal?.tipo === "movimientos" && <MovimientosModal cajas={datos.cajas} onClose={cerrar} />}
+      {modal?.tipo === "movimientos" && <MovimientosModal cajas={datos.cajas} version={version} onTocar={tocarMovimiento} onClose={cerrar} />}
+      {modal?.tipo === "nuevo" && (
+        <NuevoMovimientoModal
+          porCobrar={datos.porCobrar}
+          cajasIngreso={cajasMov}
+          onClose={cerrar}
+          onGuardado={(r) => {
+            setExito(r?.aviso || "Guardado ✓");
+            listo();
+          }}
+        />
+      )}
+      {sub?.tipo === "gasto" && (
+        <GastoModal
+          inicial={sub.gasto}
+          onClose={() => setSub(null)}
+          onGuardado={subListo}
+          onEliminado={subListo}
+        />
+      )}
+      {sub?.tipo === "cobro" && <EditarCobroModal cobro={sub.cobro} cajas={datos.cajas} onClose={() => setSub(null)} onGuardado={subListo} />}
+      {sub?.tipo === "mov" && <EditarMovimientoModal mov={sub.mov} onClose={() => setSub(null)} onGuardado={subListo} />}
       {modal?.tipo === "menuCelu" && <MenuCajaCelu arqueosMes={arqueosMes} onElegir={elegirMenu} onClose={cerrar} />}
       {modal?.tipo === "elegirArqueo" && (
         <ElegirCajaModal titulo="¿De qué caja es el arqueo?" cajas={cajasReales} onElegir={(c) => setModal({ tipo: "arqueo", caja: c })} onClose={cerrar} />
