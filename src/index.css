@@ -18,3 +18,10 @@ body {
   display: flex;
   flex-direction: column;
 }
+
+/* iOS: el valor del input de fecha tiene ancho mínimo propio y se va de la card */
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-width: 0;
+}
+
