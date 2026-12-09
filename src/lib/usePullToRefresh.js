@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 const UMBRAL = 70; // px (ya amortiguados) que hay que tirar para que actualice
 const MAX = 110;
-const BORDE_SWIPE_ATRAS = 16; // ese borde izquierdo es del swipe-atrás (App.jsx)
+const BORDE_SWIPE_ATRAS = 20; // ese borde izquierdo es del swipe-atrás (App.jsx)
 
 // Tirar la pantalla hacia abajo estando arriba de todo → llama a onRefresh().
 // Devuelve { distancia, refrescando, listo } para dibujar el indicador.

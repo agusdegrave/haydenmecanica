@@ -87,44 +87,59 @@ function AppInterna() {
   // Swipe-atrás propio desde el borde izquierdo: reemplaza el gesto nativo de
   // iOS (que en una PWA standalone recarga la app entera en vez de navegar).
   // Dispara el mismo window.history.back() que usa el botón "Volver".
-  // Mismo enfoque que en Peritajes Titus.
+  // Reglas (para no chocar con el scroll ni con lo que se desliza de costado):
+  // - Solo cuenta si el dedo arranca pegado al borde izquierdo (BORDE px) y
+  //   fuera de [data-no-swipe] (tablas, secciones, modales).
+  // - Se decide la dirección en los primeros px: si el movimiento no es
+  //   claramente horizontal hacia la derecha, se abandona y NUNCA se previene
+  //   el evento (el scroll vertical sigue normal).
+  // - Vuelve solo con un deslizamiento largo y horizontal.
   useEffect(() => {
-    let sx = null, sy = null, edge = false;
-    const EDGE = 16, THRESHOLD = 65;
+    const BORDE = 20, DECIDIR = 10, MINIMO = 70;
+    let sx = null, sy = null, horizontal = false;
     const excluido = (el) => el && el.closest && el.closest("[data-no-swipe]");
     const interactivo = (el) =>
       el && el.closest && el.closest('button, a, input, textarea, select, label, [role="button"]');
+    const soltar = () => { sx = null; horizontal = false; };
 
     const onStart = (e) => {
-      if (e.touches.length !== 1) { sx = null; return; }
+      soltar();
+      if (e.touches.length !== 1) return;
       const t = e.touches[0];
-      sx = t.clientX; sy = t.clientY; edge = t.clientX <= EDGE;
-      // matar el gesto nativo del borde EN EL ARRANQUE (en touchmove ya es tarde)
-      if (edge && !interactivo(e.target) && !excluido(e.target)) e.preventDefault();
+      if (t.clientX > BORDE || excluido(e.target)) return;
+      sx = t.clientX; sy = t.clientY;
+      // Matar el gesto nativo del borde en el arranque (en touchmove ya es
+      // tarde). Solo en esa franja finita del borde y nunca sobre un botón.
+      if (!interactivo(e.target) && e.cancelable) e.preventDefault();
     };
     const onMove = (e) => {
-      if (sx === null || !edge) return;
+      if (sx === null) return;
       const t = e.touches[0];
       const dx = t.clientX - sx, dy = t.clientY - sy;
-      if (dx > 6 && Math.abs(dx) > Math.abs(dy) && e.cancelable) e.preventDefault();
+      if (!horizontal) {
+        if (Math.abs(dx) < DECIDIR && Math.abs(dy) < DECIDIR) return; // todavía no se sabe
+        if (dx > 0 && dx > Math.abs(dy) * 2) horizontal = true;
+        else return soltar(); // vertical o hacia la izquierda: no es "volver"
+      }
+      if (e.cancelable) e.preventDefault();
     };
     const onEnd = (e) => {
-      if (sx === null) return;
+      if (sx === null || !horizontal) return soltar();
       const t = e.changedTouches[0];
       const dx = t.clientX - sx, dy = t.clientY - sy;
-      sx = null; edge = false;
-      if (excluido(e.target)) return;
-      if (dx < THRESHOLD || Math.abs(dy) > Math.abs(dx) * 0.8) return;
-      window.history.back();
+      soltar();
+      if (dx >= MINIMO && Math.abs(dy) < dx * 0.5) window.history.back();
     };
 
     window.addEventListener("touchstart", onStart, { passive: false });
     window.addEventListener("touchmove", onMove, { passive: false });
     window.addEventListener("touchend", onEnd, { passive: true });
+    window.addEventListener("touchcancel", soltar, { passive: true });
     return () => {
       window.removeEventListener("touchstart", onStart);
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onEnd);
+      window.removeEventListener("touchcancel", soltar);
     };
   }, []);
 
