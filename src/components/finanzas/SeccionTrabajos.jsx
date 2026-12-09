@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { S, F } from "../../styles";
+import { S, F, COLORS } from "../../styles";
 import { fmtHoras, fmtPlata, nombreTipo, porHora } from "../../lib/finanzas";
+import { fmtHorasNum } from "../../lib/capacidad";
 import { Card, Tabla } from "./Piezas";
 
 // Todos los trabajos de los autos entregados en el mes, con filtro por tipo.
@@ -25,7 +26,7 @@ export default function SeccionTrabajos({ res, onAbrirAuto }) {
         </select>
       </div>
       <Tabla
-        minWidth={720}
+        minWidth={840}
         conTotal
         vacio="No hay trabajos de autos entregados este mes."
         filas={filas}
@@ -35,6 +36,18 @@ export default function SeccionTrabajos({ res, onAbrirAuto }) {
           { titulo: "Trabajo", render: (t) => t.titulo },
           { titulo: "Tipo", render: (t) => nombreTipo(t.tipoId) },
           { titulo: "Horas", derecha: true, render: (t) => fmtHoras(t.horasMs), total: fmtHoras(tot.horasMs) },
+          {
+            titulo: "Estimado vs real",
+            derecha: true,
+            render: (t) =>
+              t.horasEstimadas == null ? (
+                <span style={{ color: COLORS.textFaint }}>sin estimar</span>
+              ) : (
+                <span style={{ color: t.horasMs > t.horasEstimadas * 3_600_000 ? COLORS.danger : COLORS.green }}>
+                  {fmtHorasNum(t.horasEstimadas)} / {fmtHoras(t.horasMs)}
+                </span>
+              ),
+          },
           { titulo: "Mano de obra", derecha: true, render: (t) => fmtPlata(t.manoObra), total: fmtPlata(tot.manoObra) },
           { titulo: "$ / hora", derecha: true, render: (t) => fmtPlata(porHora(t.manoObra, t.horasMs)), total: fmtPlata(porHora(tot.manoObra, tot.horasMs)) },
         ]}

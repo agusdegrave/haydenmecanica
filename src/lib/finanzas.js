@@ -120,7 +120,7 @@ export const esCajaTitus = (caja) => caja?.nombre?.trim().toLowerCase() === "tit
 // ── Datos ───────────────────────────────────────────────────────────────────
 const SELECT_AUTO_FIN =
   "id, patente, marca, modelo, fecha_egreso, " +
-  "ordenes_trabajo(id, titulo, mano_obra, tipo_trabajo_id, created_at, ot_eventos(tipo, created_at)), " +
+  "ordenes_trabajo(id, titulo, mano_obra, tipo_trabajo_id, horas_estimadas, created_at, ot_eventos(tipo, created_at)), " +
   "gastos(id, tipo, total, cobrar_al_cliente)";
 
 // Todo lo de los meses desde..hasta (inclusive) en 2 consultas: autos
@@ -181,6 +181,7 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
           titulo: o.titulo,
           tipoId: o.tipo_trabajo_id || null,
           manoObra: Number(o.mano_obra || 0),
+          horasEstimadas: o.horas_estimadas == null ? null : Number(o.horas_estimadas),
           horasMs: tiempoTrabajadoNeto(o.ot_eventos || [], ahora),
           auto,
         }));

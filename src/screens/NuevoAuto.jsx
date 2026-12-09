@@ -10,14 +10,15 @@ import Header from "../components/Header";
 import { FormCliente, FormVehiculo } from "../components/FormAuto";
 import MontoInput from "../components/MontoInput";
 import SelectorCatalogo from "../components/SelectorCatalogo";
+import HorasInput from "../components/HorasInput";
 
-const TRABAJO_VACIO = { titulo: "", tipo_trabajo_id: null, mano_obra: null };
+const TRABAJO_VACIO = { titulo: "", tipo_trabajo_id: null, mano_obra: null, horas_estimadas: null };
 
 // (Fuera del componente: el lint no distingue que solo se usa al guardar.)
 const ahoraMs = () => Date.now();
 
 function trabajoVacio(t) {
-  return !t.titulo.trim() && t.mano_obra == null && !t.tipo_trabajo_id;
+  return !t.titulo.trim() && t.mano_obra == null && !t.tipo_trabajo_id && t.horas_estimadas == null;
 }
 
 export default function NuevoAuto({ onCancel, onCreado }) {
@@ -104,6 +105,11 @@ export default function NuevoAuto({ onCancel, onCreado }) {
       setError(`Falta el tipo del trabajo ${sinTipo + 1}.`);
       return;
     }
+    const sinHoras = trabajos.findIndex((t) => !trabajoVacio(t) && t.horas_estimadas == null);
+    if (sinHoras >= 0) {
+      setError(`Faltan las horas estimadas del trabajo ${sinHoras + 1}.`);
+      return;
+    }
     if (cargados.length === 0) {
       setError("Cargá al menos un trabajo con su título.");
       return;
@@ -161,6 +167,7 @@ export default function NuevoAuto({ onCancel, onCreado }) {
             tipo_trabajo_id: t.tipo_trabajo_id,
             descripcion: "",
             mano_obra: t.mano_obra,
+            horas_estimadas: t.horas_estimadas,
             estado: "en_espera",
             created_at: new Date(t0 + i).toISOString(),
           }))
@@ -237,6 +244,10 @@ export default function NuevoAuto({ onCancel, onCreado }) {
                   <label style={S.label}>Mano de obra</label>
                   <MontoInput value={t.mano_obra} onChange={(n) => setTrabajo(i, "mano_obra", n)} placeholder="150.000" />
                 </div>
+              </div>
+
+              <div style={{ marginTop: 14 }}>
+                <HorasInput value={t.horas_estimadas} onChange={(h) => setTrabajo(i, "horas_estimadas", h)} obligatorio />
               </div>
             </div>
           ))}

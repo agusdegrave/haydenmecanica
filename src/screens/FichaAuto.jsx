@@ -21,13 +21,14 @@ import Modal from "../components/Modal";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 import { olvidarCacheTaller } from "../lib/cacheTaller";
 import { peritajeDe } from "../lib/peritaje";
+import { textoEstimado } from "../lib/capacidad";
 import { colorPuntaje } from "../lib/checklistPeritaje";
 
 // Ficha del AUTO: el auto es el centro y cada orden de trabajo es un trabajo
 // dentro de él. Desde acá se abre cada OT (cronómetro, checkpoints, repuestos).
 const SELECT_FICHA =
   "*, origenes(nombre), " +
-  "ordenes_trabajo(id, titulo, estado, mano_obra, token_publico, created_at, ot_eventos(tipo, created_at)), " +
+  "ordenes_trabajo(id, titulo, estado, mano_obra, horas_estimadas, token_publico, created_at, ot_eventos(tipo, created_at)), " +
   `gastos(${SELECT_GASTO}), ` +
   "recomendaciones(*), " +
   "cobros(id, fecha, caja_id, monto, nota, created_at), " +
@@ -263,6 +264,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               {ots.map((ot) => {
                 const info = ESTADO_OT[ot.estado] || ESTADO_OT.en_espera;
                 const trabajado = tiempoTrabajadoNeto(ot.ot_eventos || [], now);
+                const estimado = textoEstimado(ot.horas_estimadas, trabajado);
                 return (
                   <button
                     key={ot.id}
@@ -288,7 +290,11 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                         <span style={{ ...S.badge(`${info.color}22`, info.color), marginTop: 0, flexShrink: 0 }}>
                           {info.label}
                         </span>
-                        {trabajado > 0 && (
+                        {estimado ? (
+                          <span style={{ ...S.rowMeta, margin: 0, fontWeight: 700, color: estimado.pasado ? COLORS.danger : COLORS.textFaint }}>
+                            ⏱ {estimado.texto}
+                          </span>
+                        ) : trabajado > 0 && (
                           <span style={{ ...S.rowMeta, margin: 0 }}>⏱ {formatDuracion(trabajado)} trabajado</span>
                         )}
                       </div>
