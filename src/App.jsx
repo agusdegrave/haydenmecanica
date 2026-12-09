@@ -9,6 +9,7 @@ import { recargarConVersionNueva, useVersionNueva } from "./lib/useVersionNueva"
 import { useHaySinGuardar } from "./lib/sinGuardar";
 import { AvisoVersionContext } from "./lib/avisoVersion";
 import { useSession } from "./lib/useSession";
+import { useEsCompu } from "./lib/useEsCompu";
 import { supabase } from "./lib/supabaseClient";
 import { S } from "./styles";
 
@@ -40,6 +41,7 @@ function replaceHistory(state) {
 
 function AppInterna() {
   const session = useSession();
+  const esCompu = useEsCompu();
   const [pantalla, setPantalla] = useState(HOME);
   // Aviso para la ficha recién creada (ej.: "no se pudo subir la foto"). No va
   // al historial: se muestra una sola vez.
@@ -212,8 +214,11 @@ function AppInterna() {
   // Pestañas principales (con la barra de abajo). Cambiar de pestaña no suma
   // pasos al historial: "Volver" no recorre las pestañas.
   const pestana = ["gastos", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
+  const cambiarPestana = (nombre) => reemplazarPantalla({ nombre });
+  // En la compu el menú va arriba; en el celular, la barra fija de abajo.
   return conAviso(
     <>
+      {esCompu && <TabBar arriba actual={pestana} onCambiar={cambiarPestana} />}
       {pestana === "gastos" && (
         <Suspense fallback={CARGANDO}>
           <Gastos />
@@ -228,7 +233,7 @@ function AppInterna() {
           onLogout={cerrarSesion}
         />
       )}
-      <TabBar actual={pestana} onCambiar={(nombre) => reemplazarPantalla({ nombre })} />
+      {!esCompu && <TabBar actual={pestana} onCambiar={cambiarPestana} />}
     </>
   );
 }

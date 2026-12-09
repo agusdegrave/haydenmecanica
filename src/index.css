@@ -25,3 +25,14 @@ input[type="date"]::-webkit-date-and-time-value {
   min-width: 0;
 }
 
+
+/* Alto de la barra de pestañas de abajo. En la compu (>= 900px, ver
+   src/lib/useEsCompu.js) el menú va arriba y abajo no queda barra. */
+:root {
+  --tabbar-h: 62px;
+}
+@media (min-width: 900px) {
+  :root {
+    --tabbar-h: 0px;
+  }
+}
