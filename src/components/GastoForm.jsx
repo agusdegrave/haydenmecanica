@@ -31,7 +31,8 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
   const [otId, setOtId] = useState(base.ot_id || null);
   const [proveedorId, setProveedorId] = useState(base.proveedor_id || null);
   const [cobrar, setCobrar] = useState(base.cobrar_al_cliente ?? true);
-  const [esHerramienta, setEsHerramienta] = useState(base.es_herramienta ?? false);
+  // Ya no se elige en el formulario; al editar un gasto viejo se conserva lo que tenía.
+  const esHerramienta = base.es_herramienta ?? false;
   const [concepto, setConcepto] = useState(base.concepto || "");
   const [pagos, setPagos] = useState(() =>
     inicial?.gasto_pagos?.length ? inicial.gasto_pagos.map((p) => ({ caja_id: p.caja_id, monto: Number(p.monto) })) : [PAGO_VACIO]
@@ -273,16 +274,6 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
           </div>
         )}
       </div>
-
-      {tipo === "general" && (
-        <button
-          type="button"
-          style={{ ...S.opcion(esHerramienta, COLORS.accent), width: "100%", marginBottom: 16 }}
-          onClick={() => setEsHerramienta((v) => !v)}
-        >
-          {esHerramienta ? "✓ Es una herramienta" : "Es una herramienta"}
-        </button>
-      )}
 
       <p style={S.label}>Pago *</p>
       {pagos.map((p, i) => (
