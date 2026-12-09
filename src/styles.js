@@ -308,6 +308,26 @@ export const S = {
     fontFamily: "inherit",
     whiteSpace: "nowrap",
   }),
+  // Input de fecha que no se sale de la card en iOS (ver también index.css).
+  inputFecha: {
+    width: "100%",
+    padding: "13px 14px",
+    border: `1.5px solid ${COLORS.inputBorder}`,
+    borderRadius: 12,
+    fontSize: 16,
+    outline: "none",
+    background: COLORS.inputBg,
+    color: COLORS.text,
+    fontFamily: "inherit",
+    display: "block",
+    minWidth: 0,
+    maxWidth: "100%",
+    boxSizing: "border-box",
+    WebkitAppearance: "none",
+    appearance: "none",
+    minHeight: 50,
+    textAlign: "left",
+  },
   // Compu: el menú de pestañas va arriba (no fijo).
   menuArriba: {
     background: "#161616",

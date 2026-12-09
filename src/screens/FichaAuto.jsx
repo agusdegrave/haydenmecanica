@@ -14,6 +14,9 @@ import CompartirCliente from "../components/CompartirCliente";
 import PullIndicador from "../components/PullIndicador";
 import Lightbox from "../components/Lightbox";
 import OtFormModal from "../components/OtFormModal";
+import CobroModal from "../components/CobroModal";
+import { nombreEnCatalogo, useCatalogo } from "../lib/catalogos";
+import { fmtFechaCorta } from "../lib/gastos";
 import Modal from "../components/Modal";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 import { olvidarCacheTaller } from "../lib/cacheTaller";
@@ -27,6 +30,7 @@ const SELECT_FICHA =
   "ordenes_trabajo(id, titulo, estado, mano_obra, token_publico, created_at, ot_eventos(tipo, created_at)), " +
   `gastos(${SELECT_GASTO}), ` +
   "recomendaciones(*), " +
+  "cobros(id, fecha, caja_id, monto, nota, created_at), " +
   "peritajes(id, estado, puntaje, firmado_at)";
 
 function traerAuto(autoId) {
@@ -53,7 +57,8 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
   const [error, setError] = useState(null);
   const [agregandoOt, setAgregandoOt] = useState(false);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
-  const [modal, setModal] = useState(null); // "entregar" | "eliminar" | null
+  const [modal, setModal] = useState(null); // "entregar" | "eliminar" | "cobro" | "cobroEntrega" | null
+  useCatalogo("cajas"); // nombre de la caja de cada cobro
   const [procesando, setProcesando] = useState(false);
   const [accionError, setAccionError] = useState(null);
   const now = useNow();
@@ -97,6 +102,10 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
   const absorbidos = repuestosAbsorbidos(gastos);
   const totalCobrar = totalAuto(ots, gastos);
   const ganancia = sumaManoObra - absorbidos;
+  // Cobros del cliente (etapa 11): se puede cobrar en partes y con varias cajas.
+  const cobros = [...(auto?.cobros || [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const cobrado = cobros.reduce((acc, c) => acc + Number(c.monto || 0), 0);
+  const faltaCobrar = totalCobrar - cobrado;
 
   const titulo = auto ? [auto.marca, auto.modelo].filter(Boolean).join(" ") || "Auto" : "Auto";
 
@@ -109,7 +118,8 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
     const fecha_egreso = new Date().toISOString();
     const { error: err } = await supabase.from("autos").update({ fecha_egreso }).eq("id", autoId);
     setProcesando(false);
-    setModal(null);
+    // Si falta cobrar, se ofrece registrar el cobro ahora (sin obligar).
+    setModal(!err && faltaCobrar > 0 ? "cobroEntrega" : null);
     if (err) {
       setAccionError(err.message);
       return;
@@ -326,6 +336,33 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                 <span>Total a cobrar</span>
                 <span>{fmtMoney(totalCobrar)}</span>
               </div>
+
+              <p
+                style={{
+                  ...S.rowSub,
+                  marginTop: 8,
+                  fontWeight: 700,
+                  color: faltaCobrar > 0 ? COLORS.amber : COLORS.green,
+                }}
+              >
+                {faltaCobrar > 0
+                  ? `Cobrado ${fmtMoney(cobrado)} de ${fmtMoney(totalCobrar)} · Falta ${fmtMoney(faltaCobrar)}`
+                  : `✓ Cobrado ${fmtMoney(cobrado)} de ${fmtMoney(totalCobrar)}`}
+              </p>
+              {cobros.map((c) => (
+                <div key={c.id} style={S.filaDato}>
+                  <span style={{ ...S.rowMeta, margin: 0 }}>
+                    {fmtFechaCorta(c.fecha)} · {nombreEnCatalogo("cajas", c.caja_id) || "Caja"}
+                    {c.nota ? ` · ${c.nota}` : ""}
+                  </span>
+                  <span style={S.filaDatoValor}>{fmtMoney(c.monto)}</span>
+                </div>
+              ))}
+              {!soloLectura && (
+                <button style={{ ...S.btnSecondary, marginTop: 12 }} onClick={() => setModal("cobro")}>
+                  Registrar cobro
+                </button>
+              )}
             </div>
 
             <Recomendaciones
@@ -410,6 +447,20 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
             </button>
           </div>
         </Modal>
+      )}
+
+      {(modal === "cobro" || modal === "cobroEntrega") && (
+        <CobroModal
+          autoId={autoId}
+          falta={faltaCobrar}
+          intro={modal === "cobroEntrega" ? `El auto se entregó ✓. Falta cobrar ${fmtMoney(faltaCobrar)}: ¿lo registrás ahora?` : null}
+          textoCancelar={modal === "cobroEntrega" ? "Ahora no" : "Cancelar"}
+          onClose={() => setModal(null)}
+          onGuardado={() => {
+            setModal(null);
+            cargar();
+          }}
+        />
       )}
 
       {agregandoOt && (
