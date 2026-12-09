@@ -61,11 +61,13 @@ export async function traerMovimientosCaja(cajaId, limite = 40) {
       .eq("caja_id", cajaId)
       .order("fecha", { ascending: false })
       .limit(limite),
+    // Gastos pagados (al menos en parte) con esta caja; solo su pago con ella.
     supabase
-      .from("gasto_pagos")
-      .select("id, monto, gastos!inner(fecha, concepto, created_at)")
-      .eq("caja_id", cajaId)
-      .order("gastos(fecha)", { ascending: false })
+      .from("gastos")
+      .select("fecha, concepto, created_at, gasto_pagos!inner(id, monto, caja_id)")
+      .eq("gasto_pagos.caja_id", cajaId)
+      .order("fecha", { ascending: false })
+      .order("created_at", { ascending: false })
       .limit(limite),
     supabase
       .from("movimientos_caja")
@@ -84,13 +86,15 @@ export async function traerMovimientosCaja(cajaId, limite = 40) {
       texto: `Cobro${c.autos?.patente ? ` ${c.autos.patente}` : ""}`,
       monto: Number(c.monto),
     })),
-    ...pagos.data.map((p) => ({
-      id: `p-${p.id}`,
-      fecha: p.gastos.fecha,
-      creado: p.gastos.created_at,
-      texto: p.gastos.concepto,
-      monto: -Number(p.monto),
-    })),
+    ...pagos.data.flatMap((g) =>
+      g.gasto_pagos.map((p) => ({
+        id: `p-${p.id}`,
+        fecha: g.fecha,
+        creado: g.created_at,
+        texto: g.concepto,
+        monto: -Number(p.monto),
+      }))
+    ),
     ...movs.data.map((m) => {
       const entra = m.tipo === "transferencia" && m.caja_destino_id === cajaId;
       const textos = {
