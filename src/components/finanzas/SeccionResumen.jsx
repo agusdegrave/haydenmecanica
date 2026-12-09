@@ -106,7 +106,7 @@ function Equilibrio({ titulo, detalle, e }) {
       </div>
       <Barra pct={e.pct} color={ok ? verde : COLORS.accent} />
       <p style={{ ...F.tarjetaSub, fontSize: 11.5, marginTop: 4 }}>
-        {ok ? `Cubierto (meta ${fmtPlata(e.meta)})` : `Faltan ${fmtPlata(e.falta)} de mano de obra (meta ${fmtPlata(e.meta)})`}
+        {ok ? `Cubierto (meta ${fmtPlata(e.meta)})` : `Faltan ${fmtPlata(e.falta)} de ganancia de autos (meta ${fmtPlata(e.meta)})`}
       </p>
     </div>
   );
@@ -117,11 +117,11 @@ function DetalleFacturado({ res, onAbrirAuto }) {
   const filas = res.autos.flatMap((a) => [
     ...a.trabajos.map((t) => ({ id: t.id, a, titulo: t.titulo, tipo: nombreTipo(t.tipoId), manoObra: t.manoObra, rep: t.repCobrados })),
     ...(a.repSueltos > 0 ? [{ id: `s-${a.id}`, a, titulo: "Repuestos sin trabajo", tipo: "-", manoObra: 0, rep: a.repSueltos }] : []),
-  ]);
+  ].map((f, i) => ({ ...f, primero: i === 0 }))); // la ganancia del auto va en su primer renglón
   return (
     <Card titulo={`Facturado: ${res.numeros.cantTrabajos} trabajos`}>
       <Tabla
-        minWidth={760}
+        minWidth={880}
         conTotal
         vacio="Todavía no se entregó ningún auto este mes."
         filas={filas}
@@ -134,6 +134,13 @@ function DetalleFacturado({ res, onAbrirAuto }) {
           { titulo: "Mano de obra", derecha: true, render: (f) => fmtPlata(f.manoObra), total: fmtPlata(res.numeros.manoObra) },
           { titulo: "Repuestos", derecha: true, render: (f) => fmtPlata(f.rep), total: fmtPlata(res.numeros.repCobrados) },
           { titulo: "Total", derecha: true, render: (f) => fmtPlata(f.manoObra + f.rep), total: fmtPlata(res.numeros.facturado) },
+          {
+            titulo: "Ganancia del auto",
+            derecha: true,
+            render: (f) =>
+              f.primero ? <b style={{ color: f.a.ganancia >= 0 ? verde : rojo }}>{fmtPlata(f.a.ganancia)}</b> : "",
+            total: <b style={{ color: verde }}>{fmtPlata(res.numeros.gananciaAutos)}</b>,
+          },
         ]}
       />
     </Card>
@@ -144,16 +151,15 @@ function DetalleGastos({ res }) {
   useCatalogo("cajas");
   const cajasDe = (g) => [...new Set(g.pagos.map((p) => nombreEnCatalogo("cajas", p.caja_id)).filter(Boolean))].join(" + ") || "-";
   return (
-    <Card titulo={`Gastos del mes (${res.detalleGastos.length})`}>
+    <Card titulo={`Gastos generales del mes (${res.detalleGastos.length})`}>
       <Tabla
-        minWidth={640}
+        minWidth={520}
         conTotal
         vacio="No hay gastos este mes."
         filas={res.detalleGastos}
         columnas={[
           { titulo: "Fecha", render: (g) => fmtFechaCorta(g.fecha), total: "Total" },
           { titulo: "Concepto", render: (g) => g.concepto },
-          { titulo: "Auto", render: (g) => (g.auto ? `${g.auto.patente?.toUpperCase()} · absorbe taller` : "General") },
           { titulo: "Caja", render: cajasDe },
           { titulo: "Monto", derecha: true, render: (g) => fmtPlata(g.monto), total: fmtPlata(res.numeros.gastosTotal) },
         ]}
@@ -214,12 +220,8 @@ export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas
           label="Gastos del mes"
           valor={fmtPlata(numeros.gastosTotal)}
           color={rojo}
-          sub={`Generales ${fmtPlata(numeros.generales)} · Absorbe el taller ${fmtPlata(numeros.repAbsorbidos)}`}
-        >
-          <p style={{ ...F.tarjetaSub, fontSize: 11.5, color: COLORS.textFaint, marginTop: 4 }}>
-            Repuestos de clientes {fmtPlata(numeros.repCobrados)}
-          </p>
-        </Tarjeta>
+          sub={`Solo generales · ${res.detalleGastos.length} ${res.detalleGastos.length === 1 ? "gasto" : "gastos"}`}
+        />
         <Tarjeta
           label="Ganancia neta"
           valor={fmtPlata(numeros.ganancia)}
@@ -228,8 +230,8 @@ export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas
         />
         <div style={F.card}>
           <p style={F.tarjetaLabel}>Punto de equilibrio</p>
-          <Equilibrio titulo="Negocio" detalle="gastos + Hayden" e={eq.negocio} />
-          <Equilibrio titulo="Socios" detalle="gastos + Hayden + Titus" e={eq.socios} />
+          <Equilibrio titulo="Negocio" detalle="generales + Hayden" e={eq.negocio} />
+          <Equilibrio titulo="Socios" detalle="generales + Hayden + Titus" e={eq.socios} />
         </div>
         <Tarjeta
           label="Esperado del mes"
@@ -275,7 +277,7 @@ export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas
             ]}
           />
           {numeros.repAbsorbidos > 0 && (
-            <Fila texto="Repuestos que absorbe el taller" valor={fmtPlata(-numeros.repAbsorbidos)} color={rojo} />
+            <Fila texto="Lo que absorbe el taller en los autos" valor={fmtPlata(-numeros.repAbsorbidos)} color={rojo} />
           )}
           <Fila texto="Gastos generales" valor={fmtPlata(-numeros.generales)} color={rojo} />
           <Fila texto={<b>Ganancia neta</b>} valor={fmtPlata(numeros.ganancia)} color={numeros.ganancia >= 0 ? verde : rojo} />

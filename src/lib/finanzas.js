@@ -1,6 +1,6 @@
 import { supabase } from "./supabaseClient";
 import { SELECT_GASTO } from "./gastos";
-import { montoDelTaller, repuestosAbsorbidos, repuestosCobrados } from "./dinero";
+import { repuestosAbsorbidos, repuestosCobrados } from "./dinero";
 import { tiempoTrabajadoNeto } from "./tiempo";
 import { nombreEnCatalogo } from "./catalogos";
 
@@ -12,9 +12,11 @@ import { nombreEnCatalogo } from "./catalogos";
 //   cobran. Los repuestos que se cobran van al costo: no son ganancia.
 // - Ganancia neta = mano de obra de los autos entregados − sus repuestos
 //   absorbidos − gastos generales con fecha del mes.
-// - Gastos del mes = gastos generales + repuestos que absorbe el taller (de
-//   los autos entregados). Los repuestos que se le cobran al cliente NO van
-//   (entran y salen igual): se muestran aparte como "Repuestos de clientes".
+// - Gastos del mes = SOLO gastos generales (alquiler, luz, empleados,
+//   herramientas...). Lo asignado a un auto (repuestos absorbidos, comisiones)
+//   va en ese auto y baja SU ganancia.
+// - Ganancia de un auto = mano de obra − lo asignado que absorbe el taller.
+// - Ganancia neta = suma de la ganancia de los autos entregados − generales.
 //   Lo que pagó el cliente directo (caja "Pagó el cliente") no cuenta en nada.
 // - Horas = tiempo neto del cronómetro (ot_eventos).
 
@@ -24,14 +26,16 @@ export const MESES_PRUEBA = 6;
 export const PROMEDIO_MINIMO_PRUEBA = 4_000_000;
 export const RETIRO_SOCIO = 2_000_000; // lo que tiene que sacar cada socio por mes
 
-// Puntos de equilibrio (etapa 13), medidos contra la mano de obra del mes:
-// - Negocio: gastos del mes + $2.000.000 de Agustín Hayden.
-// - Socios: gastos del mes + $2.000.000 (Hayden) + $2.000.000 (Titus).
+// Puntos de equilibrio, medidos contra la ganancia de los autos entregados
+// (mano de obra − lo que absorbe el taller de cada auto):
+// - Negocio: gastos generales del mes + $2.000.000 de Agustín Hayden.
+// - Socios: gastos generales + $2.000.000 (Hayden) + $2.000.000 (Titus).
 export function equilibrios(numeros) {
+  const base = numeros.gananciaAutos;
   const medir = (meta) => ({
     meta,
-    pct: meta > 0 ? (numeros.manoObra / meta) * 100 : 100,
-    falta: Math.max(0, meta - numeros.manoObra),
+    pct: meta > 0 ? (base / meta) * 100 : 100,
+    falta: Math.max(0, meta - base),
   });
   return {
     negocio: medir(numeros.gastosTotal + RETIRO_SOCIO),
@@ -257,9 +261,9 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
         manoObra,
         repCobrados,
         repAbsorbidos: repuestosAbsorbidos(asignados),
+        // Ganancia del auto: mano de obra − todo lo asignado que absorbe el taller.
+        ganancia: manoObra - repuestosAbsorbidos(asignados),
         repSueltos,
-        // Repuestos que absorbe el taller (van en el detalle de Gastos del mes).
-        absorbidos: asignados.filter((g) => !g.cobrar_al_cliente && montoDelTaller(g) > 0),
         horasMs: suma(trabajos, (t) => t.horasMs),
         // Estadía: de que entró hasta que se entregó (etapa 13).
         estadiaMs: a.fecha_ingreso ? new Date(a.fecha_egreso) - new Date(a.fecha_ingreso) : 0,
@@ -302,14 +306,10 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
     ? suma(gastos.flatMap((g) => g.gasto_pagos || []).filter((p) => p.caja_id === cajaTitusId), (p) => p.monto)
     : 0;
 
-  // Detalle de "Gastos del mes": generales del mes + repuestos absorbidos de
-  // los autos entregados (los que suman al número).
-  const detalleGastos = [
-    ...generales.map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, auto: null, pagos: g.gasto_pagos || [], monto: Number(g.total || 0) })),
-    ...autos.flatMap((a) =>
-      a.absorbidos.map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, auto: a, pagos: g.gasto_pagos || [], monto: montoDelTaller(g) }))
-    ),
-  ].sort((x, y) => (y.fecha || "").localeCompare(x.fecha || ""));
+  // Detalle de "Gastos del mes": solo los generales del mes.
+  const detalleGastos = generales
+    .map((g) => ({ id: g.id, fecha: g.fecha, concepto: g.concepto, pagos: g.gasto_pagos || [], monto: Number(g.total || 0) }))
+    .sort((x, y) => (y.fecha || "").localeCompare(x.fecha || ""));
 
   return {
     mes,
@@ -325,7 +325,8 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
       repAbsorbidos,
       generales: totalGenerales,
       facturado: manoObra + repCobrados,
-      gastosTotal: repAbsorbidos + totalGenerales,
+      gastosTotal: totalGenerales,
+      gananciaAutos: manoObra - repAbsorbidos,
       ganancia: manoObra - repAbsorbidos - totalGenerales,
       horasMs: suma(autos, (a) => a.horasMs),
       estadiaPromedioMs: autos.length ? suma(autos, (a) => a.estadiaMs) / autos.length : 0,

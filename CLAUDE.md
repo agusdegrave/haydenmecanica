@@ -99,10 +99,11 @@ SQL: `supabase/etapa11.sql`. Lógica: `src/lib/finanzas.js` (cálculo del mes, r
 Reglas de cálculo:
 - Un auto cuenta en el mes en que se **entrega** (`autos.fecha_egreso`, mes en hora argentina). Los que siguen en el taller no cuentan todavía.
 - **Facturado** = mano de obra de los trabajos de los autos entregados + sus repuestos que se cobran (gastos asignados con `cobrar_al_cliente`). Los repuestos que se cobran van al costo: entran y salen por el mismo monto, no son ganancia.
-- **Gastos del mes** = gastos generales con fecha del mes + repuestos absorbidos por el taller de los autos entregados. Los repuestos que se le cobran al cliente no van (se muestran aparte, "Repuestos de clientes").
-- **Ganancia neta** = mano de obra de los autos entregados − sus repuestos absorbidos por el taller − gastos generales con fecha de ese mes.
+- **Gastos del mes** = SOLO gastos generales con fecha del mes (alquiler, luz, agua, empleados, herramientas...). Lo asignado a un auto (repuestos absorbidos, comisiones, lo que sea de ese auto) NO va: está en la ficha del auto y baja la ganancia de ese auto.
+- **Ganancia de un auto** = mano de obra − todo lo asignado a ese auto que absorbe el taller.
+- **Ganancia neta** = suma de la ganancia de los autos entregados − gastos generales con fecha de ese mes.
 - **Horas** de un trabajo = tiempo neto del cronómetro (`ot_eventos`). $/hora = mano de obra / horas.
-- **Puntos de equilibrio** (etapa 13, `equilibrios`), contra la mano de obra del mes: Negocio = gastos del mes + $2.000.000 (Hayden); Socios = gastos + $2.000.000 + $2.000.000 (Titus).
+- **Puntos de equilibrio** (`equilibrios`), contra la ganancia de los autos entregados (mano de obra − lo absorbido): Negocio = gastos generales + $2.000.000 (Hayden); Socios = gastos generales + $2.000.000 + $2.000.000 (Titus).
 - **Reparto (acuerdo 50/50)**: parte = ganancia / 2. Si parte >= $2.000.000: pago_deuda = mín(deuda acumulada, parte − 2.000.000); Hayden retira parte − pago_deuda; la deuda baja en pago_deuda. Si parte < $2.000.000: Hayden retira igual $2.000.000 (garantía) y la deuda sube en 2.000.000 − parte. Titus recibe = ganancia − lo que retira Hayden (puede ser negativo: Titus pone). Ejemplos que dan exacto: 4M → H 2M, T 2M; 3M → H 2M, T 1M, deuda +500k; mes siguiente 5M → H 2M, T 3M, deuda 0; 1M → H 2M, T −1M, deuda +1,5M.
 - **Alertas** (en rojo): deuda acumulada de Hayden > $6.000.000; 3 meses seguidos con ganancia neta negativa; desde el mes 6 de prueba, promedio de los meses 4 a 6 < $4.000.000. El período de prueba arranca en diciembre 2026 (`INICIO_PRUEBA`).
 - **Caja "Titus"**: los gastos pagados con ella cuentan como gasto del taller igual que los demás, y además se muestran aparte como "Titus puso este mes $X" (para que Matías los compense). No se descuentan solos del reparto. Esa caja no muestra saldo.
