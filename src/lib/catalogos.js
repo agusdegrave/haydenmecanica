@@ -39,6 +39,13 @@ export function cargarCatalogo(clave) {
   return p;
 }
 
+// Vuelve a leer un catálogo de la base (después de crear, renombrar o
+// archivar desde otra pantalla, p. ej. la pestaña Caja).
+export function refrescarCatalogo(clave) {
+  cache.delete(clave);
+  return cargarCatalogo(clave);
+}
+
 // Agrega un nombre al catálogo (si ya existe, sin importar mayúsculas,
 // devuelve ese). Devuelve { id, nombre }.
 export async function agregarACatalogo(clave, nombre) {

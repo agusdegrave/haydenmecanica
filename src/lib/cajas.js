@@ -1,4 +1,5 @@
 import { supabase } from "./supabaseClient";
+import { refrescarCatalogo } from "./catalogos";
 import { fmtPlata, INICIO_PRUEBA, rangoMes } from "./finanzas";
 import { fmtFecha, fmtHora } from "./tiempo";
 
@@ -12,6 +13,7 @@ export async function traerSaldosCajas() {
     .from("saldos_cajas")
     .select("*")
     .eq("activa", true)
+    .order("orden", { ascending: true })
     .order("created_at", { ascending: true });
   if (error) throw error;
   return data.map((c) => ({ ...c, id: c.caja_id, saldo: Number(c.saldo) }));
@@ -52,33 +54,33 @@ export async function hacerArqueo(cajaId, contado) {
 }
 
 // Últimos movimientos de una caja (cobros, pagos de gastos y movimientos),
-// del más nuevo al más viejo. 3 consultas.
+// del más nuevo al más viejo. 4 consultas.
 export async function traerMovimientosCaja(cajaId, limite = 40) {
+  return traerMovimientos({ cajaId, limite });
+}
+
+// Movimientos de una caja o de TODAS (cajaId null). Cada renglón:
+// { id, clase: cobro | gasto | proveedor | movimiento, fecha, creado, texto,
+//   monto (con signo, visto desde la caja), cajaId }. Una transferencia, vista
+// en "todas", es un solo renglón "A → B" (monto sin signo).
+export async function traerMovimientos({ cajaId = null, limite = 40 } = {}) {
+  const porCaja = (q, campo = "caja_id") => (cajaId ? q.eq(campo, cajaId) : q);
   const [cobros, pagos, movs, aProveedores] = await Promise.all([
-    supabase
-      .from("cobros")
-      .select("id, fecha, monto, created_at, autos(patente)")
-      .eq("caja_id", cajaId)
+    porCaja(supabase.from("cobros").select("id, fecha, monto, caja_id, created_at, autos(patente)"))
       .order("fecha", { ascending: false })
       .limit(limite),
     // Gastos pagados (al menos en parte) con esta caja; solo su pago con ella.
-    supabase
-      .from("gastos")
-      .select("fecha, concepto, created_at, gasto_pagos!inner(id, monto, caja_id)")
-      .eq("gasto_pagos.caja_id", cajaId)
+    porCaja(supabase.from("gastos").select("fecha, concepto, created_at, gasto_pagos!inner(id, monto, caja_id)"), "gasto_pagos.caja_id")
       .order("fecha", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(limite),
-    supabase
-      .from("movimientos_caja")
-      .select("*")
-      .or(`caja_id.eq.${cajaId},caja_destino_id.eq.${cajaId}`)
+    (cajaId
+      ? supabase.from("movimientos_caja").select("*").or(`caja_id.eq.${cajaId},caja_destino_id.eq.${cajaId}`)
+      : supabase.from("movimientos_caja").select("*")
+    )
       .order("fecha", { ascending: false })
       .limit(limite),
-    supabase
-      .from("pagos_proveedor")
-      .select("id, fecha, monto, created_at, proveedores(nombre)")
-      .eq("caja_id", cajaId)
+    porCaja(supabase.from("pagos_proveedor").select("id, fecha, monto, caja_id, created_at, proveedores(nombre)"))
       .order("fecha", { ascending: false })
       .limit(limite),
   ]);
@@ -87,14 +89,18 @@ export async function traerMovimientosCaja(cajaId, limite = 40) {
   const lista = [
     ...cobros.data.map((c) => ({
       id: `c-${c.id}`,
+      clase: "cobro",
+      cajaId: c.caja_id,
       fecha: c.fecha,
       creado: c.created_at,
       texto: `Cobro${c.autos?.patente ? ` ${c.autos.patente}` : ""}`,
       monto: Number(c.monto),
     })),
     ...pagos.data.flatMap((g) =>
-      g.gasto_pagos.map((p) => ({
+      g.gasto_pagos.filter((p) => !cajaId || p.caja_id === cajaId).map((p) => ({
         id: `p-${p.id}`,
+        clase: "gasto",
+        cajaId: p.caja_id,
         fecha: g.fecha,
         creado: g.created_at,
         texto: g.concepto,
@@ -103,6 +109,8 @@ export async function traerMovimientosCaja(cajaId, limite = 40) {
     ),
     ...aProveedores.data.map((p) => ({
       id: `pp-${p.id}`,
+      clase: "proveedor",
+      cajaId: p.caja_id,
       fecha: p.fecha,
       creado: p.created_at,
       texto: `Pago a ${p.proveedores?.nombre || "proveedor"}`,
@@ -110,15 +118,20 @@ export async function traerMovimientosCaja(cajaId, limite = 40) {
     })),
     ...movs.data.map((m) => {
       const entra = m.tipo === "transferencia" && m.caja_destino_id === cajaId;
+      const todas = !cajaId && m.tipo === "transferencia";
       const textos = {
         saldo_inicial: "Saldo inicial",
         retiro_socio: `Retiro de ${m.socio === "titus" ? "Titus" : "Hayden"}`,
-        transferencia: entra ? "Transferencia recibida" : "Transferencia enviada",
-        ajuste: m.nota === "Arqueo" ? "Ajuste por arqueo" : "Ajuste",
+        transferencia: todas ? "Transferencia" : entra ? "Transferencia recibida" : "Transferencia enviada",
+        // Ajuste con signo: el del arqueo, o un movimiento manual (ingreso / egreso suelto).
+        ajuste: m.nota === "Arqueo" ? "Ajuste por arqueo" : Number(m.monto) > 0 ? "Ingreso manual" : "Egreso manual",
       };
-      const signo = m.tipo === "retiro_socio" || (m.tipo === "transferencia" && !entra) ? -1 : 1;
+      const signo = todas ? 1 : m.tipo === "retiro_socio" || (m.tipo === "transferencia" && !entra) ? -1 : 1;
       return {
         id: `m-${m.id}`,
+        clase: "movimiento",
+        cajaId: m.caja_id,
+        cajaDestinoId: m.caja_destino_id,
         fecha: m.fecha,
         creado: m.created_at,
         texto: textos[m.tipo] + (m.nota && m.nota !== "Arqueo" ? ` · ${m.nota}` : ""),
@@ -197,4 +210,102 @@ export async function editarCobro(id, { caja_id, monto, fecha }) {
 export async function borrarCobro(id) {
   const { error } = await supabase.from("cobros").delete().eq("id", id);
   if (error) throw error;
+}
+
+// ── Arqueos (pestaña Caja › Arqueos) ───────────────────────────────────────
+export async function traerArqueos(limite = 200) {
+  const { data, error } = await supabase
+    .from("arqueos_caja")
+    .select("id, caja_id, contado, saldo_app, diferencia, created_at, cajas(nombre)")
+    .order("created_at", { ascending: false })
+    .limit(limite);
+  if (error) throw error;
+  return data.map((a) => ({
+    ...a,
+    contado: Number(a.contado),
+    saldo_app: Number(a.saldo_app),
+    diferencia: Number(a.diferencia),
+  }));
+}
+
+// ── Grupos y orden de cajas (etapa 14) ─────────────────────────────────────
+export async function traerGruposCaja() {
+  const { data, error } = await supabase.from("grupos_caja").select("*").order("orden").order("created_at");
+  if (error) throw error;
+  return data;
+}
+
+export async function crearGrupoCaja(nombre, orden) {
+  const { error } = await supabase.from("grupos_caja").insert({ nombre: nombre.trim(), orden });
+  if (error) throw error.code === "23505" ? new Error("Ya hay un grupo con ese nombre.") : error;
+}
+
+export async function renombrarGrupoCaja(id, nombre) {
+  const { error } = await supabase.from("grupos_caja").update({ nombre: nombre.trim() }).eq("id", id);
+  if (error) throw error.code === "23505" ? new Error("Ya hay un grupo con ese nombre.") : error;
+}
+
+// Solo vacíos (la base también lo impide: cajas.grupo_id es "on delete restrict").
+export async function borrarGrupoCaja(id) {
+  const { error } = await supabase.from("grupos_caja").delete().eq("id", id);
+  if (error) throw error.code === "23503" ? new Error("El grupo tiene cajas: movelas antes de borrarlo.") : error;
+}
+
+// Orden de los grupos: lista de ids en el orden nuevo.
+export async function ordenarGrupos(ids) {
+  const r = await Promise.all(ids.map((id, i) => supabase.from("grupos_caja").update({ orden: i + 1 }).eq("id", id)));
+  const e = r.find((x) => x.error);
+  if (e) throw e.error;
+}
+
+// Orden de las cajas: { grupoId: [ids...] } con el orden nuevo de cada grupo
+// tocado (también pasa la caja de grupo).
+export async function ordenarCajas(porGrupo) {
+  const pedidos = Object.entries(porGrupo).flatMap(([grupoId, ids]) =>
+    ids.map((id, i) => supabase.from("cajas").update({ grupo_id: grupoId, orden: i + 1 }).eq("id", id))
+  );
+  const r = await Promise.all(pedidos);
+  const e = r.find((x) => x.error);
+  if (e) throw e.error;
+}
+
+export async function crearCaja(nombre, grupoId, orden) {
+  const { error } = await supabase.from("cajas").insert({ nombre: nombre.trim(), grupo_id: grupoId, orden });
+  if (error) throw error.code === "23505" ? new Error("Ya hay una caja con ese nombre (puede estar archivada).") : error;
+  await refrescarCatalogo("cajas");
+}
+
+export async function renombrarCaja(id, nombre) {
+  const { error } = await supabase.from("cajas").update({ nombre: nombre.trim() }).eq("id", id);
+  if (error) throw error.code === "23505" ? new Error("Ya hay una caja con ese nombre.") : error;
+  await refrescarCatalogo("cajas");
+}
+
+// ¿La caja tiene algo cargado? (cobros, pagos de gastos, movimientos, pagos a
+// proveedores o arqueos). Con algo, se archiva; sin nada, se puede borrar.
+export async function cajaUsada(id) {
+  const contar = (q) => q.then(({ count, error }) => {
+    if (error) throw error;
+    return count || 0;
+  });
+  const cuentas = await Promise.all([
+    contar(supabase.from("cobros").select("id", { count: "exact", head: true }).eq("caja_id", id)),
+    contar(supabase.from("gasto_pagos").select("id", { count: "exact", head: true }).eq("caja_id", id)),
+    contar(supabase.from("movimientos_caja").select("id", { count: "exact", head: true }).or(`caja_id.eq.${id},caja_destino_id.eq.${id}`)),
+    contar(supabase.from("pagos_proveedor").select("id", { count: "exact", head: true }).eq("caja_id", id)),
+    contar(supabase.from("arqueos_caja").select("id", { count: "exact", head: true }).eq("caja_id", id)),
+  ]);
+  return cuentas.some((n) => n > 0);
+}
+
+export async function archivarCaja(id) {
+  const { error } = await supabase.from("cajas").update({ activa: false }).eq("id", id);
+  if (error) throw error;
+  await refrescarCatalogo("cajas");
+}
+
+export async function borrarCaja(id) {
+  const { error } = await supabase.from("cajas").delete().eq("id", id);
+  if (error) throw error.code === "23503" ? new Error("La caja tiene movimientos: se puede archivar, no borrar.") : error;
+  await refrescarCatalogo("cajas");
 }
