@@ -1,11 +1,54 @@
 import { S } from "../styles";
 
+// Íconos de línea fina; toman el color del botón (gris o naranja).
+function Icono({ children }) {
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const IconoAuto = () => (
+  <Icono>
+    <path d="M5 16H3.5v-4l2-5h13l2 5v4H19" />
+    <path d="M3.5 12h17" />
+    <circle cx="7.5" cy="16.5" r="1.75" />
+    <circle cx="16.5" cy="16.5" r="1.75" />
+    <path d="M9.25 16.5h5.5" />
+  </Icono>
+);
+
+const IconoRecibo = () => (
+  <Icono>
+    <path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z" />
+    <path d="M9 8h6M9 12h6M9 16h3" />
+  </Icono>
+);
+
+const IconoGrafico = () => (
+  <Icono>
+    <path d="M4 20h16" />
+    <path d="M7 16v-4M12 16V7M17 16v-7" />
+  </Icono>
+);
+
 // Barra fija abajo con las pestañas principales (celular). Respeta el área
 // segura del iPhone (la rayita de abajo).
 const PESTANAS = [
-  { id: "taller", icono: "🚗", label: "En taller" },
-  { id: "gastos", icono: "🧾", label: "Gastos" },
-  { id: "finanzas", icono: "📊", label: "Finanzas" },
+  { id: "taller", Icono: IconoAuto, label: "En taller" },
+  { id: "gastos", Icono: IconoRecibo, label: "Gastos" },
+  { id: "finanzas", Icono: IconoGrafico, label: "Finanzas" },
 ];
 
 export default function TabBar({ actual, onCambiar }) {
@@ -18,7 +61,7 @@ export default function TabBar({ actual, onCambiar }) {
           style={S.tabBarBtn(actual === p.id)}
           onClick={() => actual !== p.id && onCambiar(p.id)}
         >
-          <span style={{ fontSize: 20, lineHeight: 1 }}>{p.icono}</span>
+          <p.Icono />
           <span>{p.label}</span>
         </button>
       ))}
