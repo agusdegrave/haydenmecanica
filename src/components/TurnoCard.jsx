@@ -21,13 +21,15 @@ const btnAccion = (color, lleno = false) => ({
   padding: "0 8px",
 });
 
-// Un turno pendiente: cuándo, patente, cliente, qué hay que hacerle y horas,
+// Un turno pendiente: cuándo, patente y auto; debajo cliente, qué hay que hacerle y horas,
 // con "Ingresar", "WhatsApp" y "Cancelar" (con confirmación).
 export default function TurnoCard({ turno, onIngresar, onCambio, sinHora = false }) {
   const [confirmar, setConfirmar] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState(null);
   const ms = new Date(turno.fecha_hora).getTime();
+  // Arriba el auto (patente · marca modelo); abajo cliente · qué se hace · horas.
+  const auto = [turno.marca, turno.modelo].filter(Boolean).join(" ");
   const cuando = sinHora ? fmtDiaHora(ms).split(" ").pop() : fmtDiaHora(ms);
 
   async function cancelar() {
@@ -48,13 +50,13 @@ export default function TurnoCard({ turno, onIngresar, onCambio, sinHora = false
       <div style={{ ...S.lineaFlex }}>
         <span style={{ fontWeight: 800, color: COLORS.accent, fontSize: 14, flexShrink: 0 }}>{cuando}</span>
         {turno.patente && <span style={{ ...S.patenteMini, flexShrink: 0 }}>{turno.patente}</span>}
-        <span style={{ ...S.rowTitle, fontSize: 14 }}>{turno.cliente_nombre || "Sin nombre"}</span>
+        <span style={{ ...S.rowTitle, fontSize: 14 }}>{auto || (turno.patente ? "Auto sin datos" : "Sin auto")}</span>
         {turno.sobreturno && (
           <span style={{ ...S.badge(`${COLORS.amber}22`, COLORS.amber), marginTop: 0, flexShrink: 0 }}>Sobreturno</span>
         )}
       </div>
       <p style={{ ...S.rowSub, marginTop: 4 }}>
-        {[turno.descripcion, [turno.marca, turno.modelo].filter(Boolean).join(" "), turno.horas_estimadas != null ? fmtHorasNum(turno.horas_estimadas) : "sin estimar"]
+        {[turno.cliente_nombre || "Sin nombre", turno.descripcion, turno.horas_estimadas != null ? fmtHorasNum(turno.horas_estimadas) : "sin estimar"]
           .filter(Boolean)
           .join(" · ")}
       </p>
