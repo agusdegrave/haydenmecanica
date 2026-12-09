@@ -33,6 +33,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
   - `FichaAuto` — ficha del auto: card con foto chica (72px, se amplía al tocarla; sin foto, ícono de cámara para agregarla) al lado de los datos, e íconos de editar y compartir arriba a la derecha; fechas, lista de sus OTs, resumen total de plata, recomendaciones, compartir, entregar y eliminar.
   - `DetalleOt` — una OT: cronómetro, rentabilidad, botonera, checkpoints, repuestos (gastos asignados al trabajo), editar/eliminar la OT.
   - `Gastos` — cargar gasto + últimos gastos (editar / eliminar).
+  - `Finanzas` — selector de mes y 5 secciones (Resumen, Trabajos, Gastos, Socios, Cajas); piezas en `src/components/finanzas/`. Ver sección "Finanzas (etapa 11)".
   - `NuevoAuto` (ingreso en este orden: 1) cliente, 2) trabajos con sus montos, 3) auto + **foto del frente obligatoria**; sin foto no deja guardar), `EditarAuto`, `VistaCliente`, `Login`.
   - `Peritaje` — peritaje de entrada en 3 pantallas (se carga aparte, con `lazy`, porque trae el generador de PDF).
 - `src/App.jsx` — navegación por estado (`useState`), sin react-router: Taller → FichaAuto → DetalleOt (y EditarAuto desde la ficha). Peritaje se abre desde la card o la ficha; cada pantalla del peritaje (`paso` 1, 2, 3) va al historial.
@@ -83,11 +84,34 @@ Para qué: (A) dejar registrado cómo entró el auto, **firmado por el dueño**,
 
 ## Gastos y repuestos (etapa 10)
 
-- Pestañas de abajo (`TabBar`): En taller / Gastos / Finanzas (Próximamente). Cambiar de pestaña no suma pasos al historial.
+- Pestañas de abajo (`TabBar`, íconos SVG de línea fina): En taller / Gastos / Finanzas. Cambiar de pestaña no suma pasos al historial. En la compu (>= 900px, `useEsCompu`) el mismo menú va arriba (`<TabBar arriba>`) y la variable CSS `--tabbar-h` pasa a 0 para que el botón fijo de abajo no deje el hueco.
 - `gastos` (fecha, `tipo` general|asignado, concepto, `auto_id`, `ot_id`, `proveedor_id`, `cobrar_al_cliente`, `es_herramienta`, `total`, `comprobante_url`) + `gasto_pagos` (una o más cajas con su monto). El total es la suma de los pagos. **Se guarda siempre con la función `guardar_gasto`** (gasto + pagos juntos, alta o edición). Comprobantes en el bucket público `comprobantes`, nombre único por foto.
 - **Los repuestos de un auto SON sus gastos asignados.** Se le cobran al cliente al costo (`cobrar_al_cliente`) o los absorbe el taller. Total a cobrar del auto = mano de obra de sus trabajos + gastos asignados que se cobran (también los que no tienen trabajo). Ganancia de un trabajo = mano de obra − repuestos que absorbe el taller.
 - Formulario único: `GastoForm` (pestaña Gastos, editar, y "+ Agregar repuesto" en la ficha y en el trabajo con `preset` asignado). Si se borra un auto o un trabajo, sus gastos quedan (auto_id / ot_id pasan a null) para las finanzas.
 - Link del cliente: ve cada repuesto que se le cobra (concepto y monto) y el total. Nunca proveedores, repuestos absorbidos ni comprobantes.
+
+## Finanzas (etapa 11)
+
+SQL: `supabase/etapa11.sql`. Lógica: `src/lib/finanzas.js` (cálculo del mes, reparto, alertas, cierres) y `src/lib/cajas.js` (saldos, cobros, movimientos, arqueo).
+
+Reglas de cálculo:
+- Un auto cuenta en el mes en que se **entrega** (`autos.fecha_egreso`, mes en hora argentina). Los que siguen en el taller no cuentan todavía.
+- **Facturado** = mano de obra de los trabajos de los autos entregados + sus repuestos que se cobran (gastos asignados con `cobrar_al_cliente`). Los repuestos que se cobran van al costo: entran y salen por el mismo monto, no son ganancia.
+- **Gastos del mes** = repuestos (cobrados y absorbidos) de los autos entregados + gastos generales con fecha del mes. Así Facturado − Gastos = Ganancia neta.
+- **Ganancia neta** = mano de obra de los autos entregados − sus repuestos absorbidos por el taller − gastos generales con fecha de ese mes.
+- **Horas** de un trabajo = tiempo neto del cronómetro (`ot_eventos`). $/hora = mano de obra / horas.
+- **Punto de equilibrio**: $4.000.000 de ganancia neta por mes.
+- **Reparto (acuerdo 50/50)**: parte = ganancia / 2. Si parte >= $2.000.000: pago_deuda = mín(deuda acumulada, parte − 2.000.000); Hayden retira parte − pago_deuda; la deuda baja en pago_deuda. Si parte < $2.000.000: Hayden retira igual $2.000.000 (garantía) y la deuda sube en 2.000.000 − parte. Titus recibe = ganancia − lo que retira Hayden (puede ser negativo: Titus pone). Ejemplos que dan exacto: 4M → H 2M, T 2M; 3M → H 2M, T 1M, deuda +500k; mes siguiente 5M → H 2M, T 3M, deuda 0; 1M → H 2M, T −1M, deuda +1,5M.
+- **Alertas** (en rojo): deuda acumulada de Hayden > $6.000.000; 3 meses seguidos con ganancia neta negativa; desde el mes 6 de prueba, promedio de los meses 4 a 6 < $4.000.000. El período de prueba arranca en diciembre 2026 (`INICIO_PRUEBA`).
+- **Caja "Titus"**: los gastos pagados con ella cuentan como gasto del taller igual que los demás, y además se muestran aparte como "Titus puso este mes $X" (para que Matías los compense). No se descuentan solos del reparto. Esa caja no muestra saldo.
+
+Modelo:
+- `cobros` (auto_id, fecha, caja_id, monto, nota): lo que paga el cliente, en partes y con varias cajas. Ficha: "Cobrado $X de $Y · Falta $Z" + "Registrar cobro" (`CobroModal`); al entregar, si falta cobrar, se ofrece registrarlo (sin obligar). **Por cobrar** = autos entregados desde diciembre 2026 con saldo pendiente (vista `saldos_autos`).
+- `movimientos_caja` (tipo saldo_inicial | retiro_socio (+ `socio` hayden/titus) | transferencia (+ caja_destino_id) | ajuste (con signo)). `arqueos_caja`: cada arqueo (contado, saldo de la app, diferencia).
+- **Saldo de una caja** = saldo inicial + cobros − pagos de gastos ± movimientos: función `saldo_caja()` y vista `saldos_cajas` (con el último arqueo). `hacer_arqueo()` registra el arqueo y, si no coincide, un ajuste por la diferencia.
+- `cierres_mensuales` (mes = primer día del mes): foto del reparto + `detalle` (números del mes). Mientras un mes no se cierra es **provisorio**. Se cierra en orden (el primer mes sin cerrar del acuerdo) y se reabre solo el último cerrado (borra el cierre). La deuda arrastrada sale del último cierre (arranca en 0); los meses sin cerrar se encadenan con la ganancia provisoria. Un mes cerrado no cambia aunque se editen gastos viejos: `GastoForm` avisa si el gasto es de un mes cerrado.
+- Consultas: el mes se calcula con 2 consultas (autos entregados con trabajos, eventos y repuestos; gastos con fecha del rango) + cierres, saldos de cajas y por cobrar. Nunca una consulta por auto.
+- Pantalla: celular en una columna (tablas con scroll horizontal adentro de su caja, secciones como botones que se deslizan); compu en grilla, ancho máximo 1320px, tarjetas de a 4, "Reparto"/"Cajas" y "Ganancia por tipo"/"Gastos generales" lado a lado. Estilos en `F` (`src/styles.js`).
 
 ## Autos que vuelven
 
