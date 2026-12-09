@@ -50,10 +50,18 @@ const IconoCaja = () => (
   </Icono>
 );
 
+const IconoCalendario = () => (
+  <Icono>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </Icono>
+);
+
 // Barra fija abajo con las pestañas principales (celular). Respeta el área
 // segura del iPhone (la rayita de abajo).
 const PESTANAS = [
   { id: "taller", Icono: IconoAuto, label: "En taller" },
+  { id: "calendario", Icono: IconoCalendario, label: "Calendario" },
   { id: "gastos", Icono: IconoRecibo, label: "Gastos" },
   { id: "caja", Icono: IconoCaja, label: "Caja" },
   { id: "finanzas", Icono: IconoGrafico, label: "Finanzas" },

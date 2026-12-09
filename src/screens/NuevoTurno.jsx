@@ -28,11 +28,12 @@ const fmtHora = (h) => `${Math.floor(h)}:${h % 1 ? "30" : "00"}`;
 // en el ingreso), qué hay que hacerle, horas estimadas y fecha y hora. Sugiere
 // el primer turno libre; si el horario está ocupado, avisa y ofrece
 // marcarlo como sobreturno.
-export default function NuevoTurno({ onBack }) {
+// fechaInicial: "YYYY-MM-DD" si se abre desde un día del calendario.
+export default function NuevoTurno({ onBack, fechaInicial = null }) {
   const now = useNow();
   const [form, setForm] = useState(VACIO);
   const [horas, setHoras] = useState(null);
-  const [fecha, setFecha] = useState(null); // "YYYY-MM-DD"
+  const [fecha, setFecha] = useState(fechaInicial); // "YYYY-MM-DD"
   const [hora, setHora] = useState(null); // decimal: 9.5 = 9:30
   const [sobreturno, setSobreturno] = useState(false);
   const [datos, setDatos] = useState(null);
@@ -58,7 +59,7 @@ export default function NuevoTurno({ onBack }) {
 
   // Arranca en el primer turno libre.
   const fechaElegida = fecha ?? (cap ? fechaInput(cap.primerLibre) : null);
-  const horaElegida = hora ?? (cap ? horaDecimal(cap.primerLibre) : null);
+  const horaElegida = hora ?? (cap ? (fecha ? horaSugerida(fecha) : horaDecimal(cap.primerLibre)) : null);
 
   // Patente que ya vino: completa lo vacío con el último ingreso.
   const patente = limpiarPatente(form.patente);
@@ -95,11 +96,17 @@ export default function NuevoTurno({ onBack }) {
 
   const set = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
 
+  // Hora sugerida para una fecha: la del primer turno libre si cae ese día,
+  // si no el arranque del horario.
+  function horaSugerida(valor) {
+    const sug = sugerenciaParaFecha(valor, cap, cfg);
+    return fechaInput(sug) === valor ? horaDecimal(sug) : cfg.hora_inicio;
+  }
+
   function elegirFecha(valor) {
     if (!valor || !cap) return;
     setFecha(valor);
-    const sug = sugerenciaParaFecha(valor, cap, cfg);
-    setHora(fechaInput(sug) === valor ? horaDecimal(sug) : cfg.hora_inicio);
+    setHora(horaSugerida(valor));
   }
 
   function usarPrimerLibre() {

@@ -76,7 +76,7 @@ export default function TurnoCard({ turno, onIngresar, onCambio, sinHora = false
         <Modal title="¿Cancelar el turno?" onClose={() => !procesando && setConfirmar(false)}>
           <p style={{ ...S.rowSub, whiteSpace: "normal" }}>
             {fmtDiaHora(ms)} · {turno.patente || "sin patente"} · {turno.cliente_nombre || "sin nombre"}. El turno queda como cancelado y
-            deja de ocupar lugar en la agenda.
+            deja de ocupar lugar en el calendario.
           </p>
           {error && <p style={{ color: COLORS.danger, fontSize: 14, marginTop: 10 }}>{error}</p>}
           <div style={{ display: "flex", gap: 10, marginTop: 14 }}>

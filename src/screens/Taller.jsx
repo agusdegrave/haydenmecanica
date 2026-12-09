@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
 import { useNow } from "../lib/useNow";
@@ -7,8 +7,7 @@ import AutoCard from "../components/AutoCard";
 import PullIndicador from "../components/PullIndicador";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 import { guardarCacheTaller, leerCacheTaller } from "../lib/cacheTaller";
-import { calcularCapacidad, traerDatosCapacidad } from "../lib/capacidad";
-import ResumenCapacidad from "../components/ResumenCapacidad";
+import { traerDatosCapacidad } from "../lib/capacidad";
 import TurnoCard from "../components/TurnoCard";
 
 // Solo las columnas que usa la lista. El estado general del auto sale del
@@ -26,10 +25,10 @@ function traerAutos() {
 // La pestaña elegida se recuerda al ir y volver de la ficha.
 let pestanaGuardada = "taller";
 
-// Datos de turnos/capacidad (etapa 12): se recuerdan al ir y volver.
+// Turnos pendientes ("Por ingresar"): se recuerdan al ir y volver.
 let capacidadGuardada = null;
 
-export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje, onAjustes, onAgenda, onNuevoTurno, onIngresarTurno }) {
+export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje, onAjustes, onVerCalendario, onNuevoTurno, onIngresarTurno }) {
   const [autos, setAutos] = useState(leerCacheTaller);
   const [error, setError] = useState(null);
   const [pestana, setPestana] = useState(pestanaGuardada);
@@ -45,7 +44,6 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
       (err) => console.error("No se pudieron traer los turnos", err)
     );
   }
-  const cap = useMemo(() => (datosCap ? calcularCapacidad(datosCap, now) : null), [datosCap, now]);
 
   function aplicar({ data, error }) {
     if (error) setError(error.message);
@@ -84,8 +82,6 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
       <Header title="Autos en el taller" subtitle="Hayden Mecánica" onLogout={onLogout} onAjustes={onAjustes} />
       <PullIndicador {...pull} />
       <div style={S.pageConTabs}>
-        <ResumenCapacidad cap={cap} onClick={onAgenda} />
-
         <div style={S.tabs}>
           <button style={S.tab(pestana === "taller")} onClick={() => elegirPestana("taller")}>
             En el taller{autos ? ` (${enTaller.length})` : ""}
@@ -128,8 +124,8 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
               <TurnoCard key={t.id} turno={t} onIngresar={onIngresarTurno} onCambio={cargarCapacidad} />
             ))}
             {datosCap.turnos.length > 10 && (
-              <button type="button" style={{ ...S.btnSecondary, marginTop: 4 }} onClick={onAgenda}>
-                Ver los {datosCap.turnos.length} turnos en la agenda
+              <button type="button" style={{ ...S.btnSecondary, marginTop: 4 }} onClick={onVerCalendario}>
+                Ver los {datosCap.turnos.length} turnos en el calendario
               </button>
             )}
           </>
