@@ -1,5 +1,6 @@
 import { supabase } from "./supabaseClient";
-import { INICIO_PRUEBA, rangoMes } from "./finanzas";
+import { fmtPlata, INICIO_PRUEBA, rangoMes } from "./finanzas";
+import { fmtFecha, fmtHora } from "./tiempo";
 
 // Cajas, cobros y movimientos (etapa 11).
 // Saldo de una caja = saldo inicial + cobros − pagos de gastos ± movimientos
@@ -111,4 +112,18 @@ export async function traerMovimientosCaja(cajaId, limite = 40) {
   return lista
     .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado))
     .slice(0, limite);
+}
+
+// "Último arqueo: hoy 18:40 · coincide" / "· diferencia −$5.000".
+export function textoArqueo(caja, ahora = Date.now()) {
+  if (!caja?.ultimo_arqueo_at) return "Sin arqueos todavía";
+  const dia = fmtFecha(caja.ultimo_arqueo_at);
+  const cuando =
+    dia === fmtFecha(new Date(ahora).toISOString())
+      ? "hoy"
+      : dia === fmtFecha(new Date(ahora - 86_400_000).toISOString())
+        ? "ayer"
+        : dia;
+  const dif = Number(caja.ultimo_arqueo_diferencia || 0);
+  return `Último arqueo: ${cuando} ${fmtHora(caja.ultimo_arqueo_at)} · ${dif === 0 ? "coincide" : `diferencia ${fmtPlata(dif)}`}`;
 }

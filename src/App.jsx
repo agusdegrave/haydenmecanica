@@ -3,7 +3,6 @@ import Taller from "./screens/Taller";
 import FichaAuto from "./screens/FichaAuto";
 import VistaCliente from "./screens/VistaCliente";
 import Login from "./screens/Login";
-import Proximamente from "./screens/Proximamente";
 import TabBar from "./components/TabBar";
 import { recargarConVersionNueva, useVersionNueva } from "./lib/useVersionNueva";
 import { useHaySinGuardar } from "./lib/sinGuardar";
@@ -16,6 +15,7 @@ import { S } from "./styles";
 // El peritaje (con el generador de PDF) se descarga recién cuando se abre.
 const Peritaje = lazy(() => import("./screens/Peritaje"));
 const Gastos = lazy(() => import("./screens/Gastos"));
+const Finanzas = lazy(() => import("./screens/Finanzas"));
 const NuevoAuto = lazy(() => import("./screens/NuevoAuto"));
 const DetalleOt = lazy(() => import("./screens/DetalleOt"));
 const EditarAuto = lazy(() => import("./screens/EditarAuto"));
@@ -224,7 +224,11 @@ function AppInterna() {
           <Gastos />
         </Suspense>
       )}
-      {pestana === "finanzas" && <Proximamente titulo="Finanzas" />}
+      {pestana === "finanzas" && (
+        <Suspense fallback={CARGANDO}>
+          <Finanzas onAbrirAuto={(autoId) => navegarA({ nombre: "ficha", autoId })} />
+        </Suspense>
+      )}
       {pestana === "taller" && (
         <Taller
           onSelectAuto={(autoId) => navegarA({ nombre: "ficha", autoId })}

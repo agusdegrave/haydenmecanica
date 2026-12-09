@@ -2,6 +2,7 @@ import { supabase } from "./supabaseClient";
 import { SELECT_GASTO } from "./gastos";
 import { repuestosAbsorbidos, repuestosCobrados } from "./dinero";
 import { tiempoTrabajadoNeto } from "./tiempo";
+import { nombreEnCatalogo } from "./catalogos";
 
 // ── Finanzas (etapa 11) ─────────────────────────────────────────────────────
 // Reglas (también en CLAUDE.md):
@@ -107,6 +108,11 @@ export function fmtHoras(ms) {
 export function porHora(plata, ms) {
   const h = (ms || 0) / 3_600_000;
   return h > 0 ? Math.round(plata / h) : null;
+}
+
+export function nombreTipo(tipoId) {
+  if (!tipoId) return "Sin tipo";
+  return nombreEnCatalogo("tipos_trabajo", tipoId) || "Otro tipo";
 }
 
 export const esCajaTitus = (caja) => caja?.nombre?.trim().toLowerCase() === "titus";
