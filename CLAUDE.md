@@ -33,8 +33,9 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
   - `FichaAuto` — ficha del auto: card con foto chica (72px, se amplía al tocarla; sin foto, ícono de cámara para agregarla) al lado de los datos, e íconos de editar y compartir arriba a la derecha; fechas, lista de sus OTs, resumen total de plata, recomendaciones, compartir, entregar y eliminar.
   - `DetalleOt` — una OT: cronómetro, rentabilidad, botonera, checkpoints, repuestos (gastos asignados al trabajo), editar/eliminar la OT.
   - `Gastos` — cargar gasto + últimos gastos (editar / eliminar).
-  - `Agenda` (próximos 14 días laborables con ocupación y turnos), `NuevoTurno` (+ Turno), `Ajustes` (horario del taller, desde el engranaje de En taller). Ver sección "Turnos (etapa 12)".
-  - `Finanzas` — selector de mes y 5 secciones (Resumen, Trabajos, Gastos, Socios, Cajas); piezas en `src/components/finanzas/`. Ver sección "Finanzas (etapa 11)".
+  - `Calendario` (pestaña: mes con ocupación, día con turnos y trabajos hechos), `NuevoTurno` (+ Turno), `Ajustes` (horario del taller, desde el engranaje de En taller). Ver "Turnos (etapa 12)" y "Etapa 13".
+  - `Caja` (pestaña: saldos, Nos deben, Debemos; piezas en `src/components/caja/`).
+  - `Finanzas` — selector de mes y 4 secciones (Resumen, Trabajos, Gastos, Socios); piezas en `src/components/finanzas/`. Ver sección "Finanzas (etapa 11)".
   - `NuevoAuto` (ingreso en este orden: 1) cliente, 2) trabajos con sus montos, 3) auto + **foto del frente obligatoria**; sin foto no deja guardar), `EditarAuto`, `VistaCliente`, `Login`.
   - `Peritaje` — peritaje de entrada en 3 pantallas (se carga aparte, con `lazy`, porque trae el generador de PDF).
 - `src/App.jsx` — navegación por estado (`useState`), sin react-router: Taller → FichaAuto → DetalleOt (y EditarAuto desde la ficha). Peritaje se abre desde la card o la ficha; cada pantalla del peritaje (`paso` 1, 2, 3) va al historial.
@@ -85,7 +86,7 @@ Para qué: (A) dejar registrado cómo entró el auto, **firmado por el dueño**,
 
 ## Gastos y repuestos (etapa 10)
 
-- Pestañas de abajo (`TabBar`, íconos SVG de línea fina): En taller / Gastos / Finanzas. Cambiar de pestaña no suma pasos al historial. En la compu (>= 900px, `useEsCompu`) el mismo menú va arriba (`<TabBar arriba>`) y la variable CSS `--tabbar-h` pasa a 0 para que el botón fijo de abajo no deje el hueco.
+- Pestañas de abajo (`TabBar`, íconos SVG de línea fina): En taller / Calendario / Gastos / Caja / Finanzas. Cambiar de pestaña no suma pasos al historial. En la compu (>= 900px, `useEsCompu`) el mismo menú va arriba (`<TabBar arriba>`) y la variable CSS `--tabbar-h` pasa a 0 para que el botón fijo de abajo no deje el hueco.
 - `gastos` (fecha, `tipo` general|asignado, concepto, `auto_id`, `ot_id`, `proveedor_id`, `cobrar_al_cliente`, `es_herramienta`, `total`, `comprobante_url`) + `gasto_pagos` (una o más cajas con su monto). El total es la suma de los pagos. **Se guarda siempre con la función `guardar_gasto`** (gasto + pagos juntos, alta o edición). Comprobantes en el bucket público `comprobantes`, nombre único por foto.
 - **Los repuestos de un auto SON sus gastos asignados.** Se le cobran al cliente al costo (`cobrar_al_cliente`) o los absorbe el taller. Total a cobrar del auto = mano de obra de sus trabajos + gastos asignados que se cobran (también los que no tienen trabajo). Ganancia de un trabajo = mano de obra − repuestos que absorbe el taller.
 - Formulario único: `GastoForm` (pestaña Gastos, editar, y "+ Agregar repuesto" en la ficha y en el trabajo con `preset` asignado). Si se borra un auto o un trabajo, sus gastos quedan (auto_id / ot_id pasan a null) para las finanzas.
@@ -98,10 +99,10 @@ SQL: `supabase/etapa11.sql`. Lógica: `src/lib/finanzas.js` (cálculo del mes, r
 Reglas de cálculo:
 - Un auto cuenta en el mes en que se **entrega** (`autos.fecha_egreso`, mes en hora argentina). Los que siguen en el taller no cuentan todavía.
 - **Facturado** = mano de obra de los trabajos de los autos entregados + sus repuestos que se cobran (gastos asignados con `cobrar_al_cliente`). Los repuestos que se cobran van al costo: entran y salen por el mismo monto, no son ganancia.
-- **Gastos del mes** = repuestos (cobrados y absorbidos) de los autos entregados + gastos generales con fecha del mes. Así Facturado − Gastos = Ganancia neta.
+- **Gastos del mes** = gastos generales con fecha del mes + repuestos absorbidos por el taller de los autos entregados. Los repuestos que se le cobran al cliente no van (se muestran aparte, "Repuestos de clientes").
 - **Ganancia neta** = mano de obra de los autos entregados − sus repuestos absorbidos por el taller − gastos generales con fecha de ese mes.
 - **Horas** de un trabajo = tiempo neto del cronómetro (`ot_eventos`). $/hora = mano de obra / horas.
-- **Punto de equilibrio**: $4.000.000 de ganancia neta por mes.
+- **Puntos de equilibrio** (etapa 13, `equilibrios`), contra la mano de obra del mes: Negocio = gastos del mes + $2.000.000 (Hayden); Socios = gastos + $2.000.000 + $2.000.000 (Titus).
 - **Reparto (acuerdo 50/50)**: parte = ganancia / 2. Si parte >= $2.000.000: pago_deuda = mín(deuda acumulada, parte − 2.000.000); Hayden retira parte − pago_deuda; la deuda baja en pago_deuda. Si parte < $2.000.000: Hayden retira igual $2.000.000 (garantía) y la deuda sube en 2.000.000 − parte. Titus recibe = ganancia − lo que retira Hayden (puede ser negativo: Titus pone). Ejemplos que dan exacto: 4M → H 2M, T 2M; 3M → H 2M, T 1M, deuda +500k; mes siguiente 5M → H 2M, T 3M, deuda 0; 1M → H 2M, T −1M, deuda +1,5M.
 - **Alertas** (en rojo): deuda acumulada de Hayden > $6.000.000; 3 meses seguidos con ganancia neta negativa; desde el mes 6 de prueba, promedio de los meses 4 a 6 < $4.000.000. El período de prueba arranca en diciembre 2026 (`INICIO_PRUEBA`).
 - **Caja "Titus"**: los gastos pagados con ella cuentan como gasto del taller igual que los demás, y además se muestran aparte como "Titus puso este mes $X" (para que Matías los compense). No se descuentan solos del reparto. Esa caja no muestra saldo.
@@ -130,7 +131,20 @@ SQL: `supabase/etapa12.sql`. Lógica: `src/lib/capacidad.js`.
 5. Los **sobreturnos** no corren el cálculo de los demás: se muestran aparte (marcados en la agenda, sin ocupar la barra).
 - Un horario es "ocupado" si es antes de `finTrabajo`; ahí (o fuera del horario) el turno solo se guarda como sobreturno.
 - La ocupación de cada día de la agenda sale de los mismos bloques encadenados (`horasOcupadasDia`), sobre las horas del día.
-- Dónde se ve: En taller arriba de todo (`ResumenCapacidad`, abre la agenda) y "Por ingresar" debajo de los autos (`TurnoCard` con Ingresar / WhatsApp / Cancelar).
+- Dónde se ve: arriba del Calendario (`ResumenCapacidad`) y "Por ingresar" en En taller, debajo de los autos (`TurnoCard` con Ingresar / WhatsApp / Cancelar).
+
+## Etapa 13 (cajas especiales, Caja, Calendario)
+
+SQL: `supabase/etapa13.sql`.
+
+- `cajas.tipo`: `normal` | `titus` | `cliente` ("Pagó el cliente") | `a_pagar` ("A pagar (cuenta corriente)"). `esCajaTitus` usa el tipo.
+- **Pagó el cliente**: solo para repuestos. No mueve plata del taller, no suma al total a cobrar (vista `saldos_autos`, `montoDelTaller`/`pagadoPorCliente` en `dinero.js`) y se muestra "Lo pagó el cliente" en la ficha y el link. Por eso toda consulta de gastos que calcule plata trae `gasto_pagos(monto, cajas(tipo))`.
+- **A pagar**: la compra queda como deuda con su proveedor. `pagos_proveedor` (pago total o parcial desde una caja real, resta del saldo de esa caja). Vista `deudas_proveedores`. Cobros, movimientos y pagos solo ofrecen cajas `normal` (y Titus donde corresponde).
+- Pestaña **Caja**: "Tenemos · Nos deben · Debemos", cajas (arqueo, transferencia, retiro de socio, saldo inicial), Nos deben (autos con saldo, Registrar cobro) y Debemos (por proveedor, Pagar).
+- Pestaña **Calendario** (`src/lib/calendario.js`): ocupación del día = lo trabajado (tramos del cronómetro) + lo que viene (`horasOcupadasDia`). Tocar un día: turnos, "+ Turno" con ese día, trabajos hechos con su tiempo neto de ese día.
+- Estadía = `fecha_ingreso` → `fecha_egreso` (o ahora): ficha, columna en autos entregados y promedio del mes.
+- Card de En taller: etiqueta chica "Peritaje" (sin firmar) que abre el peritaje; en Entregados, ganancia en verde (mano de obra − repuestos absorbidos).
+- Resumen de Finanzas: Facturado / Gastos se despliegan; "Esperado del mes" = facturado + mano de obra de los autos en el taller (solo mes actual) + `turnos.monto_estimado` de los turnos pendientes del mes.
 
 ## Autos que vuelven
 
