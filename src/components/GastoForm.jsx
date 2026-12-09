@@ -290,7 +290,7 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
             ))}
           </select>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <MontoInput value={p.monto} onChange={(n) => setPago(i, "monto", n)} placeholder="85.000" />
+            <MontoInput value={p.monto} onChange={(n) => setPago(i, "monto", n)} placeholder="Monto" />
           </div>
           {pagos.length > 1 && (
             <button
