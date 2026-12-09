@@ -3,6 +3,7 @@ import { S } from "../styles";
 import { comprimirImagen } from "../lib/imagen";
 import { limpiarPatente } from "../lib/formAuto";
 import SelectorOrigen from "./SelectorOrigen";
+import KmInput from "./KmInput";
 
 // Campos del auto y del titular, más la foto. Lo usan "Ingresar auto" y
 // "Editar datos". El estado vive en la pantalla (form / setForm); los valores
@@ -154,7 +155,11 @@ export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObl
 
       <div style={S.field}>
         <label style={S.label}>Km de ingreso</label>
-        <input style={S.input} type="number" inputMode="numeric" value={form.km_ingreso} onChange={set("km_ingreso")} placeholder="85000" />
+        <KmInput
+          value={form.km_ingreso === "" ? null : Number(form.km_ingreso)}
+          onChange={(n) => setForm((f) => ({ ...f, km_ingreso: n == null ? "" : String(n) }))}
+          placeholder="85.000"
+        />
         {avisoKm}
       </div>
 

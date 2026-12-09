@@ -1,4 +1,5 @@
 import { S, COLORS } from "../../styles";
+import KmInput from "../KmInput";
 import {
   FOTOS_GENERALES,
   NIVELES_NAFTA,
@@ -59,14 +60,10 @@ export default function ResumenPeritaje({ campos, items, fotos, puntaje, verFoto
         <div style={{ flex: 1.3, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <p style={S.statLabel}>Próximo service (km)</p>
           {editable ? (
-            <input
+            <KmInput
               style={{ ...S.input, fontWeight: 800 }}
-              type="number"
-              inputMode="numeric"
-              value={campos.proximo_service_km ?? ""}
-              onChange={(e) =>
-                setCampo({ proximo_service_km: e.target.value === "" ? null : Math.max(0, Math.round(Number(e.target.value))) })
-              }
+              value={campos.proximo_service_km ?? null}
+              onChange={(n) => setCampo({ proximo_service_km: n == null ? null : Math.max(0, n) })}
             />
           ) : (
             <p style={S.statValue(COLORS.accent)}>

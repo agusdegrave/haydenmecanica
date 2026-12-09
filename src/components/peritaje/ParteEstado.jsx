@@ -1,4 +1,5 @@
 import { useState } from "react";
+import KmInput from "../KmInput";
 import { supabase } from "../../lib/supabaseClient";
 import { S, COLORS } from "../../styles";
 import {
@@ -239,14 +240,7 @@ export default function ParteEstado({ ctx }) {
         <p style={S.sectionTitle}>Tablero</p>
         <div style={S.field}>
           <label style={S.label}>Km *</label>
-          <input
-            style={S.input}
-            type="number"
-            inputMode="numeric"
-            value={campos.km ?? ""}
-            onChange={(e) => cambiarKm(e.target.value)}
-            placeholder="85000"
-          />
+          <KmInput value={campos.km ?? null} onChange={(n) => cambiarKm(n == null ? "" : String(n))} placeholder="85.000" />
         </div>
         <div style={S.field}>
           <label style={S.label}>Nivel de nafta *</label>
