@@ -33,6 +33,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
   - `FichaAuto` — ficha del auto: card con foto chica (72px, se amplía al tocarla; sin foto, ícono de cámara para agregarla) al lado de los datos, e íconos de editar y compartir arriba a la derecha; fechas, lista de sus OTs, resumen total de plata, recomendaciones, compartir, entregar y eliminar.
   - `DetalleOt` — una OT: cronómetro, rentabilidad, botonera, checkpoints, repuestos (gastos asignados al trabajo), editar/eliminar la OT.
   - `Gastos` — cargar gasto + últimos gastos (editar / eliminar).
+  - `Agenda` (próximos 14 días laborables con ocupación y turnos), `NuevoTurno` (+ Turno), `Ajustes` (horario del taller, desde el engranaje de En taller). Ver sección "Turnos (etapa 12)".
   - `Finanzas` — selector de mes y 5 secciones (Resumen, Trabajos, Gastos, Socios, Cajas); piezas en `src/components/finanzas/`. Ver sección "Finanzas (etapa 11)".
   - `NuevoAuto` (ingreso en este orden: 1) cliente, 2) trabajos con sus montos, 3) auto + **foto del frente obligatoria**; sin foto no deja guardar), `EditarAuto`, `VistaCliente`, `Login`.
   - `Peritaje` — peritaje de entrada en 3 pantallas (se carga aparte, con `lazy`, porque trae el generador de PDF).
@@ -112,6 +113,24 @@ Modelo:
 - `cierres_mensuales` (mes = primer día del mes): foto del reparto + `detalle` (números del mes). Mientras un mes no se cierra es **provisorio**. Se cierra en orden (el primer mes sin cerrar del acuerdo) y se reabre solo el último cerrado (borra el cierre). La deuda arrastrada sale del último cierre (arranca en 0); los meses sin cerrar se encadenan con la ganancia provisoria. Un mes cerrado no cambia aunque se editen gastos viejos: `GastoForm` avisa si el gasto es de un mes cerrado.
 - Consultas: el mes se calcula con 2 consultas (autos entregados con trabajos, eventos y repuestos; gastos con fecha del rango) + cierres, saldos de cajas y por cobrar. Nunca una consulta por auto.
 - Pantalla: celular en una columna (tablas con scroll horizontal adentro de su caja, secciones como botones que se deslizan); compu en grilla, ancho máximo 1320px, tarjetas de a 4, "Reparto"/"Cajas" y "Ganancia por tipo"/"Gastos generales" lado a lado. Estilos en `F` (`src/styles.js`).
+
+## Turnos y horas estimadas (etapa 12)
+
+SQL: `supabase/etapa12.sql`. Lógica: `src/lib/capacidad.js`.
+
+- `ordenes_trabajo.horas_estimadas`: obligatoria al crear o editar un trabajo nuevo (`HorasInput`, − / + de a 0,5 h); los viejos pueden quedar vacíos (misma regla que el tipo). En el trabajo, la ficha y Finanzas › Trabajos: "Estimado 6 h · Real 4 h 20 m" (rojo si el real pasó el estimado).
+- `config_taller`: una sola fila (`id = true`): `dias_laborables` (1 = lunes … 7 = domingo), `hora_inicio`, `hora_fin`. Por defecto lunes a viernes de 9 a 19. Se edita en Ajustes; todos los cálculos la leen (`traerConfig`).
+- `turnos` (fecha_hora, cliente, teléfono, patente, marca, modelo, descripción, horas_estimadas, sobreturno, estado pendiente | ingresado | cancelado, auto_id, nota). "Ingresar" abre el ingreso con todo precargado; al guardarlo el turno queda `ingresado` con su `auto_id`. "Cancelar" (con confirmación) lo deja `cancelado`. "Confirmar por WhatsApp" abre wa.me al cliente con el mensaje armado (`mensajeTurno`).
+
+**Cálculo de capacidad** (simple: un solo mecánico, un trabajo detrás de otro):
+1. Horas pendientes = por cada trabajo no terminado de los autos en el taller: horas estimadas − horas ya trabajadas (cronómetro; mínimo 0). Sin estimado no suma y se avisa "N trabajos sin estimar".
+2. Después se suman las horas estimadas de los turnos pendientes (no sobreturnos), en el orden de sus fechas.
+3. Todo eso se reparte desde ahora sobre el horario del taller (solo días y horas laborables, hora argentina) → **"Tenemos trabajo hasta"** (`finTrabajo`).
+4. **Primer turno libre** = el primer momento laborable después de eso. Si al cliente le hacen falta X horas, terminaría en `avanzar(primerLibre, X)`.
+5. Los **sobreturnos** no corren el cálculo de los demás: se muestran aparte (marcados en la agenda, sin ocupar la barra).
+- Un horario es "ocupado" si es antes de `finTrabajo`; ahí (o fuera del horario) el turno solo se guarda como sobreturno.
+- La ocupación de cada día de la agenda sale de los mismos bloques encadenados (`horasOcupadasDia`), sobre las horas del día.
+- Dónde se ve: En taller arriba de todo (`ResumenCapacidad`, abre la agenda) y "Por ingresar" debajo de los autos (`TurnoCard` con Ingresar / WhatsApp / Cancelar).
 
 ## Autos que vuelven
 
