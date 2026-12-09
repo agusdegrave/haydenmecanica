@@ -24,7 +24,6 @@ import {
 } from "../lib/capacidad";
 
 const VACIO = { cliente_nombre: "", cliente_telefono: "", patente: "", marca: "", modelo: "", descripcion: "", nota: "" };
-const fmtHora = (h) => `${Math.floor(h)}:${h % 1 ? "30" : "00"}`;
 
 // "+ Turno": cliente, teléfono, patente (si ya vino, completa los datos como
 // en el ingreso), qué hay que hacerle, horas estimadas y fecha y hora. Sugiere
@@ -124,9 +123,19 @@ export default function NuevoTurno({ onBack, fechaInicial = null }) {
   const pasado = inicio != null && inicio < now;
   const terminaria = inicio != null && horas ? avanzar(inicio, horas, cfg) : null;
 
-  const opcionesHora = cfg ? Array.from({ length: (cfg.hora_fin - cfg.hora_inicio) * 2 }, (_, i) => cfg.hora_inicio + i / 2) : [];
-  if (horaElegida != null && !opcionesHora.includes(horaElegida)) opcionesHora.push(horaElegida);
-  opcionesHora.sort((a, b) => a - b);
+  // Hora libre: cualquier hora del día, minutos de a 15 (si la sugerencia cae
+  // en otro minuto, también se ofrece). Fuera del horario del taller avisa y
+  // queda marcado como sobreturno.
+  const horaH = horaElegida != null ? Math.floor(horaElegida + 1e-9) : null;
+  const horaM = horaElegida != null ? Math.round((horaElegida - horaH) * 60) : null;
+  const opcionesMin = [0, 15, 30, 45];
+  if (horaM != null && !opcionesMin.includes(horaM)) opcionesMin.push(horaM);
+  opcionesMin.sort((a, b) => a - b);
+  function elegirHora(h, m) {
+    const valor = h + m / 60;
+    setHora(valor);
+    if (fechaElegida && cfg && !esLaborable(instanteDe(fechaElegida, valor), cfg)) setSobreturno(true);
+  }
 
   async function guardar(e) {
     e.preventDefault();
@@ -251,11 +260,29 @@ export default function NuevoTurno({ onBack, fechaInicial = null }) {
                 </div>
                 <div style={{ ...S.field, flex: 1, minWidth: 0 }}>
                   <label style={S.label}>Hora</label>
-                  <select style={S.select} value={horaElegida} onChange={(e) => setHora(Number(e.target.value))}>
-                    {opcionesHora.map((h) => (
-                      <option key={h} value={h}>{fmtHora(h)}</option>
-                    ))}
-                  </select>
+                  <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+                    <select
+                      style={{ ...S.select, flex: 1, minWidth: 0, paddingLeft: 8, paddingRight: 4 }}
+                      value={horaH ?? ""}
+                      onChange={(e) => elegirHora(Number(e.target.value), horaM ?? 0)}
+                      aria-label="Hora"
+                    >
+                      {Array.from({ length: 24 }, (_, h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </select>
+                    <span style={{ fontWeight: 800 }}>:</span>
+                    <select
+                      style={{ ...S.select, flex: 1, minWidth: 0, paddingLeft: 8, paddingRight: 4 }}
+                      value={horaM ?? ""}
+                      onChange={(e) => elegirHora(horaH ?? cfg.hora_inicio, Number(e.target.value))}
+                      aria-label="Minutos"
+                    >
+                      {opcionesMin.map((m) => (
+                        <option key={m} value={m}>{String(m).padStart(2, "0")}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
 
