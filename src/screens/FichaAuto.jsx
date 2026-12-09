@@ -6,7 +6,8 @@ import { fmtMoney, gastosDeOt, repuestosAbsorbidos, repuestosCobrados, totalAuto
 import { SELECT_GASTO } from "../lib/gastos";
 import Repuestos from "../components/Repuestos";
 import VisitasAnteriores from "../components/VisitasAnteriores";
-import { formatDuracion, formatEstadia, fmtFechaHora, tiempoTrabajadoNeto } from "../lib/tiempo";
+import { formatDuracion, fmtEstadiaCorta, fmtFechaHora, tiempoTrabajadoNeto } from "../lib/tiempo";
+import { fmtHorasMin } from "../lib/capacidad";
 import { ESTADO_OT, estadoAuto, msEnTaller, otsOrdenadas } from "../lib/estadoAuto";
 import Header from "../components/Header";
 import Recomendaciones from "../components/Recomendaciones";
@@ -223,7 +224,11 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                 <Dato label="Origen" valor={auto.origenes?.nombre} />
                 <Dato label="Ingreso" valor={fmtFechaHora(auto.fecha_ingreso)} />
                 {entregado && <Dato label="Egreso" valor={fmtFechaHora(auto.fecha_egreso)} />}
-                <Dato label="Tiempo en el taller" valor={formatEstadia(msEnTaller(auto, now))} />
+                {/* Estadía = de ingreso a egreso (o ahora); trabajo neto = cronómetro sin pausas. */}
+                <Dato
+                  label="Tiempo"
+                  valor={`Estadía ${fmtEstadiaCorta(msEnTaller(auto, now))} · Trabajo neto ${fmtHorasMin(ots.reduce((acc, o) => acc + tiempoTrabajadoNeto(o.ot_eventos || [], now), 0))}`}
+                />
               </div>
               {auto.notas_ingreso && (
                 <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 8 }}>Notas: {auto.notas_ingreso}</p>

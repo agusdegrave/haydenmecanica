@@ -138,7 +138,7 @@ export const esCajaTitus = (caja) => caja?.tipo === "titus" || (!caja?.tipo && c
 
 // ── Datos ───────────────────────────────────────────────────────────────────
 const SELECT_AUTO_FIN =
-  "id, patente, marca, modelo, fecha_egreso, " +
+  "id, patente, marca, modelo, fecha_ingreso, fecha_egreso, " +
   "ordenes_trabajo(id, titulo, mano_obra, tipo_trabajo_id, horas_estimadas, created_at, ot_eventos(tipo, created_at)), " +
   "gastos(id, tipo, total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo)))";
 
@@ -216,6 +216,8 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
         repCobrados,
         repAbsorbidos: repuestosAbsorbidos(asignados),
         horasMs: suma(trabajos, (t) => t.horasMs),
+        // Estadía: de que entró hasta que se entregó (etapa 13).
+        estadiaMs: a.fecha_ingreso ? new Date(a.fecha_egreso) - new Date(a.fecha_ingreso) : 0,
         total: manoObra + repCobrados,
       };
     })
@@ -271,6 +273,7 @@ export function resumenMes(mes, datos, { cajaTitusId = null, ahora = Date.now() 
       gastosTotal: repAbsorbidos + totalGenerales,
       ganancia: manoObra - repAbsorbidos - totalGenerales,
       horasMs: suma(autos, (a) => a.horasMs),
+      estadiaPromedioMs: autos.length ? suma(autos, (a) => a.estadiaMs) / autos.length : 0,
       titusPuso,
     },
     porTipo: [...tipos.values()].sort((x, y) => y.manoObra - x.manoObra),

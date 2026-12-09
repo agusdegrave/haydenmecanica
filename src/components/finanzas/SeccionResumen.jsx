@@ -1,6 +1,7 @@
 import { COLORS, F } from "../../styles";
 import { textoArqueo } from "../../lib/cajas";
 import { fmtFechaCorta } from "../../lib/gastos";
+import { fmtDias, fmtEstadiaCorta } from "../../lib/tiempo";
 import {
   equilibrios,
   esCajaTitus,
@@ -194,9 +195,12 @@ export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas
         </Card>
       </div>
 
-      <Card titulo="Autos entregados en el mes">
+      <Card
+        titulo="Autos entregados en el mes"
+        accion={res.autos.length > 0 && <span style={F.tarjetaSub}>Estadía promedio del mes {fmtDias(res.numeros.estadiaPromedioMs)}</span>}
+      >
         <Tabla
-          minWidth={760}
+          minWidth={840}
           conTotal
           vacio="Todavía no se entregó ningún auto este mes."
           filas={res.autos}
@@ -205,6 +209,7 @@ export default function SeccionResumen({ compu, mes, res, numeros, fila, alertas
             { titulo: "Entrega", render: (a) => fmtFechaCorta(new Date(new Date(a.fecha_egreso).getTime() - 3 * 3600000).toISOString()), total: "Total" },
             { titulo: "Auto", render: (a) => [a.patente?.toUpperCase(), a.modelo].filter(Boolean).join(" · ") },
             { titulo: "Trabajos", render: (a) => a.resumen },
+            { titulo: "Estadía", derecha: true, render: (a) => fmtEstadiaCorta(a.estadiaMs) },
             { titulo: "Horas", derecha: true, render: (a) => fmtHoras(a.horasMs), total: fmtHoras(res.numeros.horasMs) },
             { titulo: "Mano de obra", derecha: true, render: (a) => fmtPlata(a.manoObra), total: fmtPlata(res.numeros.manoObra) },
             { titulo: "Repuestos", derecha: true, render: (a) => fmtPlata(a.repCobrados), total: fmtPlata(res.numeros.repCobrados) },
