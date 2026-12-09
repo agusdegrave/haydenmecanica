@@ -356,7 +356,21 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
 
       <div style={S.field}>
         <label style={S.label}>Fecha</label>
-        <input style={S.input} type="date" value={fecha} onChange={(e) => setFecha(e.target.value || hoyISO())} />
+        {/* En iOS el input de fecha tiene un ancho mínimo propio y se sale de la card */}
+        <input
+          style={{
+            ...S.input,
+            display: "block",
+            width: "100%",
+            minWidth: 0,
+            maxWidth: "100%",
+            boxSizing: "border-box",
+            WebkitAppearance: "none",
+            appearance: "none",
+            minHeight: 50,
+            textAlign: "left",
+          }}
+          type="date" value={fecha} onChange={(e) => setFecha(e.target.value || hoyISO())} />
       </div>
 
       <div style={S.field}>
