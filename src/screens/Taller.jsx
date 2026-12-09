@@ -14,7 +14,9 @@ import TurnoCard from "../components/TurnoCard";
 // estado de cada OT; para la lista no hacen falta los eventos.
 const SELECT_LISTA =
   "id, patente, marca, modelo, anio, color, foto_url, cliente_nombre, fecha_ingreso, fecha_egreso, created_at, " +
-  "ordenes_trabajo(id, titulo, estado, created_at), " +
+  "ordenes_trabajo(id, titulo, estado, mano_obra, created_at), " +
+  // Para la ganancia de los entregados (mano de obra − repuestos absorbidos).
+  "gastos(tipo, total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo))), " +
   "recomendaciones(urgencia, resuelta), " +
   "peritajes(estado)";
 
