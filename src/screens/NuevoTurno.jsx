@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { S, COLORS } from "../styles";
+import { modoPrueba } from "../lib/modoPrueba";
 import Header from "../components/Header";
 import HorasInput from "../components/HorasInput";
 import MontoInput from "../components/MontoInput";
@@ -132,7 +133,7 @@ export default function NuevoTurno({ onBack, fechaInicial = null }) {
     if (guardando) return;
     if (!form.cliente_nombre.trim()) return setError("Escribí el nombre del cliente.");
     if (!form.descripcion.trim()) return setError("Escribí qué hay que hacerle.");
-    if (!horas) return setError("Cargá las horas estimadas.");
+    if (!horas && !modoPrueba()) return setError("Cargá las horas estimadas.");
     if (!inicio) return setError("Elegí la fecha y la hora.");
     if (pasado) return setError("Ese horario ya pasó.");
     if ((ocupado || fueraDeHorario) && !sobreturno) {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { S, COLORS } from "../../styles";
+import { modoPrueba } from "../../lib/modoPrueba";
 import { comprimirImagen, conLimite, LIMITE_FOTO_MS } from "../../lib/imagen";
 import { subirArchivoPeritaje } from "../../lib/peritaje";
 import { tituloDanio } from "../../lib/checklistPeritaje";
@@ -165,7 +166,7 @@ export default function DaniosCarroceria({ peritajeId, danios, setFotos }) {
               style={{ ...S.btnSecondary, display: "flex", alignItems: "center", justifyContent: "center", boxSizing: "border-box" }}
               onClick={(e) => {
                 // Sin descripción no se guarda ni se abre la cámara.
-                if (!nota.trim()) {
+                if (!nota.trim() && !modoPrueba()) {
                   e.preventDefault();
                   setFaltaNota(true);
                   return;
@@ -178,7 +179,7 @@ export default function DaniosCarroceria({ peritajeId, danios, setFotos }) {
             <button
               type="button"
               style={S.btnPrimary}
-              onClick={() => (nota.trim() ? guardarCapturada() : setFaltaNota(true))}
+              onClick={() => (nota.trim() || modoPrueba() ? guardarCapturada() : setFaltaNota(true))}
             >
               Listo
             </button>

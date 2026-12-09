@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
+import { modoPrueba } from "../lib/modoPrueba";
 import Modal from "./Modal";
 import MontoInput from "./MontoInput";
 import SelectorCatalogo from "./SelectorCatalogo";
@@ -29,12 +30,12 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
       return;
     }
     // Obligatorio en los nuevos; los trabajos viejos pueden quedar sin tipo.
-    if (!form.tipo_trabajo_id && (!editando || ot.tipo_trabajo_id)) {
+    if (!form.tipo_trabajo_id && (!editando || ot.tipo_trabajo_id) && !modoPrueba()) {
       setError("Elegí el tipo de trabajo.");
       return;
     }
     // Horas estimadas: igual que el tipo (los trabajos viejos pueden quedar sin).
-    if (form.horas_estimadas == null && (!editando || ot.horas_estimadas != null)) {
+    if (form.horas_estimadas == null && (!editando || ot.horas_estimadas != null) && !modoPrueba()) {
       setError("Cargá las horas estimadas.");
       return;
     }

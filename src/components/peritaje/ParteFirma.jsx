@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { S, COLORS } from "../../styles";
+import { modoPrueba } from "../../lib/modoPrueba";
 import { conLimite, LIMITE_FOTO_MS } from "../../lib/imagen";
 import { calcularPuntaje } from "../../lib/checklistPeritaje";
 import { generarYSubirPdf, sincronizarRecomendaciones, subirArchivoPeritaje } from "../../lib/peritaje";
@@ -28,8 +29,9 @@ export default function ParteFirma({ ctx, faltantes, guardarYa, onFirmado }) {
     if (enCurso.current) return;
     setError(null);
     if (faltantes.length > 0) return setError("Faltan datos del peritaje (ver arriba).");
-    if (!nombre.trim()) return setError("Escribí el nombre de quien firma.");
-    if (!hayFirma || firmaRef.current?.vacio()) return setError("Falta la firma.");
+    const prueba = modoPrueba(); // modo prueba: se puede firmar sin nombre ni firma
+    if (!prueba && !nombre.trim()) return setError("Escribí el nombre de quien firma.");
+    if (!prueba && (!hayFirma || firmaRef.current?.vacio())) return setError("Falta la firma.");
 
     enCurso.current = true;
     setPaso("guardando");
@@ -52,7 +54,7 @@ export default function ParteFirma({ ctx, faltantes, guardarYa, onFirmado }) {
             observaciones: campos.observaciones,
             proximo_service_km: campos.proximo_service_km,
             puntaje,
-            firmante_nombre: nombre.trim(),
+            firmante_nombre: nombre.trim() || "Prueba",
             firma_url,
             firmado_at: new Date().toISOString(),
             estado: "firmado",

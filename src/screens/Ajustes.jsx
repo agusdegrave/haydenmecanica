@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { S, COLORS } from "../styles";
+import { setModoPrueba, useModoPrueba } from "../lib/modoPrueba";
 import Header from "../components/Header";
 import { CONFIG_DEFECTO, DIAS_CORTOS, guardarConfig, traerConfig } from "../lib/capacidad";
 
@@ -9,6 +10,7 @@ const fmt = (h) => `${Math.floor(h)}:${h % 1 ? "30" : "00"}`;
 // Ajustes simples: horario del taller (días y horas laborables). Si se
 // cambia, todos los cálculos de turnos se ajustan solos.
 export default function Ajustes({ onBack }) {
+  const prueba = useModoPrueba();
   const [cfg, setCfg] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -55,6 +57,47 @@ export default function Ajustes({ onBack }) {
     <div style={S.app}>
       <Header title="Ajustes" subtitle="Hayden Mecánica" onBack={onBack} />
       <div style={S.page}>
+        {/* Solo administradores: para cualquier otra cuenta no existe. */}
+        {prueba.admin && (
+          <div style={{ ...S.card, cursor: "default", display: "flex", alignItems: "center", gap: 12 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p style={{ ...S.rowTitle, margin: 0 }}>Modo prueba</p>
+              <p style={{ ...S.rowMeta, margin: "4px 0 0", whiteSpace: "normal" }}>
+                Deja avanzar sin completar lo obligatorio (peritaje, fotos, firma, horas). Solo en este celular.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={prueba.prendido}
+              onClick={() => setModoPrueba(!prueba.prendido)}
+              style={{
+                width: 52,
+                height: 30,
+                borderRadius: 15,
+                border: "none",
+                flexShrink: 0,
+                cursor: "pointer",
+                position: "relative",
+                background: prueba.prendido ? COLORS.amber : "#3a3a3a",
+                transition: "background .15s",
+              }}
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  top: 3,
+                  left: prueba.prendido ? 25 : 3,
+                  width: 24,
+                  height: 24,
+                  borderRadius: "50%",
+                  background: "#fff",
+                  transition: "left .15s",
+                }}
+              />
+            </button>
+          </div>
+        )}
         {!cfg && <div style={S.spinnerWrap}><p style={{ color: COLORS.textDim }}>Cargando...</p></div>}
         {cfg && (
           <div style={{ ...S.card, cursor: "default" }}>

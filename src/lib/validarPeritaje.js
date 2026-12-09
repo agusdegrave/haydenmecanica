@@ -1,7 +1,9 @@
+import { modoPrueba } from "./modoPrueba";
 import { FOTOS_GENERALES, ITEMS_B, PARTE_A, claveItem, itemRespondido, pideFoto } from "./checklistPeritaje";
 
 // Lo que falta para pasar a la revisión técnica.
 export function faltantesParteA({ campos, items, fotos }) {
+  if (modoPrueba()) return []; // modo prueba: nada es obligatorio
   const f = [];
   for (const g of FOTOS_GENERALES) {
     if (!fotos.some((x) => x.tipo === g.tipo)) f.push(`Foto: ${g.label}`);
@@ -32,6 +34,7 @@ export function faltantesParteA({ campos, items, fotos }) {
 
 // Lo que falta para terminar la revisión técnica (Parte B).
 export function faltantesParteB(items) {
+  if (modoPrueba()) return [];
   const f = [];
   for (const def of ITEMS_B) {
     const fila = items[claveItem(def.seccion, def.id)];

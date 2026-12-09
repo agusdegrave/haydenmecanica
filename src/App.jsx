@@ -8,6 +8,7 @@ import { recargarConVersionNueva, useVersionNueva } from "./lib/useVersionNueva"
 import { useHaySinGuardar } from "./lib/sinGuardar";
 import { AvisoVersionContext } from "./lib/avisoVersion";
 import { useSession } from "./lib/useSession";
+import { revisarAdmin, useModoPrueba } from "./lib/modoPrueba";
 import { useEsCompu } from "./lib/useEsCompu";
 import { supabase } from "./lib/supabaseClient";
 import { S } from "./styles";
@@ -45,6 +46,11 @@ function replaceHistory(state) {
 
 function AppInterna() {
   const session = useSession();
+  const modoPruebaActivo = useModoPrueba().activo;
+  const emailSesion = session?.user?.email || null;
+  useEffect(() => {
+    revisarAdmin(emailSesion);
+  }, [emailSesion]);
   const esCompu = useEsCompu();
   const [pantalla, setPantalla] = useState(HOME);
   // Aviso para la ficha recién creada (ej.: "no se pudo subir la foto"). No va
@@ -61,7 +67,12 @@ function AppInterna() {
     hayVersionNueva && !avisoCerrado && !haySinGuardar && PANTALLAS_SIN_CARGA.includes(pantalla.nombre)
       ? { actualizar: recargarConVersionNueva, cerrar: () => setAvisoCerrado(true) }
       : null;
-  const conAviso = (el) => <AvisoVersionContext.Provider value={avisoVersion}>{el}</AvisoVersionContext.Provider>;
+  const conAviso = (el) => (
+    <AvisoVersionContext.Provider value={avisoVersion}>
+      {modoPruebaActivo && <FranjaModoPrueba />}
+      {el}
+    </AvisoVersionContext.Provider>
+  );
 
   useEffect(() => {
     replaceHistory(HOME);
@@ -285,6 +296,31 @@ function AppInterna() {
 
 // La vista pública (/c/:token) es una pantalla aparte, sin login, sin el
 // historial ni el swipe-atrás de la app interna: no tiene a dónde volver.
+// Franja chica arriba mientras el modo prueba está prendido (solo administradores).
+function FranjaModoPrueba() {
+  return (
+    <div
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 1000,
+        background: "#F59E0B",
+        color: "#111",
+        fontSize: 11,
+        fontWeight: 800,
+        textAlign: "center",
+        padding: "calc(env(safe-area-inset-top) + 1px) 0 1px",
+        letterSpacing: 1,
+        pointerEvents: "none",
+      }}
+    >
+      MODO PRUEBA
+    </div>
+  );
+}
+
 export default function App() {
   const match = window.location.pathname.match(/^\/c\/([^/]+)\/?$/);
   if (match) return <VistaCliente token={match[1]} />;

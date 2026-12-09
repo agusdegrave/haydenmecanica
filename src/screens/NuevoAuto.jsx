@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S, COLORS } from "../styles";
+import { modoPrueba } from "../lib/modoPrueba";
 import { fmtMoney } from "../lib/dinero";
 import { guardarFotoAuto } from "../lib/fotoAuto";
 import { conLimite, LIMITE_FOTO_MS } from "../lib/imagen";
@@ -117,13 +118,15 @@ export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
       setError(`Falta el título del trabajo ${sinTitulo + 1}.`);
       return;
     }
+    // Modo prueba (solo administradores): tipo, horas y foto no son obligatorios.
+    const prueba = modoPrueba();
     const sinTipo = trabajos.findIndex((t) => !trabajoVacio(t) && !t.tipo_trabajo_id);
-    if (sinTipo >= 0) {
+    if (sinTipo >= 0 && !prueba) {
       setError(`Falta el tipo del trabajo ${sinTipo + 1}.`);
       return;
     }
     const sinHoras = trabajos.findIndex((t) => !trabajoVacio(t) && t.horas_estimadas == null);
-    if (sinHoras >= 0) {
+    if (sinHoras >= 0 && !prueba) {
       setError(`Faltan las horas estimadas del trabajo ${sinHoras + 1}.`);
       return;
     }
@@ -136,7 +139,7 @@ export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
       return;
     }
     // Foto del frente obligatoria: es la de la card y la "frente" del peritaje.
-    if (!form.fotoArchivo) {
+    if (!form.fotoArchivo && !prueba) {
       setError("Falta la foto del frente del auto.");
       return;
     }
