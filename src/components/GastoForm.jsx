@@ -13,6 +13,7 @@ import {
   traerConceptos,
 } from "../lib/gastos";
 import { useSinGuardar } from "../lib/sinGuardar";
+import { mesDeFecha, nombreMes, traerMesesCerrados } from "../lib/finanzas";
 import MontoInput from "./MontoInput";
 import SelectorCatalogo from "./SelectorCatalogo";
 
@@ -44,6 +45,7 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
   const [autos, setAutos] = useState(null);
   const [conceptosUsados, setConceptosUsados] = useState([]);
   const [conceptoEnfocado, setConceptoEnfocado] = useState(false);
+  const [mesesCerrados, setMesesCerrados] = useState(null);
   const [cajas] = useCatalogo("cajas");
   const [nuevaCaja, setNuevaCaja] = useState(null); // null = cerrado
   const [guardando, setGuardando] = useState(null); // null | "foto" | "gasto" | "borrar"
@@ -52,6 +54,10 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
   const idRef = useRef(inicial?.id || null);
   const idInputFoto = `foto-comprobante-${useId()}`;
 
+  // Mes cerrado (etapa 11): editar un gasto de ese mes no cambia el cierre.
+  const mesCerrado =
+    [mesDeFecha(inicial?.fecha), mesDeFecha(fecha)].find((m) => m && mesesCerrados?.has(m)) || null;
+
   const sucio = Boolean(concepto.trim() || pagos.some((p) => p.monto) || foto);
   useSinGuardar(sucio && !inicial);
 
@@ -59,6 +65,7 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
     let vivo = true;
     traerAutosEnTaller().then((a) => vivo && setAutos(a), () => vivo && setAutos([]));
     traerConceptos().then((c) => vivo && setConceptosUsados(c), () => {});
+    traerMesesCerrados().then((m) => vivo && setMesesCerrados(m), () => {});
     return () => {
       vivo = false;
     };
@@ -381,6 +388,12 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
           {foto ? "✓ Foto lista" : inicial?.comprobante_url ? "Cambiar foto" : "+ Sacar foto"}
         </label>
       </div>
+
+      {mesCerrado && (
+        <p style={{ ...S.aviso, marginBottom: 12 }}>
+          ⚠ Este gasto es de {nombreMes(mesCerrado).toLowerCase()}, que ya está cerrado: el cierre (reparto entre socios) no cambia.
+        </p>
+      )}
 
       {error && <p style={{ color: COLORS.danger, fontSize: 14, marginBottom: 12 }}>{error}</p>}
 
