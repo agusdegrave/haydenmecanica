@@ -9,7 +9,7 @@ import { comprimirImagen, conLimite, LIMITE_FOTO_MS } from "./imagen";
 
 export const SELECT_GASTO =
   "id, fecha, tipo, concepto, auto_id, ot_id, proveedor_id, cobrar_al_cliente, es_herramienta, total, " +
-  "comprobante_url, created_at, gasto_pagos(id, caja_id, monto), proveedores(nombre), autos(patente), " +
+  "comprobante_url, created_at, gasto_pagos(id, caja_id, monto), proveedores(nombre), autos(patente, marca, modelo), " +
   "ordenes_trabajo(titulo)";
 
 // Fecha de hoy en el celular, "YYYY-MM-DD".
