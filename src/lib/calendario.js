@@ -39,7 +39,7 @@ export async function traerDatosCalendario(mes) {
 }
 
 // Tramos de trabajo (cronómetro corriendo, sin pausas ni repuestos) de cada
-// trabajo: [{ otId, titulo, patente, modelo, ini, fin }]. Mismo criterio que
+// trabajo: [{ otId, titulo, patente, auto, ini, fin }]. Mismo criterio que
 // tiempoTrabajadoNeto (src/lib/tiempo.js): cada evento cierra el tramo abierto.
 export function tramosDeTrabajo(eventos) {
   const porOt = new Map();
@@ -50,7 +50,8 @@ export function tramosDeTrabajo(eventos) {
   const tramos = [];
   for (const [otId, evs] of porOt) {
     const info = evs[0].ordenes_trabajo || {};
-    const base = { otId, titulo: info.titulo || "Trabajo", patente: info.autos?.patente || "", modelo: info.autos?.modelo || "" };
+    const auto = [info.autos?.marca, info.autos?.modelo].filter(Boolean).join(" ");
+    const base = { otId, titulo: info.titulo || "Trabajo", patente: info.autos?.patente || "", auto };
     let abierto = null;
     for (const e of evs) {
       if (e.tipo === "complicacion") continue;
@@ -67,14 +68,14 @@ export function tramosDeTrabajo(eventos) {
 }
 
 // Trabajos hechos un día, con el tiempo neto de ese día:
-// [{ otId, titulo, patente, modelo, ms }] (de mayor a menor).
+// [{ otId, titulo, patente, auto, ms }] (de mayor a menor).
 export function trabajosDelDia(tramos, diaMs, ahora) {
   const fin = diaMs + DIA;
   const porOt = new Map();
   for (const t of tramos) {
     const ms = Math.max(0, Math.min(t.fin ?? ahora, fin) - Math.max(t.ini, diaMs));
     if (ms <= 0) continue;
-    const x = porOt.get(t.otId) || { otId: t.otId, titulo: t.titulo, patente: t.patente, modelo: t.modelo, ms: 0 };
+    const x = porOt.get(t.otId) || { otId: t.otId, titulo: t.titulo, patente: t.patente, auto: t.auto, ms: 0 };
     x.ms += ms;
     porOt.set(t.otId, x);
   }

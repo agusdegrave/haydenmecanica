@@ -195,7 +195,8 @@ export default function Calendario({ onNuevoTurno, onIngresar }) {
         {hechos.map((h) => (
           <div key={h.otId} style={F.fila}>
             <span style={F.filaTexto}>
-              <b>{h.patente}</b> · {h.titulo}
+              <b>{h.patente?.toUpperCase()}</b>
+              {h.auto ? ` · ${h.auto}` : ""} · {h.titulo}
             </span>
             <span style={F.num}>{fmtHorasMin(h.ms)}</span>
           </div>
