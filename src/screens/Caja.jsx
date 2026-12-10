@@ -376,7 +376,7 @@ export default function Caja({ onAbrirAuto }) {
     if (accion === "detalle") setModal({ tipo: "detalle", caja });
     if (accion === "arqueo") setModal({ tipo: "arqueo", caja });
     if (accion === "transferir") setModal({ tipo: "mov", mov: "transferencia", origen: caja.id });
-    if (accion === "renombrar") setModal({ tipo: "caja", caja });
+    if (accion === "editar") setModal({ tipo: "caja", caja });
   }
 
   return (

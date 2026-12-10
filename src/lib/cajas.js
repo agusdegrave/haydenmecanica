@@ -34,8 +34,8 @@ export async function traerPorCobrar() {
 }
 
 // Lo cobrado en efectivo no lleva comprobante; todo lo demás (transferencia,
-// Mercado Pago, Titus...) sí. Se reconoce por el nombre de la caja.
-export const esCajaEfectivo = (c) => /^efectivo/i.test((c?.nombre || "").trim());
+// Mercado Pago, Titus...) sí. Se marca en cada caja (cajas.es_efectivo, etapa 16).
+export const esCajaEfectivo = (c) => Boolean(c?.es_efectivo);
 
 // filas: [{ caja_id, monto }]. La foto del comprobante (etapa 15) es una por
 // cobro: si se cobró con varias cajas, queda en todos sus renglones.
@@ -331,14 +331,16 @@ export async function ordenarCajas(porGrupo) {
   if (e) throw e.error;
 }
 
-export async function crearCaja(nombre, grupoId, orden) {
-  const { error } = await supabase.from("cajas").insert({ nombre: nombre.trim(), grupo_id: grupoId, orden });
+export async function crearCaja(nombre, grupoId, orden, esEfectivo = false) {
+  const { error } = await supabase
+    .from("cajas")
+    .insert({ nombre: nombre.trim(), grupo_id: grupoId, orden, es_efectivo: esEfectivo });
   if (error) throw error.code === "23505" ? new Error("Ya hay una caja con ese nombre (puede estar archivada).") : error;
   await refrescarCatalogo("cajas");
 }
 
-export async function renombrarCaja(id, nombre) {
-  const { error } = await supabase.from("cajas").update({ nombre: nombre.trim() }).eq("id", id);
+export async function editarCaja(id, nombre, esEfectivo) {
+  const { error } = await supabase.from("cajas").update({ nombre: nombre.trim(), es_efectivo: esEfectivo }).eq("id", id);
   if (error) throw error.code === "23505" ? new Error("Ya hay una caja con ese nombre.") : error;
   await refrescarCatalogo("cajas");
 }

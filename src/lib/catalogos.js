@@ -7,7 +7,7 @@ import { supabase } from "./supabaseClient";
 
 export const CATALOGOS = {
   tipos_trabajo: { tabla: "tipos_trabajo", activo: "activo" },
-  cajas: { tabla: "cajas", activo: "activa", campos: "id, nombre, tipo" },
+  cajas: { tabla: "cajas", activo: "activa", campos: "id, nombre, tipo, es_efectivo" },
   proveedores: { tabla: "proveedores", activo: "activo" },
 };
 

@@ -8,10 +8,10 @@ import {
   cajaUsada,
   crearCaja,
   crearGrupoCaja,
+  editarCaja,
   editarMovimiento,
   guardarMovimiento,
   hacerArqueo,
-  renombrarCaja,
   renombrarGrupoCaja,
   textoArqueo,
   textoTitus,
@@ -192,18 +192,19 @@ export function ArqueoModal({ caja, onClose, onGuardado }) {
   );
 }
 
-// Nueva caja (nombre + grupo) o renombrar una (caja dada).
+// Nueva caja (nombre, grupo, si es efectivo) o editar una (caja dada).
 export function CajaFormModal({ caja = null, grupos, grupoInicial, ordenNuevo, onClose, onGuardado }) {
   const [nombre, setNombre] = useState(caja?.nombre || "");
   const [grupo, setGrupo] = useState(grupoInicial || grupos[0]?.id || "");
+  const [esEfectivo, setEsEfectivo] = useState(Boolean(caja?.es_efectivo));
   const { guardando, error, setError, correr } = useGuardar(onGuardado);
   function guardar() {
     if (!nombre.trim()) return setError("Escribí el nombre.");
     if (!caja && !grupo) return setError("Elegí el grupo.");
-    correr(() => (caja ? renombrarCaja(caja.id, nombre) : crearCaja(nombre, grupo, ordenNuevo(grupo))));
+    correr(() => (caja ? editarCaja(caja.id, nombre, esEfectivo) : crearCaja(nombre, grupo, ordenNuevo(grupo), esEfectivo)));
   }
   return (
-    <Modal title={caja ? "Renombrar caja" : "Nueva caja"} onClose={() => !guardando && onClose()}>
+    <Modal title={caja ? "Editar caja" : "Nueva caja"} onClose={() => !guardando && onClose()}>
       <div style={S.field}>
         <label style={S.label}>Nombre</label>
         <input style={S.input} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Ej: Mercado Pago" autoFocus />
@@ -218,6 +219,15 @@ export function CajaFormModal({ caja = null, grupos, grupoInicial, ordenNuevo, o
           </select>
         </div>
       )}
+      <label style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 44, marginBottom: 16, fontSize: 14, fontWeight: 700, color: COLORS.text, cursor: "pointer" }}>
+        <input
+          type="checkbox"
+          checked={esEfectivo}
+          onChange={(e) => setEsEfectivo(e.target.checked)}
+          style={{ width: 24, height: 24, margin: 0, flexShrink: 0, accentColor: COLORS.accent }}
+        />
+        Es efectivo, no pide comprobante
+      </label>
       <Error_ error={error} />
       <Botones onCancelar={onClose} onOk={guardar} textoOk={caja ? "Guardar" : "Crear caja"} guardando={guardando} />
     </Modal>
@@ -254,7 +264,7 @@ const itemMenu = {
   gap: 8,
 };
 
-// Menú de una caja: ver movimientos, arqueo, transferir, renombrar, mover a
+// Menú de una caja: ver movimientos, arqueo, transferir, editar, mover a
 // otro grupo y archivar / borrar (archivar si tiene movimientos; borrar solo
 // si nunca se usó).
 export function MenuCajaModal({ caja, grupos, onClose, onAccion, onMover, onListo }) {
@@ -320,7 +330,7 @@ export function MenuCajaModal({ caja, grupos, onClose, onAccion, onMover, onList
       <button style={itemMenu} onClick={() => onAccion("detalle")}>Ver movimientos</button>
       {!titus && <button style={itemMenu} onClick={() => onAccion("arqueo")}>Hacer arqueo</button>}
       <button style={itemMenu} onClick={() => onAccion("transferir")}>Transferir desde esta caja</button>
-      <button style={itemMenu} onClick={() => onAccion("renombrar")}>Renombrar</button>
+      <button style={itemMenu} onClick={() => onAccion("editar")}>Editar</button>
       <button style={itemMenu} onClick={() => setPaso("mover")}>
         <span>Mover a…</span>
         <span style={{ color: COLORS.textFaint }}>›</span>
