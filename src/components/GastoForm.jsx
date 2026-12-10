@@ -19,6 +19,17 @@ import SelectorCatalogo from "./SelectorCatalogo";
 
 const PAGO_VACIO = { caja_id: null, monto: null };
 
+// Quién paga un gasto asignado a un auto.
+//  - "cliente": se le cobra (al costo); - "taller": lo absorbe;
+//  - "directo": el cliente le pagó a la repuestera. Usa sola la caja especial
+//    "Pagó el cliente": no se eligen cajas, solo el monto.
+const QUIEN_PAGA = [
+  { id: "cliente", texto: "Se le cobra al cliente", color: COLORS.green },
+  { id: "taller", texto: "Lo absorbe el taller", color: COLORS.amber },
+  { id: "directo", texto: "El cliente le pagó a la repuestera", color: COLORS.blue },
+];
+const esCajaCliente = (p) => p.cajas?.tipo === "cliente";
+
 // Formulario "Cargar gasto". Sirve para:
 //  - Caja › "Nuevo movimiento" (Gasto general / Gasto de un auto; preset = el tipo),
 //  - editar un gasto (inicial = el gasto, con su botón Eliminar),
@@ -31,13 +42,18 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
   const [autoId, setAutoId] = useState(base.auto_id || null);
   const [otId, setOtId] = useState(base.ot_id || null);
   const [proveedorId, setProveedorId] = useState(base.proveedor_id || null);
-  const [cobrar, setCobrar] = useState(base.cobrar_al_cliente ?? true);
+  const pagosIniciales = inicial?.gasto_pagos || [];
+  const eraDirecto = pagosIniciales.length > 0 && pagosIniciales.every(esCajaCliente);
+  const [quien, setQuien] = useState(eraDirecto ? "directo" : (base.cobrar_al_cliente ?? true) ? "cliente" : "taller");
   // Ya no se elige en el formulario; al editar un gasto viejo se conserva lo que tenía.
   const esHerramienta = base.es_herramienta ?? false;
   const [concepto, setConcepto] = useState(base.concepto || "");
-  const [pagos, setPagos] = useState(() =>
-    inicial?.gasto_pagos?.length ? inicial.gasto_pagos.map((p) => ({ caja_id: p.caja_id, monto: Number(p.monto) })) : [PAGO_VACIO]
-  );
+  // Con "directo" hay una sola fila sin caja (se pone sola al guardar).
+  const [pagos, setPagos] = useState(() => {
+    if (!pagosIniciales.length) return [PAGO_VACIO];
+    if (eraDirecto) return [{ caja_id: null, monto: pagosIniciales.reduce((acc, p) => acc + Number(p.monto), 0) }];
+    return pagosIniciales.map((p) => ({ caja_id: p.caja_id, monto: Number(p.monto) }));
+  });
   const [fecha, setFecha] = useState(base.fecha || hoyISO());
   const [foto, setFoto] = useState(null);
   const fotoComprimida = useRef(null);
@@ -81,8 +97,13 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
   const trabajosDelAuto = autoElegido?.ordenes_trabajo || [];
 
   // La primera fila de pago arranca en la primera caja (Efectivo).
-  // "Pagó el cliente" solo tiene sentido en un repuesto (gasto asignado).
-  const cajasVisibles = (cajas || []).filter((c) => tipo === "asignado" || c.tipo !== "cliente");
+  // "Pagó el cliente" no se elige acá (va con el botón de quién paga), salvo en
+  // un gasto viejo que la tenga mezclada con otras cajas.
+  const directo = tipo === "asignado" && quien === "directo";
+  const cajaCliente = (cajas || []).find((c) => c.tipo === "cliente");
+  const cajasVisibles = (cajas || []).filter(
+    (c) => c.tipo !== "cliente" || (tipo === "asignado" && pagos.some((p) => p.caja_id === c.id))
+  );
   const cajaNormal = cajasVisibles.find((c) => (c.tipo || "normal") === "normal") || cajasVisibles[0];
   const cajaDe = (p, i) => p.caja_id || (i === 0 && cajaNormal?.id) || null;
   const tipoCajaDe = (p, i) => (cajas || []).find((c) => c.id === cajaDe(p, i))?.tipo || "normal";
@@ -90,6 +111,16 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
   const usaCliente = pagos.some((p, i) => p.monto > 0 && tipoCajaDe(p, i) === "cliente");
   const total = pagos.reduce((acc, p) => acc + Number(p.monto || 0), 0);
   const sugerencias = conceptoEnfocado ? sugerirConceptos(conceptosUsados, tipo, concepto) : [];
+
+  function elegirQuien(id) {
+    if (id === quien) return;
+    // Al entrar o salir de "directo" cambian las cajas: queda una fila con el total.
+    if (id === "directo" || quien === "directo") {
+      setPagos([{ caja_id: null, monto: total || null }]);
+      setNuevaCaja(null);
+    }
+    setQuien(id);
+  }
 
   function setPago(i, campo, valor) {
     setPagos((ps) => ps.map((p, j) => (j === i ? { ...p, [campo]: valor } : p)));
@@ -119,8 +150,13 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
     if (guardando) return;
     if (!concepto.trim()) return setError("Escribí el concepto.");
     if (tipo === "asignado" && !autoId) return setError("Elegí el auto.");
-    const conMonto = pagos.map((p, i) => ({ caja_id: cajaDe(p, i), monto: p.monto })).filter((p) => p.monto > 0);
+    const conMonto = pagos
+      .map((p, i) => ({ caja_id: directo ? cajaCliente?.id : cajaDe(p, i), monto: p.monto }))
+      .filter((p) => p.monto > 0);
     if (conMonto.length === 0) return setError("Cargá el monto.");
+    if (directo && !cajaCliente) {
+      return setError(cajas === null ? "Todavía se están cargando las cajas: probá de nuevo." : 'No se encontró la caja "Pagó el cliente".');
+    }
     if (conMonto.some((p) => !p.caja_id)) return setError("Elegí la caja de cada pago.");
 
     setError(null);
@@ -156,7 +192,9 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
           auto_id: tipo === "asignado" ? autoId : null,
           ot_id: tipo === "asignado" ? otId : null,
           proveedor_id: proveedorId,
-          cobrar_al_cliente: tipo === "asignado" ? cobrar : false,
+          // "directo" va como cobrable: así el cliente lo ve en su link como
+          // "Lo pagó el cliente". No suma al total (lo excluye su caja).
+          cobrar_al_cliente: tipo === "asignado" ? quien !== "taller" : false,
           es_herramienta: tipo === "general" ? esHerramienta : false,
           comprobante_url,
         },
@@ -245,13 +283,13 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
             placeholderNuevo="Ej: Repuestos Norte"
           />
 
-          <div style={{ ...S.opcionesFila(2), marginBottom: 16 }}>
-            <button type="button" style={S.opcion(cobrar, COLORS.green)} onClick={() => setCobrar(true)}>
-              Se le cobra al cliente
-            </button>
-            <button type="button" style={S.opcion(!cobrar, COLORS.amber)} onClick={() => setCobrar(false)}>
-              Lo absorbe el taller
-            </button>
+          <p style={S.label}>¿Quién paga? *</p>
+          <div style={{ ...S.opcionesFila(1), marginBottom: 16 }}>
+            {QUIEN_PAGA.map((q) => (
+              <button key={q.id} type="button" style={S.opcion(quien === q.id, q.color)} onClick={() => elegirQuien(q.id)}>
+                {q.texto}
+              </button>
+            ))}
           </div>
         </>
       )}
@@ -288,8 +326,13 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
         )}
       </div>
 
-      <p style={S.label}>Pago *</p>
-      {pagos.map((p, i) => (
+      <p style={S.label}>{directo ? "Monto *" : "Pago *"}</p>
+      {directo && (
+        <div style={{ marginBottom: 8 }}>
+          <MontoInput value={pagos[0].monto} onChange={(n) => setPago(0, "monto", n)} placeholder="Monto" />
+        </div>
+      )}
+      {!directo && pagos.map((p, i) => (
         <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8 }}>
           <select
             style={{ ...S.select, flex: 1, minWidth: 0 }}
@@ -318,18 +361,20 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
         </div>
       ))}
 
-      <div style={{ display: "flex", gap: 16, marginBottom: 8 }}>
-        <button type="button" style={{ ...S.linkBtn, padding: "6px 0" }} onClick={() => setPagos((ps) => [...ps, PAGO_VACIO])}>
-          + Pagar con otra caja
-        </button>
-        {nuevaCaja === null && (
-          <button type="button" style={{ ...S.linkBtn, padding: "6px 0" }} onClick={() => setNuevaCaja("")}>
-            + Nueva caja
+      {!directo && (
+        <div style={{ display: "flex", gap: 16, marginBottom: 8 }}>
+          <button type="button" style={{ ...S.linkBtn, padding: "6px 0" }} onClick={() => setPagos((ps) => [...ps, PAGO_VACIO])}>
+            + Pagar con otra caja
           </button>
-        )}
-      </div>
+          {nuevaCaja === null && (
+            <button type="button" style={{ ...S.linkBtn, padding: "6px 0" }} onClick={() => setNuevaCaja("")}>
+              + Nueva caja
+            </button>
+          )}
+        </div>
+      )}
 
-      {nuevaCaja !== null && (
+      {!directo && nuevaCaja !== null && (
         <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
           <input
             style={{ ...S.input, flex: 1, minWidth: 0 }}
@@ -353,7 +398,7 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
         </div>
       )}
 
-      {usaCliente && (
+      {(directo || usaCliente) && (
         <p style={{ ...S.rowMeta, whiteSpace: "normal", color: COLORS.green, marginBottom: 8 }}>
           Lo pagó el cliente: no mueve plata del taller y no se le suma al total a cobrar.
         </p>
@@ -376,10 +421,12 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
         />
       )}
 
-      <div style={{ ...S.totalRow, marginBottom: 16 }}>
-        <span>Total</span>
-        <span>{fmtMoney(total)}</span>
-      </div>
+      {!directo && (
+        <div style={{ ...S.totalRow, marginBottom: 16 }}>
+          <span>Total</span>
+          <span>{fmtMoney(total)}</span>
+        </div>
+      )}
 
       <div style={S.field}>
         <label style={S.label}>Fecha</label>

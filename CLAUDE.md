@@ -139,6 +139,7 @@ SQL: `supabase/etapa12.sql`. Lógica: `src/lib/capacidad.js`.
 SQL: `supabase/etapa13.sql`.
 
 - `cajas.tipo`: `normal` | `titus` | `cliente` ("Pagó el cliente") | `a_pagar` ("A pagar (cuenta corriente)"). `esCajaTitus` usa el tipo.
+- **¿Quién paga?** (gasto de un auto, `GastoForm`): "Se le cobra al cliente" / "Lo absorbe el taller" / "El cliente le pagó a la repuestera". La tercera usa sola la caja "Pagó el cliente" y pide solo el monto; esa caja ya no aparece en la lista de cajas (salvo en un gasto viejo que la tenga mezclada con otras).
 - **Pagó el cliente**: solo para repuestos. No mueve plata del taller, no suma al total a cobrar (vista `saldos_autos`, `montoDelTaller`/`pagadoPorCliente` en `dinero.js`) y se muestra "Lo pagó el cliente" en la ficha y el link. Por eso toda consulta de gastos que calcule plata trae `gasto_pagos(monto, cajas(tipo))`.
 - **A pagar**: la compra queda como deuda con su proveedor. `pagos_proveedor` (pago total o parcial desde una caja real, resta del saldo de esa caja). Vista `deudas_proveedores`. Cobros, movimientos y pagos solo ofrecen cajas `normal` (y Titus donde corresponde).
 - Pestaña **Caja**: ver "Pestaña Caja (etapa 14)". Lista de cobros: tocar uno para editar caja, monto y fecha, o borrarlo (con confirmación).
