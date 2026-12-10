@@ -16,6 +16,7 @@ import PullIndicador from "../components/PullIndicador";
 import Lightbox from "../components/Lightbox";
 import OtFormModal from "../components/OtFormModal";
 import CobroModal from "../components/CobroModal";
+import ComprobanteCobro from "../components/ComprobanteCobro";
 import { nombreEnCatalogo, useCatalogo } from "../lib/catalogos";
 import { fmtFechaCorta } from "../lib/gastos";
 import Modal from "../components/Modal";
@@ -59,6 +60,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
   const [error, setError] = useState(null);
   const [agregandoOt, setAgregandoOt] = useState(false);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
+  const [cobroFoto, setCobroFoto] = useState(null); // cobro con su comprobante abierto
   const [modal, setModal] = useState(null); // "entregar" | "eliminar" | "cobro" | "cobroEntrega" | null
   useCatalogo("cajas"); // nombre de la caja de cada cobro
   const [procesando, setProcesando] = useState(false);
@@ -367,8 +369,19 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                     {c.nota ? ` · ${c.nota}` : ""}
                   </span>
                   <span style={{ ...S.filaDatoValor, flexShrink: 0 }}>{fmtMoney(c.monto)}</span>
-                  {c.comprobante_url && (
-                    <button type="button" style={S.ticketBtn} onClick={() => setFotoAmpliada(c.comprobante_url)} aria-label="Ver comprobante">🧾</button>
+                  {c.comprobante_url ? (
+                    <button
+                      type="button"
+                      style={S.ticketBtn}
+                      onClick={() => (soloLectura ? setFotoAmpliada(c.comprobante_url) : setCobroFoto(c))}
+                      aria-label="Ver comprobante"
+                    >
+                      🧾
+                    </button>
+                  ) : !soloLectura && (
+                    <button type="button" style={{ ...S.linkBtn, padding: "6px 0", flexShrink: 0 }} onClick={() => setCobroFoto(c)}>
+                      + Foto
+                    </button>
                   )}
                 </div>
               ))}
@@ -498,6 +511,16 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
             cargar();
           }}
         />
+      )}
+
+      {cobroFoto && (
+        <Modal title={`Cobro de ${fmtMoney(cobroFoto.monto)}`} onClose={() => setCobroFoto(null)}>
+          <p style={{ ...S.rowSub, marginBottom: 12 }}>
+            {[fmtFechaCorta(cobroFoto.fecha), nombreEnCatalogo("cajas", cobroFoto.caja_id), cobroFoto.nota].filter(Boolean).join(" · ")}
+          </p>
+          <ComprobanteCobro cobro={{ ...cobroFoto, auto_id: autoId }} onCambio={cargar} />
+          <button style={S.btnSecondary} onClick={() => setCobroFoto(null)}>Cerrar</button>
+        </Modal>
       )}
 
       {agregandoOt && (

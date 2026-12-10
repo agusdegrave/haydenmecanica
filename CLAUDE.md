@@ -167,7 +167,8 @@ SQL: `supabase/etapa14.sql`. Pantalla `src/screens/Caja.jsx`; piezas en `src/com
 SQL: `supabase/etapa15.sql` (`cobros.comprobante_url`, bucket `comprobantes`, carpeta `cobros/<auto_id>/`).
 
 - `CobroModal` pide la foto si alguna caja con monto no es Efectivo (`esCajaEfectivo`: el nombre empieza con "Efectivo"); en modo prueba es opcional. Si la foto no se puede subir, el cobro no se guarda (se reintenta). Una foto por cobro: con varias cajas queda en todos sus renglones.
-- Se ve con 🧾 en la ficha (tocar la amplía), en Movimientos y en la lista de Cobros (al abrir el cobro). Nunca va en el link del cliente.
+- Cobro ya guardado: `ComprobanteCobro` muestra la foto y deja agregarla o cambiarla (se guarda sola al elegirla, solo en ese renglón). Va en el modal de editar cobro (Movimientos y lista de Cobros) y en la ficha (🧾 o "+ Foto").
+- Se ve con 🧾 en la ficha, en Movimientos y en la lista de Cobros. Nunca va en el link del cliente.
 
 ## Autos que vuelven
 

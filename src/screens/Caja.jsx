@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { S, COLORS, F } from "../styles";
 import Header from "../components/Header";
 import Modal from "../components/Modal";
-import Lightbox from "../components/Lightbox";
+import ComprobanteCobro from "../components/ComprobanteCobro";
 import MontoInput from "../components/MontoInput";
 import CobroModal from "../components/CobroModal";
 import GastoModal from "../components/GastoModal";
@@ -96,15 +96,14 @@ function PagarModal({ deuda, cajas, onClose, onGuardado }) {
   );
 }
 
-// Ver el comprobante de un cobro, editarlo (caja, monto, fecha) o borrarlo con
-// confirmación.
-function EditarCobroModal({ cobro, cajas, onClose, onGuardado }) {
+// Editar un cobro (comprobante, caja, monto, fecha) o borrarlo con
+// confirmación. onFoto: se guardó la foto (el modal sigue abierto).
+function EditarCobroModal({ cobro, cajas, onFoto, onClose, onGuardado }) {
   const reales = cajas.filter((c) => (c.tipo || "normal") === "normal" || c.id === cobro.caja_id);
   const [caja, setCaja] = useState(cobro.caja_id);
   const [monto, setMonto] = useState(cobro.monto);
   const [fecha, setFecha] = useState(cobro.fecha);
   const [confirmarBorrar, setConfirmarBorrar] = useState(false);
-  const [foto, setFoto] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
 
@@ -147,14 +146,7 @@ function EditarCobroModal({ cobro, cajas, onClose, onGuardado }) {
         </>
       ) : (
         <>
-          {cobro.comprobante_url && (
-            <img
-              src={cobro.comprobante_url}
-              alt="Comprobante"
-              onClick={() => setFoto(cobro.comprobante_url)}
-              style={{ width: "100%", maxHeight: 220, objectFit: "contain", background: COLORS.bg, borderRadius: 12, marginBottom: 14, cursor: "pointer", display: "block" }}
-            />
-          )}
+          <ComprobanteCobro cobro={cobro} onCambio={onFoto} />
           <div style={S.field}>
             <label style={S.label}>Caja</label>
             <select style={S.select} value={caja} onChange={(e) => setCaja(e.target.value)}>
@@ -181,7 +173,6 @@ function EditarCobroModal({ cobro, cajas, onClose, onGuardado }) {
           </button>
         </>
       )}
-      <Lightbox url={foto} onClose={() => setFoto(null)} />
     </Modal>
   );
 }
@@ -234,10 +225,13 @@ export default function Caja({ onAbrirAuto }) {
     cargar();
   }, [cargar]);
 
-  const subListo = () => {
-    setSub(null);
+  const refrescarMovimientos = () => {
     setVersion((v) => v + 1);
     cargar();
+  };
+  const subListo = () => {
+    setSub(null);
+    refrescarMovimientos();
   };
 
   // Tocar un renglón de Movimientos: abre su editor.
@@ -524,7 +518,7 @@ export default function Caja({ onAbrirAuto }) {
       {modal?.tipo === "cobro" && (
         <CobroModal autoId={modal.auto.auto_id} falta={modal.auto.falta} onClose={cerrar} onGuardado={listo} />
       )}
-      {modal?.tipo === "editarCobro" && <EditarCobroModal cobro={modal.cobro} cajas={datos.cajas} onClose={cerrar} onGuardado={listo} />}
+      {modal?.tipo === "editarCobro" && <EditarCobroModal cobro={modal.cobro} cajas={datos.cajas} onFoto={cargar} onClose={cerrar} onGuardado={listo} />}
       {modal?.tipo === "pagar" && <PagarModal deuda={modal.deuda} cajas={datos.cajas} onClose={cerrar} onGuardado={listo} />}
       {modal?.tipo === "mov" && (
         <MovimientoModal
@@ -608,7 +602,7 @@ export default function Caja({ onAbrirAuto }) {
           onEliminado={subListo}
         />
       )}
-      {sub?.tipo === "cobro" && <EditarCobroModal cobro={sub.cobro} cajas={datos.cajas} onClose={() => setSub(null)} onGuardado={subListo} />}
+      {sub?.tipo === "cobro" && <EditarCobroModal cobro={sub.cobro} cajas={datos.cajas} onFoto={refrescarMovimientos} onClose={() => setSub(null)} onGuardado={subListo} />}
       {sub?.tipo === "mov" && <EditarMovimientoModal mov={sub.mov} onClose={() => setSub(null)} onGuardado={subListo} />}
       {modal?.tipo === "menuCelu" && <MenuCajaCelu arqueosMes={arqueosMes} onElegir={elegirMenu} onClose={cerrar} />}
       {modal?.tipo === "elegirArqueo" && (

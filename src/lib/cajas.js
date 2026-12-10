@@ -246,6 +246,12 @@ export async function editarCobro(id, { caja_id, monto, fecha }) {
   if (error) throw error;
 }
 
+// Foto del comprobante de un cobro ya guardado (agregarla o cambiarla).
+export async function guardarComprobanteCobro(id, url) {
+  const { error } = await supabase.from("cobros").update({ comprobante_url: url }).eq("id", id);
+  if (error) throw error;
+}
+
 // Editar / borrar un movimiento de caja (transferencia, retiro, saldo inicial,
 // ingreso o egreso manual). monto con el signo que se guarda.
 export async function editarMovimiento(id, { monto, fecha, nota }) {
