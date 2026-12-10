@@ -114,16 +114,16 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
   // Solo se entrega si todos los trabajos están terminados.
   const faltan = ots.filter((o) => o.estado !== "terminada");
 
-  async function entregar() {
+  // conCobro: se acaba de registrar el cobro (ya quedó guardado aunque falle la entrega).
+  async function entregar(conCobro = false) {
     setProcesando(true);
     setAccionError(null);
     const fecha_egreso = new Date().toISOString();
     const { error: err } = await supabase.from("autos").update({ fecha_egreso }).eq("id", autoId);
     setProcesando(false);
-    // Si falta cobrar, se ofrece registrar el cobro ahora (sin obligar).
-    setModal(!err && faltaCobrar > 0 ? "cobroEntrega" : null);
+    setModal(null);
     if (err) {
-      setAccionError(err.message);
+      setAccionError(conCobro ? `El cobro se guardó, pero no se pudo entregar el auto: ${err.message}` : err.message);
       return;
     }
     olvidarCacheTaller();
@@ -391,8 +391,9 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               <button
                 style={{ ...S.btnPrimary, background: COLORS.green, marginBottom: 12 }}
                 onClick={() => setModal("entregar")}
+                disabled={procesando}
               >
-                ✓ Entregar auto
+                {procesando ? "Guardando..." : "✓ Entregar auto"}
               </button>
             )}
 
@@ -425,14 +426,35 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
         </Modal>
       )}
 
-      {modal === "entregar" && faltan.length === 0 && (
+      {modal === "entregar" && faltan.length === 0 && faltaCobrar > 0 && (
+        <Modal title={`Falta cobrar ${fmtMoney(faltaCobrar)}`} onClose={() => !procesando && setModal(null)}>
+          <p style={{ ...S.rowSub, whiteSpace: "normal", marginBottom: 14 }}>
+            Cobrado {fmtMoney(cobrado)} de {fmtMoney(totalCobrar)}.
+          </p>
+          <button
+            style={{ ...S.btnPrimary, background: COLORS.green, marginBottom: 10 }}
+            onClick={() => setModal("cobroEntrega")}
+            disabled={procesando}
+          >
+            Registrar cobro y entregar
+          </button>
+          <button style={{ ...S.btnSecondary, marginBottom: 10 }} onClick={() => entregar()} disabled={procesando}>
+            {procesando ? "Guardando..." : "Entregar igual (queda en Nos deben)"}
+          </button>
+          <button style={{ ...S.linkBtn, width: "100%", padding: "10px 0" }} onClick={() => setModal(null)} disabled={procesando}>
+            Cancelar
+          </button>
+        </Modal>
+      )}
+
+      {modal === "entregar" && faltan.length === 0 && faltaCobrar <= 0 && (
         <Modal title="¿Entregar el auto?" onClose={() => !procesando && setModal(null)}>
           <p style={{ ...S.rowSub, whiteSpace: "normal" }}>
             Se guarda la fecha y hora de egreso (ahora) y el auto pasa a la lista de Entregados.
           </p>
           <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
             <button style={S.btnSecondary} onClick={() => setModal(null)} disabled={procesando}>Cancelar</button>
-            <button style={{ ...S.btnPrimary, background: COLORS.green }} onClick={entregar} disabled={procesando}>
+            <button style={{ ...S.btnPrimary, background: COLORS.green }} onClick={() => entregar()} disabled={procesando}>
               {procesando ? "Guardando..." : "Sí, entregar"}
             </button>
           </div>
@@ -464,11 +486,12 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
         <CobroModal
           autoId={autoId}
           falta={faltaCobrar}
-          intro={modal === "cobroEntrega" ? `El auto se entregó ✓. Falta cobrar ${fmtMoney(faltaCobrar)}: ¿lo registrás ahora?` : null}
-          textoCancelar={modal === "cobroEntrega" ? "Ahora no" : "Cancelar"}
-          onClose={() => setModal(null)}
-          onGuardado={() => {
+          textoGuardar={modal === "cobroEntrega" ? "Guardar y entregar" : undefined}
+          textoCancelar={modal === "cobroEntrega" ? "Volver" : undefined}
+          onClose={() => setModal(modal === "cobroEntrega" ? "entregar" : null)}
+          onGuardado={async () => {
             setModal(null);
+            if (modal === "cobroEntrega") await entregar(true);
             cargar();
           }}
         />

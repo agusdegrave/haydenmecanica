@@ -10,9 +10,9 @@ import MontoInput from "./MontoInput";
 // "Registrar cobro" de un auto: una o más cajas con su monto (se puede cobrar
 // en varias partes: cada vez que se registra, se suma a lo cobrado).
 // falta: lo que queda por cobrar (arranca precargado en la primera fila).
-// intro: texto de arriba (ej.: al entregar el auto). textoCancelar: "Ahora no".
+// textoGuardar / textoCancelar: otros textos (ej.: "Guardar y entregar" / "Volver").
 // embebido: sin su propio Modal (va dentro de Caja › "Nuevo movimiento").
-export default function CobroModal({ autoId, falta, intro, textoCancelar = "Cancelar", embebido = false, onClose, onGuardado }) {
+export default function CobroModal({ autoId, falta, textoGuardar = "Guardar cobro", textoCancelar = "Cancelar", embebido = false, onClose, onGuardado }) {
   const [cajas] = useCatalogo("cajas");
   const [filas, setFilas] = useState([{ caja_id: null, monto: falta > 0 ? falta : null }]);
   const [fecha, setFecha] = useState(hoyISO());
@@ -43,7 +43,6 @@ export default function CobroModal({ autoId, falta, intro, textoCancelar = "Canc
 
   const contenido = (
     <>
-      {intro && <p style={{ ...S.rowSub, whiteSpace: "normal", marginBottom: 12 }}>{intro}</p>}
       {falta > 0 && (
         <p style={{ ...S.rowMeta, marginBottom: 12 }}>Falta cobrar {fmtPlata(falta)}</p>
       )}
@@ -105,7 +104,7 @@ export default function CobroModal({ autoId, falta, intro, textoCancelar = "Canc
           {textoCancelar}
         </button>
         <button type="button" style={{ ...S.btnPrimary, background: COLORS.green }} onClick={guardar} disabled={guardando}>
-          {guardando ? "Guardando..." : "Guardar cobro"}
+          {guardando ? "Guardando..." : textoGuardar}
         </button>
       </div>
     </>
