@@ -32,7 +32,7 @@ const SELECT_FICHA =
   "ordenes_trabajo(id, titulo, estado, mano_obra, horas_estimadas, token_publico, created_at, ot_eventos(tipo, created_at)), " +
   `gastos(${SELECT_GASTO}), ` +
   "recomendaciones(*), " +
-  "cobros(id, fecha, caja_id, monto, nota, created_at), " +
+  "cobros(id, fecha, caja_id, monto, nota, comprobante_url, created_at), " +
   "peritajes(id, estado, puntaje, firmado_at)";
 
 function traerAuto(autoId) {
@@ -361,12 +361,15 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                   : `✓ Cobrado ${fmtMoney(cobrado)} de ${fmtMoney(totalCobrar)}`}
               </p>
               {cobros.map((c) => (
-                <div key={c.id} style={S.filaDato}>
-                  <span style={{ ...S.rowMeta, margin: 0 }}>
+                <div key={c.id} style={{ ...S.filaDato, alignItems: "center" }}>
+                  <span style={{ ...S.rowMeta, margin: 0, flex: 1 }}>
                     {fmtFechaCorta(c.fecha)} · {nombreEnCatalogo("cajas", c.caja_id) || "Caja"}
                     {c.nota ? ` · ${c.nota}` : ""}
                   </span>
-                  <span style={S.filaDatoValor}>{fmtMoney(c.monto)}</span>
+                  <span style={{ ...S.filaDatoValor, flexShrink: 0 }}>{fmtMoney(c.monto)}</span>
+                  {c.comprobante_url && (
+                    <button type="button" style={S.ticketBtn} onClick={() => setFotoAmpliada(c.comprobante_url)} aria-label="Ver comprobante">🧾</button>
+                  )}
                 </div>
               ))}
               {!soloLectura && (

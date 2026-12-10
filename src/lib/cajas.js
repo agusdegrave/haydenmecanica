@@ -33,11 +33,25 @@ export async function traerPorCobrar() {
     .filter((a) => a.falta > 0);
 }
 
-// filas: [{ caja_id, monto }]
-export async function guardarCobros(autoId, fecha, filas, nota = null) {
+// Lo cobrado en efectivo no lleva comprobante; todo lo demás (transferencia,
+// Mercado Pago, Titus...) sí. Se reconoce por el nombre de la caja.
+export const esCajaEfectivo = (c) => /^efectivo/i.test((c?.nombre || "").trim());
+
+// filas: [{ caja_id, monto }]. La foto del comprobante (etapa 15) es una por
+// cobro: si se cobró con varias cajas, queda en todos sus renglones.
+export async function guardarCobros(autoId, fecha, filas, nota = null, comprobanteUrl = null) {
   const { error } = await supabase
     .from("cobros")
-    .insert(filas.map((f) => ({ auto_id: autoId, fecha, caja_id: f.caja_id, monto: f.monto, nota: nota || null })));
+    .insert(
+      filas.map((f) => ({
+        auto_id: autoId,
+        fecha,
+        caja_id: f.caja_id,
+        monto: f.monto,
+        nota: nota || null,
+        comprobante_url: comprobanteUrl,
+      }))
+    );
   if (error) throw error;
 }
 
@@ -68,7 +82,7 @@ export async function traerMovimientosCaja(cajaId, limite = 40) {
 export async function traerMovimientos({ cajaId = null, limite = 40 } = {}) {
   const porCaja = (q, campo = "caja_id") => (cajaId ? q.eq(campo, cajaId) : q);
   const [cobros, pagos, movs, aProveedores] = await Promise.all([
-    porCaja(supabase.from("cobros").select("id, fecha, monto, caja_id, nota, created_at, autos(id, patente, marca, modelo), cajas(nombre)"))
+    porCaja(supabase.from("cobros").select("id, fecha, monto, caja_id, nota, comprobante_url, created_at, autos(id, patente, marca, modelo), cajas(nombre)"))
       .order("fecha", { ascending: false })
       .limit(limite),
     // Gastos pagados (al menos en parte) con esta caja; solo su pago con ella.
@@ -98,7 +112,7 @@ export async function traerMovimientos({ cajaId = null, limite = 40 } = {}) {
       cajaId: c.caja_id,
       fecha: c.fecha,
       creado: c.created_at,
-      texto: `Cobro${c.autos?.patente ? ` ${c.autos.patente}` : ""}`,
+      texto: `Cobro${c.autos?.patente ? ` ${c.autos.patente}` : ""}${c.comprobante_url ? " 🧾" : ""}`,
       monto: Number(c.monto),
       auto: c.autos,
       raw: { ...c, monto: Number(c.monto) },
@@ -219,7 +233,7 @@ export async function traerTitusPusoMes(cajaTitusId, mes) {
 export async function traerCobros(limite = 60) {
   const { data, error } = await supabase
     .from("cobros")
-    .select("id, fecha, caja_id, monto, nota, created_at, autos(id, patente, marca, modelo), cajas(nombre)")
+    .select("id, fecha, caja_id, monto, nota, comprobante_url, created_at, autos(id, patente, marca, modelo), cajas(nombre)")
     .order("fecha", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(limite);

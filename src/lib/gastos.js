@@ -86,11 +86,12 @@ export function sugerirConceptos(usados, tipo, texto, max = 5) {
   return [...mismos, ...otros].slice(0, max);
 }
 
-// Sube la foto del comprobante (ya comprimida o no). Nombre único: el bucket
-// no deja pisar archivos.
-export async function subirComprobante(gastoId, archivoOBlob) {
+// Sube la foto del comprobante de un gasto o de un cobro (ya comprimida o no).
+// carpeta: id del gasto, o "cobros/<id del auto>". Nombre único: el bucket no
+// deja pisar archivos.
+export async function subirComprobante(carpeta, archivoOBlob) {
   const blob = archivoOBlob instanceof File ? await comprimirImagen(archivoOBlob) : archivoOBlob;
-  const path = `${gastoId}/${crypto.randomUUID()}.jpg`;
+  const path = `${carpeta}/${crypto.randomUUID()}.jpg`;
   const { error } = await conLimite(
     supabase.storage.from("comprobantes").upload(path, blob, { contentType: "image/jpeg" }),
     LIMITE_FOTO_MS,

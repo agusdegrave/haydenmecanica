@@ -109,7 +109,7 @@ Reglas de cálculo:
 - **Caja "Titus"**: los gastos pagados con ella cuentan como gasto del taller igual que los demás, y además se muestran aparte como "Titus puso este mes $X" (para que Matías los compense). No se descuentan solos del reparto. Esa caja no muestra saldo.
 
 Modelo:
-- `cobros` (auto_id, fecha, caja_id, monto, nota): lo que paga el cliente, en partes y con varias cajas. Ficha: "Cobrado $X de $Y · Falta $Z" + "Registrar cobro" (`CobroModal`); al tocar "Entregar auto" con saldo pendiente: aviso "Falta cobrar $X" con "Registrar cobro y entregar" (guarda el cobro y entrega) o "Entregar igual (queda en Nos deben)". **Por cobrar** = autos entregados desde diciembre 2026 con saldo pendiente (vista `saldos_autos`).
+- `cobros` (auto_id, fecha, caja_id, monto, nota, `comprobante_url`): lo que paga el cliente, en partes y con varias cajas. Ficha: "Cobrado $X de $Y · Falta $Z" + "Registrar cobro" (`CobroModal`); al tocar "Entregar auto" con saldo pendiente: aviso "Falta cobrar $X" con "Registrar cobro y entregar" (guarda el cobro y entrega) o "Entregar igual (queda en Nos deben)". **Por cobrar** = autos entregados desde diciembre 2026 con saldo pendiente (vista `saldos_autos`).
 - `movimientos_caja` (tipo saldo_inicial | retiro_socio (+ `socio` hayden/titus) | transferencia (+ caja_destino_id) | ajuste (con signo)). `arqueos_caja`: cada arqueo (contado, saldo de la app, diferencia).
 - **Saldo de una caja** = saldo inicial + cobros − pagos de gastos ± movimientos: función `saldo_caja()` y vista `saldos_cajas` (con el último arqueo). `hacer_arqueo()` registra el arqueo y, si no coincide, un ajuste por la diferencia.
 - `cierres_mensuales` (mes = primer día del mes): foto del reparto + `detalle` (números del mes). Mientras un mes no se cierra es **provisorio**. Se cierra en orden (el primer mes sin cerrar del acuerdo) y se reabre solo el último cerrado (borra el cierre). La deuda arrastrada sale del último cierre (arranca en 0); los meses sin cerrar se encadenan con la ganancia provisoria. Un mes cerrado no cambia aunque se editen gastos viejos: `GastoForm` avisa si el gasto es de un mes cerrado.
@@ -161,6 +161,13 @@ SQL: `supabase/etapa14.sql`. Pantalla `src/screens/Caja.jsx`; piezas en `src/com
 - **"Nuevo movimiento"** (`caja/NuevoMovimiento.jsx`) reemplaza a "Cargar gasto" y a "Nuevo movimiento manual". Arriba se elige qué es: Gasto general / Gasto de un auto (`GastoForm` con `preset.tipo`), Cobro de un auto (los que deben primero con lo que falta, después los del taller; `CobroModal embebido`) u Otro ingreso (`movimientos_caja` tipo `ajuste` positivo con "De qué es"; el ajuste del arqueo lleva nota "Arqueo"). "+ Agregar repuesto" de la ficha sigue abriendo directo el gasto del auto.
 - **Movimientos**: una sola lista de todo lo que entra y sale (cada gasto en un renglón con sus cajas, cobros, pagos a proveedores, transferencias, retiros, saldos iniciales, ajustes), filtros por caja, tipo, auto y texto. Tocar uno: gasto → `GastoModal` (editar / eliminar), cobro → editar / borrar, movimiento de caja → monto, fecha, nota o borrar; pago a proveedor solo borrar (vuelve a la deuda); el ajuste por arqueo no se toca.
 - Debajo: Nos deben (Registrar cobro), Debemos (Pagar) y la lista de cobros editables.
+
+## Comprobante de los cobros (etapa 15)
+
+SQL: `supabase/etapa15.sql` (`cobros.comprobante_url`, bucket `comprobantes`, carpeta `cobros/<auto_id>/`).
+
+- `CobroModal` pide la foto si alguna caja con monto no es Efectivo (`esCajaEfectivo`: el nombre empieza con "Efectivo"); en modo prueba es opcional. Si la foto no se puede subir, el cobro no se guarda (se reintenta). Una foto por cobro: con varias cajas queda en todos sus renglones.
+- Se ve con 🧾 en la ficha (tocar la amplía), en Movimientos y en la lista de Cobros (al abrir el cobro). Nunca va en el link del cliente.
 
 ## Autos que vuelven
 
