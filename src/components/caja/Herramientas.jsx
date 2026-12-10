@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { S, COLORS } from "../../styles";
+import { useBloquearScroll } from "../../lib/useBloquearScroll";
 
 // Barra de herramientas de la pestaña Caja (como la de Titus): buscador a la
 // izquierda y los botones a la derecha, con "+ Nuevo movimiento" (gastos,
@@ -310,8 +311,9 @@ const OPCIONES_MENU_CAJA = [
 ];
 
 export function MenuCajaCelu({ arqueosMes, onElegir, onClose }) {
+  useBloquearScroll();
   return (
-    <div style={S.modalOverlay} data-no-swipe onClick={onClose}>
+    <div style={S.modalOverlay} data-no-swipe data-capa onClick={onClose}>
       <div style={{ ...S.modalSheet, padding: "8px 8px", paddingBottom: "calc(10px + env(safe-area-inset-bottom))" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ width: 36, height: 4, borderRadius: 2, background: COLORS.cardBorder, margin: "4px auto 8px" }} />
         {OPCIONES_MENU_CAJA.map((o) => {

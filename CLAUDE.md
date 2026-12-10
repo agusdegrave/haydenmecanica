@@ -23,6 +23,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 - `src/lib/supabaseClient.js` — cliente Supabase.
 - `src/lib/tiempo.js` — cálculo de tiempos a partir de eventos (`tiempoTrabajadoNeto`, `tiempoDesde`, `formatDuracion`). **Los tiempos nunca se guardan como contador**, siempre se recalculan de los timestamps de `ot_eventos` para que no se desincronicen.
 - `src/lib/useNow.js` — hook que fuerza re-render periódico para que los contadores en vivo avancen.
+- `src/lib/useBloquearScroll.js` — con un menú o modal abierto, el fondo no scrollea. `Modal` y `Lightbox` ya lo usan; **una capa nueva que no sea `Modal` tiene que llamar al hook y llevar `data-capa`**.
 - `src/lib/estadoAuto.js` — estado general del auto a partir de sus OTs (`estadoAuto`), resumen de trabajos ("Enfriador de aceite + 4 más"), tiempo en el taller (`msEnTaller`), etiquetas de estado de cada OT (`ESTADO_OT`).
 - `src/lib/formAuto.js` — valores del formulario del auto y armado de la fila (`camposAuto`, `limpiarPatente`). `src/lib/fotoAuto.js` sube la foto principal al bucket `autos-fotos`.
 - `src/lib/cacheTaller.js` — última lista de autos (se borra al entregar o eliminar un auto).

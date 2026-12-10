@@ -436,6 +436,7 @@ export const S = {
     borderBottom: "none",
     maxHeight: "90svh",
     overflowY: "auto",
+    overscrollBehavior: "contain",
   },
   modalTitle: {
     fontSize: 17,
