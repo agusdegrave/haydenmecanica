@@ -69,13 +69,14 @@ const PESTANAS = [
   { id: "finanzas", Icono: IconoGrafico, label: "Finanzas" },
 ];
 
-// arriba: en la compu el menú va arriba de la pantalla (mismas 3 opciones).
-export default function TabBar({ actual, onCambiar, arriba = false }) {
+// arriba: en la compu el menú va arriba de la pantalla (mismas opciones).
+// ocultas: pestañas que este usuario no ve (perfil limitado: Caja y Finanzas).
+export default function TabBar({ actual, onCambiar, arriba = false, ocultas = [] }) {
   return (
     <nav style={arriba ? S.menuArriba : S.tabBar} data-no-swipe>
       <div style={arriba ? S.menuArribaInner : { display: "flex", width: "100%" }}>
         {arriba && <div style={{ ...S.logoBox, width: 34, height: 34, fontSize: 15, marginRight: 8 }}>H</div>}
-        {PESTANAS.map((p) => (
+        {PESTANAS.filter((p) => !ocultas.includes(p.id)).map((p) => (
           <button
             key={p.id}
             type="button"

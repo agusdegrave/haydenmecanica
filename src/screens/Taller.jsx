@@ -30,7 +30,7 @@ let pestanaGuardada = "taller";
 // Turnos pendientes ("Por ingresar"): se recuerdan al ir y volver.
 let capacidadGuardada = null;
 
-export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje, onAjustes, onVerCalendario, onNuevoTurno, onIngresarTurno }) {
+export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje, onAjustes, onVerCalendario, onNuevoTurno, onIngresarTurno, verGanancia = true }) {
   const [autos, setAutos] = useState(leerCacheTaller);
   const [error, setError] = useState(null);
   const [pestana, setPestana] = useState(pestanaGuardada);
@@ -112,6 +112,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
             now={now}
             onClick={() => onSelectAuto(auto.id)}
             onPeritaje={() => onPeritaje(auto.id)}
+            verGanancia={verGanancia}
           />
         ))}
 

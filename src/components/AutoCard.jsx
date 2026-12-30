@@ -12,13 +12,14 @@ const THUMB = 64;
 // (nowrap + ellipsis), nunca se parte en dos.
 // Es un div (no un <button>) porque adentro va la etiqueta "Peritaje", que
 // también se toca.
-export default function AutoCard({ auto, now, onClick, onPeritaje }) {
+// verGanancia: false para el perfil limitado (no ve lo que se ganó).
+export default function AutoCard({ auto, now, onClick, onPeritaje, verGanancia = true }) {
   const estado = estadoAuto(auto);
   const titulo = [auto.marca, auto.modelo, auto.anio].filter(Boolean).join(" ") || "Auto sin datos";
   const entregado = Boolean(auto.fecha_egreso);
   const conPeritajePendiente = !entregado && peritajePendiente(auto);
   // Entregados: cuánto se le ganó (mano de obra − repuestos que absorbió el taller).
-  const ganancia = entregado
+  const ganancia = entregado && verGanancia
     ? (auto.ordenes_trabajo || []).reduce((acc, o) => acc + Number(o.mano_obra || 0), 0) -
       repuestosAbsorbidos((auto.gastos || []).filter((g) => g.tipo === "asignado"))
     : null;
