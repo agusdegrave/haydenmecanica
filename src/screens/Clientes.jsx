@@ -4,7 +4,7 @@ import Header from "../components/Header";
 import PullIndicador from "../components/PullIndicador";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 import { fmtFecha } from "../lib/tiempo";
-import { armarAutos, armarClientes, coincide, traerIngresos } from "../lib/clientes";
+import { armarAutos, armarClientes, coincide, patenteSirve, traerIngresos } from "../lib/clientes";
 
 // Pestaña Clientes: todos los autos que atendimos y sus dueños. Un cliente
 // con varios autos va en una sola tarjeta con todos sus autos juntos.
@@ -84,7 +84,7 @@ function TarjetaCliente({ cliente, onAbrir }) {
 export default function Clientes({ onAbrirAuto, onAbrirPerfil }) {
   // Patentes de relleno ("000000") no sirven para juntar visitas: va la ficha.
   const abrir = (auto) =>
-    auto.patente && auto.patente.length >= 6 && !/^(.)\1+$/.test(auto.patente) ? onAbrirPerfil(auto.patente) : onAbrirAuto(auto.ultimo.id);
+    patenteSirve(auto.patente) ? onAbrirPerfil(auto.patente) : onAbrirAuto(auto.ultimo.id);
   const [ingresos, setIngresos] = useState(ingresosGuardados);
   const [error, setError] = useState(null);
   const [vista, setVista] = useState(vistaGuardada);

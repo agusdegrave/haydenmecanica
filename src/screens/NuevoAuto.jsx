@@ -13,6 +13,7 @@ import MontoInput from "../components/MontoInput";
 import SelectorCatalogo from "../components/SelectorCatalogo";
 import HorasInput from "../components/HorasInput";
 import { cambiarEstadoTurno } from "../lib/capacidad";
+import { useDireccion } from "../lib/perfil";
 import { SugerenciasCliente, SugerenciasPatente } from "../components/SugerenciasIngreso";
 import { useClientesYAutos } from "../lib/useClientesYAutos";
 
@@ -27,7 +28,7 @@ function trabajoVacio(t) {
 
 // turno: si se ingresa desde un turno (etapa 12), viene todo precargado y al
 // guardar el turno queda "ingresado" y vinculado al auto.
-export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
+export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = null }) {
   const [form, setForm] = useState(() =>
     turno
       ? {
@@ -58,6 +59,13 @@ export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
   const visitas = busqueda.patente === patenteActual ? busqueda.visitas : null;
   const kmAnterior = kmMaximo(visitas);
   const kmMenor = kmAnterior != null && form.km_ingreso !== "" && Number(form.km_ingreso) < kmAnterior;
+  // La patente es el auto: si ya está en el taller no se carga otra vez, se
+  // le agrega el trabajo a ese ingreso.
+  const yaEnTaller = visitas?.find((v) => !v.fecha_egreso) || null;
+  // Dirección (Matías y Agustín) puede guardar sin foto y con menos km que la
+  // visita anterior (cuando el km viejo estaba mal cargado).
+  const direccion = useDireccion();
+  const [kmConfirmado, setKmConfirmado] = useState(false);
 
   useEffect(() => {
     if (patenteActual.length < 6) return undefined;
@@ -165,12 +173,16 @@ export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
       setError("Cargá al menos un trabajo con su título.");
       return;
     }
-    if (kmMenor) {
+    if (yaEnTaller) {
+      setError("Este auto ya está en el taller: abrí ese ingreso y agregale el trabajo ahí.");
+      return;
+    }
+    if (kmMenor && !(direccion && kmConfirmado)) {
       setError(`Los km no pueden ser menores a los de la última visita (${kmAnterior.toLocaleString("es-AR")} km).`);
       return;
     }
     // Foto del frente obligatoria: es la de la card y la "frente" del peritaje.
-    if (!form.fotoArchivo && !prueba) {
+    if (!form.fotoArchivo && !prueba && !direccion) {
       setError("Falta la foto del frente del auto.");
       return;
     }
@@ -343,17 +355,29 @@ export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
             avisoPatente={
               <>
                 <SugerenciasPatente texto={form.patente} autos={autos} onElegir={(a) => usarAuto(a, true)} />
-                {visitas?.length > 0 && <AvisoVisitas visitas={visitas} />}
+                {visitas?.length > 0 && <AvisoVisitas visitas={visitas} yaEnTaller={yaEnTaller} onAbrir={onAbrirAuto} />}
               </>
             }
             avisoKm={
               kmMenor && (
-                <p style={{ color: COLORS.danger, fontSize: 13, fontWeight: 700, margin: "6px 0 0" }}>
-                  ⚠ Menos km que la última visita ({kmAnterior.toLocaleString("es-AR")} km)
-                </p>
+                <>
+                  <p style={{ color: COLORS.danger, fontSize: 13, fontWeight: 700, margin: "6px 0 0" }}>
+                    ⚠ Menos km que la última visita ({kmAnterior.toLocaleString("es-AR")} km)
+                  </p>
+                  {direccion && (
+                    <label style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 44, fontSize: 13.5, fontWeight: 700, color: COLORS.text, cursor: "pointer" }}>
+                      <input type="checkbox" checked={kmConfirmado} onChange={(e) => setKmConfirmado(e.target.checked)} style={{ width: 20, height: 20 }} />
+                      Los km de antes estaban mal: guardar igual
+                    </label>
+                  )}
+                </>
               )
             }
           />
+
+          {direccion && !form.fotoArchivo && (
+            <p style={{ ...S.rowMeta, whiteSpace: "normal", marginBottom: 12 }}>Con tu perfil podés guardar sin la foto del frente.</p>
+          )}
 
           {error && <p style={{ color: "#DC2626", fontSize: 14, marginBottom: 12 }}>{error}</p>}
 
@@ -367,15 +391,26 @@ export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
 }
 
 // "Este auto ya estuvo en el taller (3 visitas, la última el 12/08)"
-function AvisoVisitas({ visitas }) {
+// Si todavía está en el taller no se puede cargar de nuevo: se abre ese ingreso.
+function AvisoVisitas({ visitas, yaEnTaller, onAbrir }) {
   const ultima = new Date(visitas[0].fecha_ingreso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" });
-  const sigueAdentro = visitas.some((v) => !v.fecha_egreso);
+  if (yaEnTaller) {
+    return (
+      <div style={{ ...S.aviso, marginTop: 8, marginBottom: 0, flexDirection: "column", alignItems: "stretch" }}>
+        <span>Este auto ya está en el taller (ingresó el {ultima}). No hace falta cargarlo de nuevo: agregale el trabajo a ese ingreso.</span>
+        {onAbrir && (
+          <button type="button" style={{ ...S.btnChico, alignSelf: "flex-start" }} onClick={() => onAbrir(yaEnTaller.id)}>
+            Abrir ese ingreso
+          </button>
+        )}
+      </div>
+    );
+  }
   return (
     <div style={{ ...S.aviso, marginTop: 8, marginBottom: 0 }}>
       <span style={{ flex: 1, minWidth: 0 }}>
-        Este auto ya estuvo en el taller ({visitas.length} {visitas.length === 1 ? "visita" : "visitas"}, la última el {ultima}).
-        Completamos los datos con los del último ingreso: revisalos.
-        {sigueAdentro && " Ojo: todavía figura en el taller sin entregar."}
+        Este auto ya vino al taller ({visitas.length} {visitas.length === 1 ? "visita" : "visitas"}, la última el {ultima}): esta
+        va a ser su visita {visitas.length + 1}. Completamos los datos con los del último ingreso: revisalos.
       </span>
     </div>
   );

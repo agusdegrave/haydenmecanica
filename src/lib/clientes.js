@@ -16,6 +16,10 @@ export async function traerIngresos() {
   return data || [];
 }
 
+// La patente es la identidad del auto. Las de relleno ("000000") no sirven
+// para juntar visitas.
+export const patenteSirve = (p) => Boolean(p) && p.length >= 6 && !/^(.)\1+$/.test(p);
+
 export function claveNombre(nombre) {
   return (nombre || "")
     .normalize("NFD")

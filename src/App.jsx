@@ -186,6 +186,7 @@ function AppInterna() {
         <NuevoAuto
           turno={pantalla.turno || null}
           onCancel={volver}
+          onAbrirAuto={(autoId) => reemplazarPantalla({ nombre: "ficha", autoId })}
           onCreado={(autoId, aviso) => {
             setAvisoFicha(aviso ? { autoId, texto: aviso } : null);
             reemplazarPantalla({ nombre: "ficha", autoId });
@@ -209,6 +210,7 @@ function AppInterna() {
         onEditar={() => navegarA({ nombre: "editarAuto", autoId: pantalla.autoId })}
         onPeritaje={() => navegarA({ nombre: "peritaje", autoId: pantalla.autoId, paso: 1 })}
         onAbrirVisita={(autoId) => navegarA({ nombre: "ficha", autoId, soloLectura: true })}
+        onPerfil={(patente) => navegarA({ nombre: "perfilAuto", patente })}
         soloLectura={Boolean(pantalla.soloLectura)}
       />
     );
