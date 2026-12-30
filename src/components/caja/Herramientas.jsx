@@ -47,8 +47,8 @@ const IBuscar = () => (
   </svg>
 );
 
-// Pestañas Caja | Arqueos, con un globito con los arqueos hechos este mes.
-export function PestanasCaja({ tab, onTab, arqueosMes }) {
+// Pestañas Caja | Arqueos, con un globito con los arqueos pendientes de aprobación.
+export function PestanasCaja({ tab, onTab, arqueosPendientes }) {
   return (
     <div style={{ display: "inline-flex", borderRadius: 10, border: `1px solid ${COLORS.cardBorder}`, overflow: "hidden", marginBottom: 12 }}>
       {["caja", "arqueos"].map((t) => (
@@ -72,9 +72,9 @@ export function PestanasCaja({ tab, onTab, arqueosMes }) {
           }}
         >
           {t === "caja" ? "Caja" : "Arqueos"}
-          {t === "arqueos" && arqueosMes > 0 && (
+          {t === "arqueos" && arqueosPendientes > 0 && (
             <span
-              title={`${arqueosMes} arqueo${arqueosMes === 1 ? "" : "s"} este mes`}
+              title={`${arqueosPendientes} arqueo${arqueosPendientes === 1 ? "" : "s"} pendiente${arqueosPendientes === 1 ? "" : "s"} de aprobación`}
               style={{
                 minWidth: 18,
                 height: 18,
@@ -89,7 +89,7 @@ export function PestanasCaja({ tab, onTab, arqueosMes }) {
                 justifyContent: "center",
               }}
             >
-              {arqueosMes}
+              {arqueosPendientes}
             </span>
           )}
         </button>
@@ -310,7 +310,7 @@ const OPCIONES_MENU_CAJA = [
   { id: "grupo", texto: "Nuevo grupo", icono: IGrupo },
 ];
 
-export function MenuCajaCelu({ arqueosMes, onElegir, onClose }) {
+export function MenuCajaCelu({ arqueosPendientes, onElegir, onClose }) {
   useBloquearScroll();
   return (
     <div style={S.modalOverlay} data-no-swipe data-capa onClick={onClose}>
@@ -346,12 +346,12 @@ export function MenuCajaCelu({ arqueosMes, onElegir, onClose }) {
                 <I />
               </span>
               <span style={{ flex: 1 }}>{o.texto}</span>
-              {o.id === "arqueos" && arqueosMes > 0 && (
+              {o.id === "arqueos" && arqueosPendientes > 0 && (
                 <span
-                  title={`${arqueosMes} arqueo${arqueosMes === 1 ? "" : "s"} este mes`}
+                  title={`${arqueosPendientes} arqueo${arqueosPendientes === 1 ? "" : "s"} pendiente${arqueosPendientes === 1 ? "" : "s"} de aprobación`}
                   style={{ minWidth: 20, height: 20, padding: "0 6px", borderRadius: 10, background: COLORS.accent, color: "#fff", fontSize: 11.5, fontWeight: 900, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
                 >
-                  {arqueosMes}
+                  {arqueosPendientes}
                 </span>
               )}
             </button>
