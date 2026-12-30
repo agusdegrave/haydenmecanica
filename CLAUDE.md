@@ -171,6 +171,14 @@ SQL: `supabase/etapa15.sql` (`cobros.comprobante_url`, bucket `comprobantes`, ca
 - Cobro ya guardado: `ComprobanteCobro` muestra la foto y deja agregarla o cambiarla (se guarda sola al elegirla, solo en ese renglón). Va en el modal de editar cobro (Movimientos y lista de Cobros) y en la ficha (🧾 o "+ Foto").
 - Se ve con 🧾 en la ficha, en Movimientos y en la lista de Cobros. Nunca va en el link del cliente.
 
+## Perfiles (etapa 17)
+
+SQL: `supabase/etapa17.sql` (tabla `perfiles`: `user_id`, `nombre`, `rol`). Lógica: `src/lib/perfil.js` (`useRol`).
+
+- `completo` (o sin fila en la tabla) = ve todo. `limitado` = no ve las pestañas Caja ni Finanzas, ni la ganancia en verde de Entregados (`AutoCard verGanancia`). Lo demás, igual.
+- Cada usuario solo lee su fila; los perfiles se cargan por SQL (el alta no va en el repo porque lleva el mail).
+- Es una restricción de pantallas, no de la base: las políticas RLS siguen dejando leer todo a cualquier usuario con sesión.
+
 ## Autos que vuelven
 
 - Cada ingreso es una fila nueva de `autos` (con su peritaje, trabajos, fechas y km). Se reconocen por la patente (índice `idx_autos_patente`; ver `src/lib/visitas.js`).

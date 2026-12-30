@@ -10,6 +10,7 @@ import { AvisoVersionContext } from "./lib/avisoVersion";
 import { useSession } from "./lib/useSession";
 import { revisarAdmin, useModoPrueba } from "./lib/modoPrueba";
 import { useEsCompu } from "./lib/useEsCompu";
+import { useRol } from "./lib/perfil";
 import { supabase } from "./lib/supabaseClient";
 import { S } from "./styles";
 
@@ -52,6 +53,9 @@ function AppInterna() {
     revisarAdmin(emailSesion);
   }, [emailSesion]);
   const esCompu = useEsCompu();
+  // Perfil limitado (etapa 17): sin Caja ni Finanzas, sin ganancia en Entregados.
+  const rol = useRol(session);
+  const limitado = rol === "limitado";
   const [pantalla, setPantalla] = useState(HOME);
   // Aviso para la ficha recién creada (ej.: "no se pudo subir la foto"). No va
   // al historial: se muestra una sola vez.
@@ -162,7 +166,7 @@ function AppInterna() {
     supabase.auth.signOut();
   }
 
-  if (session === undefined) {
+  if (session === undefined || (session && rol === undefined)) {
     return conAviso(
       <div style={S.app}>
         <div style={S.spinnerWrap}><p style={{ color: "#5F5F5F" }}>Cargando...</p></div>
@@ -260,12 +264,16 @@ function AppInterna() {
 
   // Pestañas principales (con la barra de abajo). Cambiar de pestaña no suma
   // pasos al historial: "Volver" no recorre las pestañas.
-  const pestana = ["caja", "calendario", "clientes", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
+  const PESTANAS_OCULTAS = limitado ? ["caja", "finanzas"] : [];
+  const pestana =
+    ["caja", "calendario", "clientes", "finanzas"].includes(pantalla.nombre) && !PESTANAS_OCULTAS.includes(pantalla.nombre)
+      ? pantalla.nombre
+      : "taller";
   const cambiarPestana = (nombre) => reemplazarPantalla({ nombre });
   // En la compu el menú va arriba; en el celular, la barra fija de abajo.
   return conAviso(
     <>
-      {esCompu && <TabBar arriba actual={pestana} onCambiar={cambiarPestana} />}
+      {esCompu && <TabBar arriba actual={pestana} onCambiar={cambiarPestana} ocultas={PESTANAS_OCULTAS} />}
       {pestana === "calendario" && (
         <Suspense fallback={CARGANDO}>
           <Calendario
@@ -302,9 +310,10 @@ function AppInterna() {
           onVerCalendario={() => cambiarPestana("calendario")}
           onNuevoTurno={() => navegarA({ nombre: "nuevoTurno" })}
           onIngresarTurno={(turno) => navegarA({ nombre: "nuevoAuto", turno })}
+          verGanancia={!limitado}
         />
       )}
-      {!esCompu && <TabBar actual={pestana} onCambiar={cambiarPestana} />}
+      {!esCompu && <TabBar actual={pestana} onCambiar={cambiarPestana} ocultas={PESTANAS_OCULTAS} />}
     </>
   );
 }
