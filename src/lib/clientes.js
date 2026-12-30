@@ -8,7 +8,7 @@ import { supabase } from "./supabaseClient";
 //   autos van juntos en una sola tarjeta.
 
 const SELECT =
-  "id, patente, marca, modelo, anio, color, foto_url, cliente_nombre, cliente_telefono, fecha_ingreso, fecha_egreso";
+  "id, patente, marca, modelo, anio, color, foto_url, cliente_nombre, cliente_telefono, origen_id, fecha_ingreso, fecha_egreso";
 
 export async function traerIngresos() {
   const { data, error } = await supabase.from("autos").select(SELECT).order("fecha_ingreso", { ascending: false });

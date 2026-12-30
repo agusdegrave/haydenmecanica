@@ -177,6 +177,10 @@ SQL: `supabase/etapa15.sql` (`cobros.comprobante_url`, bucket `comprobantes`, ca
 - "Ingresar auto": al escribir la patente avisa las visitas anteriores y completa los datos vacíos con los del último ingreso. Los km no pueden ser menores a los de visitas anteriores.
 - Ficha: "Visitas anteriores" (fecha, km, trabajos y total). Abierta desde ahí y ya entregada, la ficha es de solo lectura.
 
+## Sugerencias al cargar un auto o un turno
+
+- **Sugerencias al cargar** ("Ingresar auto" y "+ Turno"; `components/SugerenciasIngreso.jsx`, datos con `lib/useClientesYAutos.js`): al escribir la patente (desde 2 letras) aparecen los autos que ya vinieron; al escribir el nombre, los clientes que ya tenemos y, elegido uno, sus autos ("¿cuál trae?"). "Usar" completa los datos (se pueden corregir).
+
 ## Pestaña Clientes
 
 - Pantalla `src/screens/Clientes.jsx`, lógica en `src/lib/clientes.js`. Sin SQL: no hay tabla de clientes, se arma de `autos` (una consulta).

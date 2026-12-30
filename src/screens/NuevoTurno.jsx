@@ -7,6 +7,8 @@ import MontoInput from "../components/MontoInput";
 import { limpiarPatente } from "../lib/formAuto";
 import { visitasDePatente } from "../lib/visitas";
 import { useNow } from "../lib/useNow";
+import { SugerenciasCliente, SugerenciasPatente } from "../components/SugerenciasIngreso";
+import { useClientesYAutos } from "../lib/useClientesYAutos";
 import {
   abrirWhatsappTurno,
   avanzar,
@@ -97,6 +99,28 @@ export default function NuevoTurno({ onBack, fechaInicial = null }) {
   }, [patente]);
 
   const set = (campo) => (e) => setForm((f) => ({ ...f, [campo]: e.target.value }));
+
+  // Sugerencias mientras se escribe (autos que ya vinieron y clientes).
+  const { clientes, autos } = useClientesYAutos();
+  function usarCliente(c) {
+    setForm((f) => ({ ...f, cliente_nombre: c.nombre, cliente_telefono: c.telefono || f.cliente_telefono }));
+  }
+  function usarAuto(a, conCliente) {
+    const u = a.ultimo;
+    autocompletada.current = a.patente;
+    setForm((f) => ({
+      ...f,
+      patente: a.patente,
+      marca: u.marca || "",
+      modelo: u.modelo || "",
+      ...(conCliente
+        ? {
+            cliente_nombre: f.cliente_nombre || u.cliente_nombre || "",
+            cliente_telefono: f.cliente_telefono || u.cliente_telefono || "",
+          }
+        : null),
+    }));
+  }
 
   // Hora sugerida para una fecha: la del primer turno libre si cae ese día,
   // si no el arranque del horario.
@@ -205,6 +229,7 @@ export default function NuevoTurno({ onBack, fechaInicial = null }) {
               <div style={S.field}>
                 <label style={S.label}>Patente</label>
                 <input style={S.input} value={form.patente} onChange={set("patente")} placeholder="AB123CD" autoCapitalize="characters" autoComplete="off" />
+                <SugerenciasPatente texto={form.patente} autos={autos} onElegir={(a) => usarAuto(a, true)} />
                 {vino?.patente === patente && (
                   <p style={{ ...S.rowMeta, color: COLORS.amber, marginTop: 6 }}>
                     Ya vino al taller ({vino.cantidad} {vino.cantidad === 1 ? "visita" : "visitas"}): completamos los datos.
@@ -213,7 +238,14 @@ export default function NuevoTurno({ onBack, fechaInicial = null }) {
               </div>
               <div style={S.field}>
                 <label style={S.label}>Cliente *</label>
-                <input style={S.input} value={form.cliente_nombre} onChange={set("cliente_nombre")} placeholder="Nombre y apellido" />
+                <input style={S.input} value={form.cliente_nombre} onChange={set("cliente_nombre")} placeholder="Nombre y apellido" autoComplete="off" />
+                <SugerenciasCliente
+                  texto={form.cliente_nombre}
+                  clientes={clientes}
+                  patenteActual={patente}
+                  onElegirCliente={usarCliente}
+                  onElegirAuto={(a) => usarAuto(a, false)}
+                />
               </div>
               <div style={S.field}>
                 <label style={S.label}>Teléfono</label>
