@@ -102,7 +102,12 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
   // la mano de obra menos lo que absorbe el taller.
   const gastos = [...(auto?.gastos || [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
   const sumaManoObra = ots.reduce((acc, o) => acc + Number(o.mano_obra || 0), 0);
-  const sumaRepuestosCobrados = repuestosCobrados(gastos);
+  // Gastos extras (etapa 19): nafta, lavado, trabajos de terceros... Se
+  // muestran aparte de los repuestos; la plata se calcula igual.
+  const soloRepuestos = gastos.filter((g) => !g.es_extra);
+  const gastosExtras = gastos.filter((g) => g.es_extra);
+  const sumaRepuestosCobrados = repuestosCobrados(soloRepuestos);
+  const sumaExtrasCobrados = repuestosCobrados(gastosExtras);
   const absorbidos = repuestosAbsorbidos(gastos);
   const totalCobrar = totalAuto(ots, gastos);
   const ganancia = sumaManoObra - absorbidos;
@@ -319,8 +324,16 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
             </div>
 
             <Repuestos
-              gastos={gastos}
+              gastos={soloRepuestos}
               preset={{ tipo: "asignado", auto_id: auto.id, patente: auto.patente, ordenes_trabajo_auto: ots }}
+              onCambio={cargar}
+              soloLectura={soloLectura}
+            />
+
+            <Repuestos
+              extras
+              gastos={gastosExtras}
+              preset={{ tipo: "asignado", auto_id: auto.id, patente: auto.patente }}
               onCambio={cargar}
               soloLectura={soloLectura}
             />
@@ -336,6 +349,12 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                   <p style={S.statLabel}>Repuestos (al costo)</p>
                   <p style={S.statValue()}>{fmtMoney(sumaRepuestosCobrados)}</p>
                 </div>
+                {gastosExtras.length > 0 && (
+                  <div style={S.statTile}>
+                    <p style={S.statLabel}>Gastos extras (se cobran)</p>
+                    <p style={S.statValue()}>{fmtMoney(sumaExtrasCobrados)}</p>
+                  </div>
+                )}
                 <div style={S.statTile}>
                   <p style={S.statLabel}>Absorbe el taller</p>
                   <p style={S.statValue(absorbidos > 0 ? COLORS.amber : COLORS.textDim)}>-{fmtMoney(absorbidos)}</p>

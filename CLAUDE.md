@@ -93,6 +93,14 @@ Para qué: (A) dejar registrado cómo entró el auto, **firmado por el dueño**,
 - Formulario único: `GastoForm` (Caja › "Nuevo movimiento", editar desde Caja › Movimientos, y "+ Agregar repuesto" en la ficha y en el trabajo con `preset` asignado). Si se borra un auto o un trabajo, sus gastos quedan (auto_id / ot_id pasan a null) para las finanzas.
 - Link del cliente: ve cada repuesto que se le cobra (concepto y monto) y el total. Nunca proveedores, repuestos absorbidos ni comprobantes.
 
+## Gastos extras de un auto (etapa 19)
+
+SQL: `supabase/etapa19.sql` (`gastos.es_extra`; `guardar_gasto` lo guarda).
+
+- Gasto de un auto que **no es un repuesto**: nafta, lavado, pulido, trabajos que hace otro... Va al auto, nunca a un trabajo en particular (`ot_id` null).
+- La plata se calcula igual que con los repuestos (se le cobra al cliente / lo absorbe el taller / lo pagó el cliente directo): no cambia ninguna cuenta de `dinero.js`, `finanzas.js` ni el link del cliente.
+- Ficha: sección "Gastos extras" debajo de "Repuestos" (el mismo componente `Repuestos` con `extras`) y su renglón en el resumen. `GastoForm`: "¿Qué es? Repuesto / Gasto extra" (no se pregunta si viene de una de las dos secciones); así también se pasa un repuesto viejo a gasto extra.
+
 ## Finanzas (etapa 11)
 
 SQL: `supabase/etapa11.sql`. Lógica: `src/lib/finanzas.js` (cálculo del mes, reparto, alertas, cierres) y `src/lib/cajas.js` (saldos, cobros, movimientos, arqueo).

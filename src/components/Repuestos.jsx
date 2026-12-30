@@ -10,7 +10,12 @@ const GastoModal = lazy(() => import("./GastoModal"));
 // Repuestos de un auto o de un trabajo = sus gastos asignados (etapa 10).
 // "+ Agregar repuesto" abre el formulario de gasto ya asignado (preset).
 // Tocar uno lo abre para editar o eliminar. onCambio() = volver a cargar.
-export default function Repuestos({ gastos, preset, onCambio, soloLectura = false }) {
+// extras: la misma lista para los "Gastos extras" del auto (etapa 19): nafta,
+// lavado, pulido, trabajos de terceros... La plata se calcula igual.
+export default function Repuestos({ gastos, preset, onCambio, soloLectura = false, extras = false }) {
+  const txt = extras
+    ? { titulo: "Gastos extras", vacio: "Sin gastos extras. Acá van nafta, lavado, pulido, trabajos que hace otro...", agregar: "+ Agregar gasto extra", nuevo: "Agregar gasto extra", editar: "Editar gasto extra" }
+    : { titulo: "Repuestos", vacio: "Todavía no hay repuestos cargados.", agregar: "+ Agregar repuesto", nuevo: "Agregar repuesto", editar: "Editar repuesto" };
   const [modal, setModal] = useState(null); // null | "nuevo" | gasto
   const [comprobante, setComprobante] = useState(null);
 
@@ -24,9 +29,9 @@ export default function Repuestos({ gastos, preset, onCambio, soloLectura = fals
 
   return (
     <div style={S.card}>
-      <p style={S.sectionTitle}>Repuestos</p>
+      <p style={S.sectionTitle}>{txt.titulo}</p>
 
-      {gastos.length === 0 && <p style={S.rowMeta}>Todavía no hay repuestos cargados.</p>}
+      {gastos.length === 0 && <p style={{ ...S.rowMeta, whiteSpace: "normal" }}>{txt.vacio}</p>}
 
       {gastos.map((g) => {
         const delCliente = pagadoPorCliente(g);
@@ -74,16 +79,16 @@ export default function Repuestos({ gastos, preset, onCambio, soloLectura = fals
 
       {!soloLectura && (
         <button style={{ ...S.btnSecondary, marginTop: 14 }} onClick={() => setModal("nuevo")}>
-          + Agregar repuesto
+          {txt.agregar}
         </button>
       )}
 
       {modal && (
         <Suspense fallback={null}>
         <GastoModal
-          titulo={modal === "nuevo" ? "Agregar repuesto" : "Editar repuesto"}
+          titulo={modal === "nuevo" ? txt.nuevo : txt.editar}
           inicial={modal === "nuevo" ? null : modal}
-          preset={modal === "nuevo" ? preset : null}
+          preset={modal === "nuevo" ? { ...preset, es_extra: extras } : null}
           onClose={() => setModal(null)}
           onGuardado={listo}
           onEliminado={listo}

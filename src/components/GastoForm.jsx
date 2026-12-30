@@ -26,7 +26,7 @@ const PAGO_VACIO = { caja_id: null, monto: null };
 const QUIEN_PAGA = [
   { id: "cliente", texto: "Se le cobra al cliente", color: COLORS.green },
   { id: "taller", texto: "Lo absorbe el taller", color: COLORS.amber },
-  { id: "directo", texto: "El cliente le pagó a la repuestera", color: COLORS.blue },
+  { id: "directo", texto: "El cliente le pagó a la repuestera", textoExtra: "Lo pagó el cliente directo", color: COLORS.blue },
 ];
 const esCajaCliente = (p) => p.cajas?.tipo === "cliente";
 
@@ -47,6 +47,11 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
   const [quien, setQuien] = useState(eraDirecto ? "directo" : (base.cobrar_al_cliente ?? true) ? "cliente" : "taller");
   // Ya no se elige en el formulario; al editar un gasto viejo se conserva lo que tenía.
   const esHerramienta = base.es_herramienta ?? false;
+  // Gasto extra de un auto (etapa 19): nafta, lavado, pulido, trabajos de
+  // terceros... No es un repuesto y no va a un trabajo en particular. Si viene
+  // de "+ Agregar repuesto" / "+ Agregar gasto extra" ya está decidido.
+  const [esExtra, setEsExtra] = useState(Boolean(base.es_extra));
+  const eligeQueEs = !(preset && preset.es_extra !== undefined);
   const [concepto, setConcepto] = useState(base.concepto || "");
   // Con "directo" hay una sola fila sin caja (se pone sola al guardar).
   const [pagos, setPagos] = useState(() => {
@@ -190,12 +195,13 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
           tipo,
           concepto: concepto.trim(),
           auto_id: tipo === "asignado" ? autoId : null,
-          ot_id: tipo === "asignado" ? otId : null,
+          ot_id: tipo === "asignado" && !esExtra ? otId : null,
           proveedor_id: proveedorId,
           // "directo" va como cobrable: así el cliente lo ve en su link como
           // "Lo pagó el cliente". No suma al total (lo excluye su caja).
           cobrar_al_cliente: tipo === "asignado" ? quien !== "taller" : false,
           es_herramienta: tipo === "general" ? esHerramienta : false,
+          es_extra: tipo === "asignado" ? esExtra : false,
           comprobante_url,
         },
         conMonto
@@ -237,6 +243,25 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
 
       {tipo === "asignado" && (
         <>
+          {eligeQueEs && (
+            <>
+              <p style={S.label}>¿Qué es? *</p>
+              <div style={{ ...S.opcionesFila(2), marginBottom: 16 }}>
+                <button type="button" style={S.opcion(!esExtra, COLORS.accent)} onClick={() => setEsExtra(false)}>
+                  Repuesto
+                </button>
+                <button type="button" style={S.opcion(esExtra, COLORS.accent)} onClick={() => setEsExtra(true)}>
+                  Gasto extra
+                </button>
+              </div>
+              {esExtra && (
+                <p style={{ ...S.rowMeta, whiteSpace: "normal", margin: "-8px 0 14px" }}>
+                  Nafta, lavado, pulido, trabajos que hace otro... No es un repuesto.
+                </p>
+              )}
+            </>
+          )}
+
           <div style={S.field}>
             <label style={S.label}>Auto *</label>
             <select
@@ -257,7 +282,7 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
             </select>
           </div>
 
-          {autoId && (trabajosDelAuto.length > 0 || otId) && (
+          {!esExtra && autoId && (trabajosDelAuto.length > 0 || otId) && (
             <div style={S.field}>
               <label style={S.label}>Trabajo (opcional)</label>
               <select style={S.select} value={otId || ""} onChange={(e) => setOtId(e.target.value || null)}>
@@ -287,7 +312,7 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
           <div style={{ ...S.opcionesFila(1), marginBottom: 16 }}>
             {QUIEN_PAGA.map((q) => (
               <button key={q.id} type="button" style={S.opcion(quien === q.id, q.color)} onClick={() => elegirQuien(q.id)}>
-                {q.texto}
+                {esExtra && q.textoExtra ? q.textoExtra : q.texto}
               </button>
             ))}
           </div>
@@ -302,7 +327,7 @@ export default function GastoForm({ inicial = null, preset = null, onGuardado, o
           onChange={(e) => setConcepto(e.target.value)}
           onFocus={() => setConceptoEnfocado(true)}
           onBlur={() => setConceptoEnfocado(false)}
-          placeholder={tipo === "asignado" ? "Kit de embrague" : "Luz, alquiler, llave de impacto..."}
+          placeholder={esExtra ? "Nafta, lavado, pulido..." : (tipo === "asignado" ? "Kit de embrague" : "Luz, alquiler, llave de impacto...")}
           autoComplete="off"
         />
         {sugerencias.length > 0 && (

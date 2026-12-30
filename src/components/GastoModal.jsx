@@ -11,7 +11,7 @@ export default function GastoModal({ inicial, preset, titulo, onClose, onGuardad
         preset={preset}
         onGuardado={onGuardado}
         onEliminado={onEliminado}
-        textoGuardar={preset && !inicial ? "Guardar repuesto" : "Guardar"}
+        textoGuardar={preset && !inicial ? (preset.es_extra ? "Guardar gasto extra" : "Guardar repuesto") : "Guardar"}
       />
     </Modal>
   );
