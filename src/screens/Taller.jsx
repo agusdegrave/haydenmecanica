@@ -9,6 +9,7 @@ import { usePullToRefresh } from "../lib/usePullToRefresh";
 import { guardarCacheTaller, leerCacheTaller } from "../lib/cacheTaller";
 import { traerDatosCapacidad } from "../lib/capacidad";
 import TurnoCard from "../components/TurnoCard";
+import { coincide } from "../lib/clientes";
 
 // Solo las columnas que usa la lista. El estado general del auto sale del
 // estado de cada OT; para la lista no hacen falta los eventos.
@@ -27,6 +28,9 @@ function traerAutos() {
 // La pestaña elegida se recuerda al ir y volver de la ficha.
 let pestanaGuardada = "taller";
 
+// Lo que se estaba buscando también se recuerda al ir y volver de la ficha.
+let busquedaGuardada = "";
+
 // Turnos pendientes ("Por ingresar"): se recuerdan al ir y volver.
 let capacidadGuardada = null;
 
@@ -34,6 +38,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
   const [autos, setAutos] = useState(leerCacheTaller);
   const [error, setError] = useState(null);
   const [pestana, setPestana] = useState(pestanaGuardada);
+  const [busqueda, setBusqueda] = useState(busquedaGuardada);
   const now = useNow();
   const [datosCap, setDatosCap] = useState(capacidadGuardada);
 
@@ -77,7 +82,20 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
   const entregados = (autos || [])
     .filter((a) => a.fecha_egreso)
     .sort((a, b) => new Date(b.fecha_egreso) - new Date(a.fecha_egreso));
-  const lista = pestana === "taller" ? enTaller : entregados;
+  // Buscador: patente, marca, modelo, color, cliente o algún trabajo.
+  const buscando = busqueda.trim().length > 0;
+  const lista = (pestana === "taller" ? enTaller : entregados).filter(
+    (a) =>
+      !buscando ||
+      coincide(
+        busqueda,
+        a.patente,
+        a.cliente_nombre,
+        [a.marca, a.modelo, a.anio].filter(Boolean).join(" "),
+        a.color,
+        ...(a.ordenes_trabajo || []).map((o) => o.titulo)
+      )
+  );
 
   return (
     <div style={S.app}>
@@ -93,6 +111,18 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
           </button>
         </div>
 
+        <input
+          style={{ ...S.input, marginBottom: 14 }}
+          type="search"
+          placeholder="Buscar patente, auto, cliente o trabajo"
+          value={busqueda}
+          onChange={(e) => {
+            busquedaGuardada = e.target.value;
+            setBusqueda(e.target.value);
+          }}
+          autoComplete="off"
+        />
+
         {error && <p style={{ color: "#DC2626" }}>Error: {error}</p>}
 
         {!error && autos === null && (
@@ -101,7 +131,13 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
 
         {autos && lista.length === 0 && (
           <div style={S.emptyState}>
-            <p>{pestana === "taller" ? "No hay autos en el taller." : "Todavía no se entregó ningún auto."}</p>
+            <p>
+              {buscando
+                ? `Ningún auto ${pestana === "taller" ? "en el taller" : "entregado"} coincide con la búsqueda.`
+                : pestana === "taller"
+                  ? "No hay autos en el taller."
+                  : "Todavía no se entregó ningún auto."}
+            </p>
           </div>
         )}
 
@@ -116,7 +152,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
           />
         ))}
 
-        {pestana === "taller" && datosCap && (
+        {pestana === "taller" && datosCap && !buscando && (
           <>
             <div style={{ ...S.recoHead, margin: "20px 0 12px" }}>
               <p style={{ ...S.sectionTitle, marginBottom: 0 }}>Por ingresar ({datosCap.turnos.length})</p>
