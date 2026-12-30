@@ -206,7 +206,15 @@ SQL: `supabase/etapa17.sql` (tabla `perfiles`: `user_id`, `nombre`, `rol`). Lóg
 - Cada usuario solo lee su fila; los perfiles se cargan por SQL (el alta no va en el repo porque lleva el mail).
 - Es una restricción de pantallas, no de la base: las políticas RLS siguen dejando leer todo a cualquier usuario con sesión.
 
+## Dirección (Matías y Agustín)
+
+- Es la marca `perfiles.aprueba_arqueos` (etapa 20; no hay otra columna). `src/lib/perfil.js`: `esDireccion()` / `useDireccion()`.
+- Qué puede hacer de más: aprobar o rechazar arqueos; **editar o borrar un cobro desde la ficha** ("Editar" en cada cobro; `components/EditarCobroModal.jsx`, el mismo de Caja); en "Ingresar auto", **guardar sin la foto del frente** y **con menos km que la visita anterior** (tildando "Los km de antes estaban mal").
+
 ## Autos que vuelven
+
+- **La patente es el auto** (como un DNI) y cada fila de `autos` es UNA visita con su propia cuenta (trabajos, repuestos, cobros). No son autos duplicados: las tarjetas de En taller / Entregados dicen "Visita 2 de 3" y la ficha tiene "Ver todas las visitas de este auto" (abre el perfil).
+- Un auto que **todavía está en el taller** no se puede ingresar de nuevo: "Ingresar auto" lo avisa y ofrece "Abrir ese ingreso" para agregarle el trabajo ahí.
 
 - Cada ingreso es una fila nueva de `autos` (con su peritaje, trabajos, fechas y km). Se reconocen por la patente (índice `idx_autos_patente`; ver `src/lib/visitas.js`).
 - "Ingresar auto": al escribir la patente avisa las visitas anteriores y completa los datos vacíos con los del último ingreso. Los km no pueden ser menores a los de visitas anteriores.

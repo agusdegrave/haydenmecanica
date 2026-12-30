@@ -17,11 +17,14 @@ import Lightbox from "../components/Lightbox";
 import OtFormModal from "../components/OtFormModal";
 import CobroModal from "../components/CobroModal";
 import ComprobanteCobro from "../components/ComprobanteCobro";
+import EditarCobroModal from "../components/EditarCobroModal";
+import { useDireccion } from "../lib/perfil";
 import { nombreEnCatalogo, useCatalogo } from "../lib/catalogos";
 import { fmtFechaCorta } from "../lib/gastos";
 import Modal from "../components/Modal";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 import { olvidarCacheTaller } from "../lib/cacheTaller";
+import { patenteSirve } from "../lib/clientes";
 import { peritajeDe } from "../lib/peritaje";
 import { textoEstimado } from "../lib/capacidad";
 import { colorPuntaje } from "../lib/checklistPeritaje";
@@ -55,14 +58,17 @@ function Dato({ label, valor }) {
 
 // soloLectura: se abrió desde "Visitas anteriores"; si ese ingreso ya se
 // entregó, la ficha solo se mira (no se edita nada).
-export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbrirOt, onEliminado, onEditar, onPeritaje, onAbrirVisita, soloLectura: desdeVisitas = false }) {
+export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbrirOt, onEliminado, onEditar, onPeritaje, onAbrirVisita, onPerfil, soloLectura: desdeVisitas = false }) {
   const [auto, setAuto] = useState(() => cacheFichas.get(autoId) || null);
   const [error, setError] = useState(null);
   const [agregandoOt, setAgregandoOt] = useState(false);
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
   const [cobroFoto, setCobroFoto] = useState(null); // cobro con su comprobante abierto
   const [modal, setModal] = useState(null); // "entregar" | "eliminar" | "cobro" | "cobroEntrega" | null
-  useCatalogo("cajas"); // nombre de la caja de cada cobro
+  const [cajas] = useCatalogo("cajas"); // nombre de la caja de cada cobro
+  // Dirección puede corregir o borrar un cobro desde acá.
+  const direccion = useDireccion();
+  const [cobroEditado, setCobroEditado] = useState(null);
   const [procesando, setProcesando] = useState(false);
   const [accionError, setAccionError] = useState(null);
   const now = useNow();
@@ -240,6 +246,12 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               {auto.notas_ingreso && (
                 <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 8 }}>Notas: {auto.notas_ingreso}</p>
               )}
+              {/* La patente es el auto; esta ficha es UNA de sus visitas. */}
+              {onPerfil && patenteSirve(auto.patente) && (
+                <button type="button" style={{ ...S.linkBtn, padding: "10px 0 0" }} onClick={() => onPerfil(auto.patente)}>
+                  Ver todas las visitas de este auto ›
+                </button>
+              )}
             </div>
 
             <div style={S.card}>
@@ -402,6 +414,11 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                       + Foto
                     </button>
                   )}
+                  {direccion && (
+                    <button type="button" style={{ ...S.linkBtn, padding: "6px 0", flexShrink: 0 }} onClick={() => setCobroEditado(c)}>
+                      Editar
+                    </button>
+                  )}
                 </div>
               ))}
               {!soloLectura && (
@@ -527,6 +544,19 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
           onGuardado={async () => {
             setModal(null);
             if (modal === "cobroEntrega") await entregar(true);
+            cargar();
+          }}
+        />
+      )}
+
+      {cobroEditado && (
+        <EditarCobroModal
+          cobro={{ ...cobroEditado, auto_id: autoId, autos: auto }}
+          cajas={cajas || []}
+          onFoto={cargar}
+          onClose={() => setCobroEditado(null)}
+          onGuardado={() => {
+            setCobroEditado(null);
             cargar();
           }}
         />

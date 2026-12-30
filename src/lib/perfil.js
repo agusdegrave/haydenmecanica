@@ -60,3 +60,28 @@ export function useRol(session) {
   if (!userId) return undefined;
   return estado.userId === userId ? estado.rol : leerGuardado(userId);
 }
+
+// Perfil de DIRECCIÓN (Matías y Agustín): es la marca `perfiles.aprueba_arqueos`
+// (etapa 20). Además de aprobar arqueos, puede editar o borrar un cobro desde
+// la ficha e ingresar un auto sin foto o con menos km que la visita anterior.
+// Ante cualquier duda (sin red, sin perfil), no.
+export async function esDireccion() {
+  const { data: ses } = await supabase.auth.getSession();
+  const userId = ses?.session?.user?.id;
+  if (!userId) return false;
+  const { data, error } = await supabase.from("perfiles").select("*").eq("user_id", userId).maybeSingle();
+  if (error) return false;
+  return Boolean(data?.aprueba_arqueos);
+}
+
+export function useDireccion() {
+  const [direccion, setDireccion] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    esDireccion().then((d) => vivo && setDireccion(d));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+  return direccion;
+}

@@ -9,7 +9,7 @@ import { usePullToRefresh } from "../lib/usePullToRefresh";
 import { guardarCacheTaller, leerCacheTaller } from "../lib/cacheTaller";
 import { traerDatosCapacidad } from "../lib/capacidad";
 import TurnoCard from "../components/TurnoCard";
-import { coincide } from "../lib/clientes";
+import { coincide, patenteSirve } from "../lib/clientes";
 
 // Solo las columnas que usa la lista. El estado general del auto sale del
 // estado de cada OT; para la lista no hacen falta los eventos.
@@ -82,6 +82,22 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
   const entregados = (autos || [])
     .filter((a) => a.fecha_egreso)
     .sort((a, b) => new Date(b.fecha_egreso) - new Date(a.fecha_egreso));
+  // La patente es el auto: cada tarjeta es UNA visita. Si vino más de una
+  // vez, la tarjeta dice "Visita 2 de 3" (no son autos duplicados).
+  const visitaDe = new Map();
+  const porPatente = new Map();
+  for (const a of autos || []) {
+    if (!patenteSirve(a.patente)) continue;
+    if (!porPatente.has(a.patente)) porPatente.set(a.patente, []);
+    porPatente.get(a.patente).push(a);
+  }
+  for (const lista of porPatente.values()) {
+    if (lista.length < 2) continue;
+    [...lista]
+      .sort((x, y) => new Date(x.fecha_ingreso) - new Date(y.fecha_ingreso))
+      .forEach((a, i) => visitaDe.set(a.id, { n: i + 1, total: lista.length }));
+  }
+
   // Buscador: patente, marca, modelo, color, cliente o algún trabajo.
   const buscando = busqueda.trim().length > 0;
   const lista = (pestana === "taller" ? enTaller : entregados).filter(
@@ -148,6 +164,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
             now={now}
             onClick={() => onSelectAuto(auto.id)}
             onPeritaje={() => onPeritaje(auto.id)}
+            visita={visitaDe.get(auto.id) || null}
             verGanancia={verGanancia}
           />
         ))}

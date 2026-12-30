@@ -13,7 +13,8 @@ const THUMB = 64;
 // Es un div (no un <button>) porque adentro va la etiqueta "Peritaje", que
 // también se toca.
 // verGanancia: false para el perfil limitado (no ve lo que se ganó).
-export default function AutoCard({ auto, now, onClick, onPeritaje, verGanancia = true }) {
+// visita: { n, total } si el auto (la patente) vino más de una vez.
+export default function AutoCard({ auto, now, onClick, onPeritaje, verGanancia = true, visita = null }) {
   const estado = estadoAuto(auto);
   const titulo = [auto.marca, auto.modelo, auto.anio].filter(Boolean).join(" ") || "Auto sin datos";
   const entregado = Boolean(auto.fecha_egreso);
@@ -51,6 +52,11 @@ export default function AutoCard({ auto, now, onClick, onPeritaje, verGanancia =
           <div style={{ ...S.lineaFlex, marginTop: 2 }}>
             <span style={S.patenteMini}>{auto.patente?.toUpperCase()}</span>
             <span style={{ ...S.rowSub, margin: 0 }}>{auto.cliente_nombre || "Sin titular"}</span>
+            {visita && (
+              <span style={{ ...S.rowMeta, margin: 0, flexShrink: 0, fontWeight: 700 }}>
+                Visita {visita.n} de {visita.total}
+              </span>
+            )}
           </div>
 
           <p style={{ ...S.rowSub, marginTop: 2 }}>{resumenTrabajos(auto)}</p>
