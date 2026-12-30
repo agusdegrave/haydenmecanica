@@ -30,7 +30,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 - Peritaje (ver sección propia más abajo): `src/lib/checklistPeritaje.js` (lista fija de ítems, puntaje, textos), `peritaje.js` (crear/traer, subir archivos, recomendaciones automáticas, PDF), `useAutoguardado.js`, `validarPeritaje.js`, `opcionesPeritaje.js`, `pdfPeritaje.js`, `compartirPeritaje.js`; componentes en `src/components/peritaje/`.
 - `src/components/` — piezas chicas reutilizables (`Header`, `AutoCard`, `FormAuto`, `OtFormModal`, ...).
 - `src/screens/` — una pantalla por archivo:
-  - `Taller` — lista de autos con pestañas **En el taller** / **Entregados** (card visual con foto, datos, titular, trabajos, estado general y tiempo en el taller).
+  - `Taller` — lista de autos con pestañas **En el taller** / **Entregados** y un buscador (patente, auto, color, cliente o trabajo; con texto escrito no se muestra "Por ingresar") (card visual con foto, datos, titular, trabajos, estado general y tiempo en el taller).
   - `FichaAuto` — ficha del auto: card con foto chica (72px, se amplía al tocarla; sin foto, ícono de cámara para agregarla) al lado de los datos, e íconos de editar y compartir arriba a la derecha; fechas, lista de sus OTs, resumen total de plata, recomendaciones, compartir, entregar y eliminar.
   - `DetalleOt` — una OT: cronómetro, rentabilidad, botonera, checkpoints, repuestos (gastos asignados al trabajo), editar/eliminar la OT.
   - `Calendario` (pestaña: mes con ocupación, día con turnos y trabajos hechos), `NuevoTurno` (+ Turno), `Ajustes` (horario del taller, desde el engranaje de En taller). Ver "Turnos (etapa 12)" y "Etapa 13".
