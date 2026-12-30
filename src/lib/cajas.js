@@ -60,22 +60,43 @@ export async function guardarMovimiento(mov) {
   if (error) throw error;
 }
 
-// Devuelve { saldo_app, contado, diferencia }.
-export async function hacerArqueo(cajaId, contado) {
-  const { data, error } = await supabase.rpc("hacer_arqueo", { p_caja_id: cajaId, p_contado: contado });
+// Arqueo de una caja real o Titus. Si no coincide lleva el motivo y queda
+// pendiente de aprobación (etapa 20): el saldo se ajusta recién al aprobarlo.
+// Devuelve { saldo_app, contado, diferencia, estado }.
+export async function hacerArqueo(cajaId, contado, motivo = null) {
+  const { data, error } = await supabase.rpc("hacer_arqueo", { p_caja_id: cajaId, p_contado: contado, p_motivo: motivo || null });
   if (error) throw error;
   return data;
+}
+
+// Aprobar (ajusta el saldo por la diferencia) o rechazar un arqueo pendiente.
+export async function resolverArqueo(arqueoId, aprobar, nota = null) {
+  const { data, error } = await supabase.rpc("resolver_arqueo", { p_arqueo_id: arqueoId, p_aprobar: aprobar, p_nota: nota || null });
+  if (error) throw error;
+  return data;
+}
+
+// ¿Este usuario puede aprobar arqueos? (perfiles.aprueba_arqueos, etapa 20).
+// Ante cualquier duda, no.
+export async function puedeAprobarArqueos() {
+  const { data: ses } = await supabase.auth.getSession();
+  const userId = ses?.session?.user?.id;
+  if (!userId) return false;
+  const { data, error } = await supabase.from("perfiles").select("*").eq("user_id", userId).maybeSingle();
+  if (error) return false;
+  return Boolean(data?.aprueba_arqueos);
 }
 
 // Arqueo de control (etapa 18): "Nos deben" (cuenta: "nos_deben", sin caja) y
 // "A pagar" (cajaId). Anota lo real, lo que decía la app y la diferencia; no
 // ajusta nada. Devuelve { saldo_app, contado, diferencia }.
-export async function registrarArqueoControl({ cajaId = null, cuenta = null, contado, saldoApp }) {
+export async function registrarArqueoControl({ cajaId = null, cuenta = null, contado, saldoApp, motivo = null }) {
   const { data, error } = await supabase.rpc("registrar_arqueo_control", {
     p_caja_id: cajaId,
     p_cuenta: cuenta,
     p_contado: contado,
     p_saldo_app: saldoApp,
+    p_motivo: motivo || null,
   });
   if (error) throw error;
   return data;

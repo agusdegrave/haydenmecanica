@@ -9,7 +9,7 @@ import GastoModal from "../components/GastoModal";
 import NuevoMovimientoModal from "../components/caja/NuevoMovimiento";
 import GruposCajas from "../components/caja/GruposCajas";
 import Herramientas, { BotonMenuCaja, MenuCajaCelu, PestanasCaja } from "../components/caja/Herramientas";
-import Arqueos, { ArqueosLista } from "../components/caja/Arqueos";
+import Arqueos, { ArqueoDetalleModal, ArqueosLista } from "../components/caja/Arqueos";
 import {
   ArqueoModal,
   CajaFormModal,
@@ -31,6 +31,7 @@ import {
   ordenarCajas,
   ordenarGrupos,
   pagarProveedor,
+  puedeAprobarArqueos,
   traerArqueos,
   traerCobros,
   traerDeudasProveedores,
@@ -38,7 +39,7 @@ import {
   traerPorCobrar,
   traerSaldosCajas,
 } from "../lib/cajas";
-import { esCajaTitus, fmtPlata, mesActual, mesDeTimestamp } from "../lib/finanzas";
+import { esCajaTitus, fmtPlata } from "../lib/finanzas";
 import { fmtFechaCorta, hoyISO, traerGasto } from "../lib/gastos";
 import { fmtFecha } from "../lib/tiempo";
 import { useNow } from "../lib/useNow";
@@ -225,6 +226,16 @@ export default function Caja({ onAbrirAuto }) {
     cargar();
   }, [cargar]);
 
+  // Aprobar arqueos (etapa 20): solo quien lo tiene marcado en su perfil.
+  const [puedeAprobar, setPuedeAprobar] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    puedeAprobarArqueos().then((p) => vivo && setPuedeAprobar(p));
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
   const refrescarMovimientos = () => {
     setVersion((v) => v + 1);
     cargar();
@@ -318,7 +329,13 @@ export default function Caja({ onAbrirAuto }) {
   ];
   // Transferencias y movimientos manuales también con Titus (compensaciones).
   const cajasMov = (datos?.cajas || []).filter((c) => esReal(c) || esCajaTitus(c));
-  const arqueosMes = (datos?.arqueos || []).filter((a) => mesDeTimestamp(a.created_at) === mesActual()).length;
+  // Globito de Arqueos: los que esperan aprobación.
+  const arqueosPendientes = (datos?.arqueos || []).filter((a) => a.estado === "pendiente").length;
+  const abrirArqueo = (arqueo) => setModal({ tipo: "arqueoDetalle", arqueo });
+  function verArqueos() {
+    if (compu) setTab("arqueos");
+    else setModal({ tipo: "arqueos" });
+  }
 
   // ── Arrastrar / mover ────────────────────────────────────────────────────
   const soltar = useCallback(
@@ -423,9 +440,21 @@ export default function Caja({ onAbrirAuto }) {
             </div>
 
             {/* En el celular las pestañas no están: Arqueos se abre desde el menú ☰. */}
-            {compu && <PestanasCaja tab={tab} onTab={setTab} arqueosMes={arqueosMes} />}
+            {arqueosPendientes > 0 && (
+              <button
+                type="button"
+                onClick={verArqueos}
+                style={{ ...S.aviso, width: "100%", cursor: "pointer", fontFamily: "inherit", textAlign: "left", marginBottom: 12 }}
+              >
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  {arqueosPendientes} {arqueosPendientes === 1 ? "arqueo pendiente" : "arqueos pendientes"} de aprobación ›
+                </span>
+              </button>
+            )}
 
-            {compu && tab === "arqueos" && <Arqueos arqueos={datos.arqueos} />}
+            {compu && <PestanasCaja tab={tab} onTab={setTab} arqueosPendientes={arqueosPendientes} />}
+
+            {compu && tab === "arqueos" && <Arqueos arqueos={datos.arqueos} onAbrir={abrirArqueo} />}
 
             {(tab === "caja" || !compu) && (
               <>
@@ -634,15 +663,26 @@ export default function Caja({ onAbrirAuto }) {
       )}
       {sub?.tipo === "cobro" && <EditarCobroModal cobro={sub.cobro} cajas={datos.cajas} onFoto={refrescarMovimientos} onClose={() => setSub(null)} onGuardado={subListo} />}
       {sub?.tipo === "mov" && <EditarMovimientoModal mov={sub.mov} onClose={() => setSub(null)} onGuardado={subListo} />}
-      {modal?.tipo === "menuCelu" && <MenuCajaCelu arqueosMes={arqueosMes} onElegir={elegirMenu} onClose={cerrar} />}
+      {modal?.tipo === "menuCelu" && <MenuCajaCelu arqueosPendientes={arqueosPendientes} onElegir={elegirMenu} onClose={cerrar} />}
       {modal?.tipo === "elegirArqueo" && (
         <ElegirCajaModal titulo="¿De qué caja es el arqueo?" cajas={cuentasArqueo} onElegir={(c) => setModal({ tipo: "arqueo", caja: c })} onClose={cerrar} />
       )}
       {modal?.tipo === "arqueos" && (
         <Modal title={`Arqueos (${datos.arqueos.length})`} onClose={cerrar}>
-          <ArqueosLista arqueos={datos.arqueos} />
+          <ArqueosLista arqueos={datos.arqueos} onAbrir={abrirArqueo} />
           <button style={{ ...S.btnSecondary, marginTop: 14 }} onClick={cerrar}>Cerrar</button>
         </Modal>
+      )}
+      {modal?.tipo === "arqueoDetalle" && (
+        <ArqueoDetalleModal
+          arqueo={modal.arqueo}
+          puedeAprobar={puedeAprobar}
+          onClose={() => (compu ? cerrar() : setModal({ tipo: "arqueos" }))}
+          onResuelto={(texto) => {
+            setExito(texto);
+            listo();
+          }}
+        />
       )}
     </div>
   );

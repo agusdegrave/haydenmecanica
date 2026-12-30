@@ -152,16 +152,18 @@ export function MovimientoModal({ tipo, cajas, origen = null, embebido = false, 
 //   contar. Se compara lo que dice la app con la cuenta real y se anota la
 //   diferencia, sin ajustar nada (se corrige en cada auto o proveedor).
 //   caja.detalle: [{ texto, monto }] para repasar renglón por renglón.
+// Etapa 20: si no coincide, es obligatorio explicar por qué y el arqueo queda
+// pendiente de aprobación (el saldo se ajusta recién cuando lo aprueban).
 const TEXTO_CONTROL = {
   nos_deben: {
     app: "La app dice que nos deben",
     pregunta: "¿Cuánto nos deben de verdad?",
-    revisar: "No se ajustó nada: revisá los cobros de cada auto y corregí el que no coincida.",
+    revisar: "Quedó pendiente de aprobación. No ajusta nada: revisá los cobros de cada auto y corregí el que no coincida.",
   },
   a_pagar: {
     app: "La app dice que debemos",
     pregunta: "¿Cuánto debemos de verdad?",
-    revisar: "No se ajustó nada: revisá las compras a pagar y los pagos de cada proveedor.",
+    revisar: "Quedó pendiente de aprobación. No ajusta nada: revisá las compras a pagar y los pagos de cada proveedor.",
   },
 };
 
@@ -174,9 +176,15 @@ export function ArqueoModal({ caja, onClose, onGuardado }) {
   const titus = !control && esCajaTitus(caja);
   // Titus: a favor del taller (+) o a compensarle a Titus (−).
   const [aFavor, setAFavor] = useState(Number(caja.saldo) >= 0);
+  const [motivo, setMotivo] = useState("");
+  // Diferencia a la vista mientras se escribe (contado − lo que dice la app).
+  const saldoApp = control ? Math.abs(Number(caja.saldo)) : Number(caja.saldo);
+  const contadoFinal = contado === null ? null : titus && !aFavor ? -contado : contado;
+  const diferencia = contadoFinal === null ? null : contadoFinal - saldoApp;
 
   async function guardar() {
     if (contado === null) return setError(control ? "Escribí el monto." : "Escribí cuánto contaste.");
+    if (diferencia !== 0 && !motivo.trim()) return setError("Explicá por qué hay diferencia.");
     setGuardando(true);
     setError(null);
     try {
@@ -186,11 +194,12 @@ export function ArqueoModal({ caja, onClose, onGuardado }) {
             cajaId: caja.control === "nos_deben" ? null : caja.id,
             cuenta: caja.control === "nos_deben" ? "nos_deben" : null,
             contado,
-            saldoApp: Math.abs(Number(caja.saldo)),
+            saldoApp,
+            motivo: motivo.trim(),
           })
         );
       } else {
-        setResultado(await hacerArqueo(caja.id, titus && !aFavor ? -contado : contado));
+        setResultado(await hacerArqueo(caja.id, contadoFinal, motivo.trim()));
       }
     } catch (err) {
       setError(err.message);
@@ -209,7 +218,7 @@ export function ArqueoModal({ caja, onClose, onGuardado }) {
           <p style={{ ...S.rowSub, whiteSpace: "normal" }}>
             {control
               ? control.revisar
-              : `Se registró un ajuste por la diferencia: el saldo de la caja ahora es ${fmtPlata(resultado.contado)}.`}
+              : "Quedó pendiente de aprobación. El saldo de la caja se ajusta recién cuando lo aprueben."}
           </p>
         )}
         <button style={{ ...S.btnPrimary, marginTop: 16 }} onClick={onGuardado}>Listo</button>
@@ -246,6 +255,25 @@ export function ArqueoModal({ caja, onClose, onGuardado }) {
         <label style={S.label}>{control ? control.pregunta : titus ? "¿Cuánto da la cuenta con Titus?" : "¿Cuánto contaste?"}</label>
         <MontoInput value={contado} onChange={setContado} placeholder="Monto" autoFocus />
       </div>
+      {diferencia !== null && (
+        <p style={{ fontSize: 15, fontWeight: 800, color: diferencia === 0 ? COLORS.green : COLORS.amber, margin: "-6px 0 14px" }}>
+          {diferencia === 0 ? "✓ Coincide con la app" : `Diferencia ${diferencia > 0 ? "+" : ""}${fmtPlata(diferencia)}`}
+        </p>
+      )}
+      {diferencia !== null && diferencia !== 0 && (
+        <div style={S.field}>
+          <label style={S.label}>¿Por qué hay diferencia? *</label>
+          <textarea
+            style={{ ...S.textarea, minHeight: 70 }}
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            placeholder="Ej: se pagó la nafta en efectivo y no se cargó"
+          />
+          <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 6 }}>
+            Queda pendiente de aprobación{control ? "." : ": el saldo se ajusta cuando lo aprueben."}
+          </p>
+        </div>
+      )}
       <Error_ error={error} />
       <Botones onCancelar={onClose} onOk={guardar} textoOk="Guardar arqueo" guardando={guardando} />
     </Modal>

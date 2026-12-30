@@ -180,6 +180,16 @@ SQL: `supabase/etapa18.sql`. `ArqueoModal` (`caja/Modales.jsx`).
 - **Nos deben** y **A pagar**: arqueo de **control** (`registrar_arqueo_control`, `arqueos_caja.sin_ajuste`; el de Nos deben va sin caja, con `cuenta = 'nos_deben'`). Muestra el detalle (autos o proveedores), se escribe lo real y se anota la diferencia; no ajusta nada (se corrige en cada auto o proveedor).
 - Desde: ⋯ de cada caja, ☰ › Hacer arqueo (lista todas) y el botón "Hacer arqueo" de las listas Nos deben y Debemos.
 
+### Responsable, motivo y aprobación (etapa 20)
+
+SQL: `supabase/etapa20.sql`. `caja/Arqueos.jsx` (historial + `ArqueoDetalleModal`), `ArqueoModal`.
+
+- Cada arqueo guarda **quién lo hizo** (`hecho_por`, `hecho_por_nombre`: lo pone la base con el usuario de la sesión; el nombre sale de `perfiles.nombre` o, si no tiene, del mail).
+- Si lo contado **no coincide**, el motivo es **obligatorio** (`motivo`) y el arqueo queda `pendiente`. **El saldo ya NO se ajusta al guardar**: se ajusta recién al aprobarlo (`resolver_arqueo`, movimiento `ajuste` con nota "Arqueo" por la diferencia de ese momento). Rechazado (pide nota) = no cambia nada. Si coincide queda `aprobado` solo.
+- Aprueban o rechazan solo los usuarios con `perfiles.aprueba_arqueos` (se marca por SQL, fuera del repo). La pantalla lo consulta con `puedeAprobarArqueos()`.
+- Los de control (Nos deben / A pagar) también quedan pendientes con su motivo; aprobarlos no ajusta nada.
+- Aviso arriba de la Caja y globito de Arqueos = arqueos pendientes. Los arqueos anteriores a la etapa 20 quedan como aprobados (ya habían ajustado).
+
 ## Comprobante de los cobros (etapa 15)
 
 SQL: `supabase/etapa15.sql` (`cobros.comprobante_url`, bucket `comprobantes`, carpeta `cobros/<auto_id>/`).
