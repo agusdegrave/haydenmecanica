@@ -13,6 +13,8 @@ import MontoInput from "../components/MontoInput";
 import SelectorCatalogo from "../components/SelectorCatalogo";
 import HorasInput from "../components/HorasInput";
 import { cambiarEstadoTurno } from "../lib/capacidad";
+import { SugerenciasCliente, SugerenciasPatente } from "../components/SugerenciasIngreso";
+import { useClientesYAutos } from "../lib/useClientesYAutos";
 
 const TRABAJO_VACIO = { titulo: "", tipo_trabajo_id: null, mano_obra: null, horas_estimadas: null };
 
@@ -88,6 +90,35 @@ export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
       clearTimeout(timer);
     };
   }, [patenteActual]);
+
+  // Sugerencias mientras se escribe: clientes que ya tenemos y autos que ya
+  // vinieron. Elegir uno completa los datos (se pueden corregir).
+  const { clientes, autos } = useClientesYAutos();
+
+  function usarCliente(c) {
+    setForm((f) => ({ ...f, cliente_nombre: c.nombre, cliente_telefono: c.telefono || f.cliente_telefono }));
+  }
+
+  // conCliente: el auto se eligió por la patente → trae también a su dueño.
+  function usarAuto(a, conCliente) {
+    const u = a.ultimo;
+    autocompletada.current = a.patente;
+    setForm((f) => ({
+      ...f,
+      patente: a.patente,
+      marca: u.marca || "",
+      modelo: u.modelo || "",
+      anio: u.anio != null ? String(u.anio) : "",
+      color: u.color || "",
+      origen_id: f.origen_id || u.origen_id || null,
+      ...(conCliente
+        ? {
+            cliente_nombre: f.cliente_nombre || u.cliente_nombre || "",
+            cliente_telefono: f.cliente_telefono || u.cliente_telefono || "",
+          }
+        : null),
+    }));
+  }
 
   function setTrabajo(i, campo, valor) {
     setTrabajos((ts) => ts.map((t, j) => (j === i ? { ...t, [campo]: valor } : t)));
@@ -234,7 +265,20 @@ export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
       <Header title={turno ? "Ingresar auto del turno" : "Ingresar auto"} onBack={onCancel} />
       <div style={S.page}>
         <form onSubmit={guardar}>
-          <FormCliente form={form} setForm={setForm} titulo="1 · Cliente" />
+          <FormCliente
+            form={form}
+            setForm={setForm}
+            titulo="1 · Cliente"
+            sugerencias={
+              <SugerenciasCliente
+                texto={form.cliente_nombre}
+                clientes={clientes}
+                patenteActual={patenteActual}
+                onElegirCliente={usarCliente}
+                onElegirAuto={(a) => usarAuto(a, false)}
+              />
+            }
+          />
 
           <p style={S.sectionTitle}>2 · Trabajos que pide</p>
 
@@ -296,7 +340,12 @@ export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
             setForm={setForm}
             titulo="3 · Datos del auto"
             fotoObligatoria
-            avisoPatente={visitas?.length > 0 && <AvisoVisitas visitas={visitas} />}
+            avisoPatente={
+              <>
+                <SugerenciasPatente texto={form.patente} autos={autos} onElegir={(a) => usarAuto(a, true)} />
+                {visitas?.length > 0 && <AvisoVisitas visitas={visitas} />}
+              </>
+            }
             avisoKm={
               kmMenor && (
                 <p style={{ color: COLORS.danger, fontSize: 13, fontWeight: 700, margin: "6px 0 0" }}>

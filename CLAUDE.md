@@ -184,6 +184,7 @@ SQL: `supabase/etapa15.sql` (`cobros.comprobante_url`, bucket `comprobantes`, ca
 - **Autos**: una entrada por patente (todas sus visitas juntas; datos del ingreso más nuevo).
 - **Clientes**: los ingresos con el mismo nombre (sin mayúsculas, tildes ni espacios de más) o el mismo teléfono real (8 dígitos o más y no de relleno como 0000000) son la misma persona; sus autos van juntos en una tarjeta (borde naranja y "N autos" si tiene más de uno). Orden alfabético.
 - Tocar un auto abre la ficha de su último ingreso.
+- **Sugerencias al cargar** ("Ingresar auto" y "+ Turno"; `components/SugerenciasIngreso.jsx`, datos con `lib/useClientesYAutos.js`): al escribir la patente (desde 2 letras) aparecen los autos que ya vinieron; al escribir el nombre, los clientes que ya tenemos y, elegido uno, sus autos ("¿cuál trae?"). "Usar" completa los datos (se pueden corregir).
 
 ## Link del cliente (`/c/:token`)
 

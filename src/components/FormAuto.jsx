@@ -126,6 +126,7 @@ export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObl
           value={form.patente}
           onChange={(e) => setForm((f) => ({ ...f, patente: limpiarPatente(e.target.value) }))}
           autoCapitalize="characters"
+          autoComplete="off"
           placeholder="AB123CD"
         />
         {avisoPatente}
@@ -178,7 +179,8 @@ export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObl
   );
 }
 
-export function FormCliente({ form, setForm, titulo = "Cliente" }) {
+// sugerencias: renglones opcionales debajo del nombre (clientes que ya tenemos).
+export function FormCliente({ form, setForm, titulo = "Cliente", sugerencias = null }) {
   const set = useSet(setForm);
 
   return (
@@ -187,7 +189,8 @@ export function FormCliente({ form, setForm, titulo = "Cliente" }) {
 
       <div style={S.field}>
         <label style={S.label}>Nombre y apellido</label>
-        <input style={S.input} value={form.cliente_nombre} onChange={set("cliente_nombre")} placeholder="Juan Pérez" />
+        <input style={S.input} value={form.cliente_nombre} onChange={set("cliente_nombre")} placeholder="Juan Pérez" autoComplete="off" />
+        {sugerencias}
       </div>
 
       <div style={S.field}>
