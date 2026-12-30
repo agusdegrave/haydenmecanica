@@ -3,13 +3,15 @@ import { S, COLORS } from "../styles";
 
 // Ícono chico "Compartir con el cliente" (arriba a la derecha de la card del
 // auto en la ficha): copia el link y abre WhatsApp con el mensaje.
-export default function CompartirCliente({ token, auto }) {
+// ruta "c" = el estado de esta visita; "a" = el perfil del auto (historial).
+export default function CompartirCliente({ token, auto, ruta = "c", texto = "el estado de tu", titulo = "Compartir con el cliente" }) {
   const [copiado, setCopiado] = useState(false);
 
   if (!token) return null;
 
-  const link = `${window.location.origin}/c/${token}`;
-  const mensaje = `Hola! Te paso el link para ver el estado de tu ${auto.marca} ${auto.modelo} (${auto.patente?.toUpperCase()}) en Hayden Mecánica: ${link}`;
+  const link = `${window.location.origin}/${ruta}/${token}`;
+  const nombreAuto = [auto.marca, auto.modelo].filter(Boolean).join(" ") || "auto";
+  const mensaje = `Hola! Te paso el link para ver ${texto} ${nombreAuto} (${auto.patente?.toUpperCase()}) en Hayden Mecánica: ${link}`;
 
   async function compartir() {
     try {
@@ -27,8 +29,8 @@ export default function CompartirCliente({ token, auto }) {
       type="button"
       style={{ ...S.iconoBtn, color: copiado ? COLORS.green : COLORS.textDim }}
       onClick={compartir}
-      aria-label={copiado ? "Link copiado" : "Compartir con el cliente"}
-      title={copiado ? "Link copiado" : "Compartir con el cliente"}
+      aria-label={copiado ? "Link copiado" : titulo}
+      title={copiado ? "Link copiado" : titulo}
     >
       {copiado ? (
         <span style={{ fontSize: 18, fontWeight: 800 }}>✓</span>

@@ -243,6 +243,13 @@ export default function VistaCliente({ token }) {
                 <span>{fmtMoney(datos.total)}</span>
               </div>
             </div>
+
+            <a
+              href={`/a/${token}`}
+              style={{ ...S.btnSecondary, display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box" }}
+            >
+              Ver el historial de tu auto
+            </a>
           </>
         )}
       </div>

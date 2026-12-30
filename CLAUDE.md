@@ -204,7 +204,8 @@ SQL: `supabase/etapa17.sql` (tabla `perfiles`: `user_id`, `nombre`, `rol`). Lóg
 - Pestañas Clientes / Autos + buscador (nombre, teléfono, patente, marca, modelo).
 - **Autos**: una entrada por patente (todas sus visitas juntas; datos del ingreso más nuevo).
 - **Clientes**: los ingresos con el mismo nombre (sin mayúsculas, tildes ni espacios de más) o el mismo teléfono real (8 dígitos o más y no de relleno como 0000000) son la misma persona; sus autos van juntos en una tarjeta (borde naranja y "N autos" si tiene más de uno). Orden alfabético.
-- Tocar un auto abre la ficha de su último ingreso.
+- Tocar un auto abre su **perfil** (`src/screens/PerfilAuto.jsx`, `lib/perfilAuto.js`): datos del auto (km del último ingreso, origen) y cada visita con ingreso, egreso, tiempo, km, trabajos y total; tocar una visita abre su ficha. Sin patente (o patente de relleno como 000000) abre la ficha.
+- **Perfil para el cliente** (`/a/:token`, `api/a/[token].js`, `screens/PerfilAutoCliente.jsx`): el token es el de cualquier trabajo del auto. Muestra el auto y todas sus visitas (fechas, km, trabajos, checkpoints y fotos). Lista blanca: **nunca plata, origen, datos del cliente ni tiempos** (el auto pudo ser de otro dueño). Se comparte con el ícono del perfil y hay un link desde `/c/:token`.
 
 ## Link del cliente (`/c/:token`)
 
