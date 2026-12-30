@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import Taller from "./screens/Taller";
 import FichaAuto from "./screens/FichaAuto";
 import VistaCliente from "./screens/VistaCliente";
+import PerfilAutoCliente from "./screens/PerfilAutoCliente";
 import Login from "./screens/Login";
 import TabBar from "./components/TabBar";
 import { recargarConVersionNueva, useVersionNueva } from "./lib/useVersionNueva";
@@ -20,6 +21,7 @@ const Caja = lazy(() => import("./screens/Caja"));
 const Ajustes = lazy(() => import("./screens/Ajustes"));
 const Calendario = lazy(() => import("./screens/Calendario"));
 const Clientes = lazy(() => import("./screens/Clientes"));
+const PerfilAuto = lazy(() => import("./screens/PerfilAuto"));
 const NuevoTurno = lazy(() => import("./screens/NuevoTurno"));
 const NuevoAuto = lazy(() => import("./screens/NuevoAuto"));
 const DetalleOt = lazy(() => import("./screens/DetalleOt"));
@@ -35,7 +37,7 @@ const HOME = { nombre: "taller" };
 
 // Pantallas donde se puede ofrecer "Actualizar": listas y fichas, nunca en
 // el medio de un ingreso, una edición o un peritaje.
-const PANTALLAS_SIN_CARGA = ["taller", "caja", "calendario", "clientes", "finanzas", "ficha", "detalle", "ot"];
+const PANTALLAS_SIN_CARGA = ["taller", "caja", "calendario", "clientes", "finanzas", "ficha", "detalle", "ot", "perfilAuto"];
 
 function pushHistory(state) {
   try { window.history.pushState(state, "", window.location.pathname); } catch { /* noop */ }
@@ -216,6 +218,19 @@ function AppInterna() {
     );
   }
 
+  if (pantalla.nombre === "perfilAuto") {
+    return conAviso(
+      <Suspense fallback={CARGANDO}>
+        <PerfilAuto
+          key={pantalla.patente}
+          patente={pantalla.patente}
+          onBack={volver}
+          onAbrirVisita={(autoId) => navegarA({ nombre: "ficha", autoId, soloLectura: true })}
+        />
+      </Suspense>
+    );
+  }
+
   if (pantalla.nombre === "ajustes") {
     return conAviso(
       <Suspense fallback={CARGANDO}>
@@ -276,7 +291,10 @@ function AppInterna() {
       )}
       {pestana === "clientes" && (
         <Suspense fallback={CARGANDO}>
-          <Clientes onAbrirAuto={(autoId) => navegarA({ nombre: "ficha", autoId })} />
+          <Clientes
+            onAbrirAuto={(autoId) => navegarA({ nombre: "ficha", autoId })}
+            onAbrirPerfil={(patente) => navegarA({ nombre: "perfilAuto", patente })}
+          />
         </Suspense>
       )}
       {pestana === "caja" && (
@@ -339,5 +357,8 @@ function FranjaModoPrueba() {
 export default function App() {
   const match = window.location.pathname.match(/^\/c\/([^/]+)\/?$/);
   if (match) return <VistaCliente token={match[1]} />;
+  // Perfil del auto para el cliente (historial de visitas, sin plata).
+  const perfil = window.location.pathname.match(/^\/a\/([^/]+)\/?$/);
+  if (perfil) return <PerfilAutoCliente token={perfil[1]} />;
   return <AppInterna />;
 }

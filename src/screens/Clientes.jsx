@@ -8,7 +8,7 @@ import { armarAutos, armarClientes, coincide, traerIngresos } from "../lib/clien
 
 // Pestaña Clientes: todos los autos que atendimos y sus dueños. Un cliente
 // con varios autos va en una sola tarjeta con todos sus autos juntos.
-// Tocar un auto abre la ficha de su último ingreso.
+// Tocar un auto abre su perfil (todas sus visitas); sin patente, su ficha.
 
 // Se recuerdan al ir y volver de la ficha.
 let vistaGuardada = "clientes";
@@ -26,7 +26,7 @@ function FilaAuto({ auto, onAbrir, mostrarCliente = false }) {
   return (
     <button
       type="button"
-      onClick={() => onAbrir(u.id)}
+      onClick={() => onAbrir(auto)}
       style={{
         display: "flex",
         alignItems: "center",
@@ -81,7 +81,10 @@ function TarjetaCliente({ cliente, onAbrir }) {
   );
 }
 
-export default function Clientes({ onAbrirAuto }) {
+export default function Clientes({ onAbrirAuto, onAbrirPerfil }) {
+  // Patentes de relleno ("000000") no sirven para juntar visitas: va la ficha.
+  const abrir = (auto) =>
+    auto.patente && auto.patente.length >= 6 && !/^(.)\1+$/.test(auto.patente) ? onAbrirPerfil(auto.patente) : onAbrirAuto(auto.ultimo.id);
   const [ingresos, setIngresos] = useState(ingresosGuardados);
   const [error, setError] = useState(null);
   const [vista, setVista] = useState(vistaGuardada);
@@ -178,7 +181,7 @@ export default function Clientes({ onAbrirAuto }) {
               <div style={S.emptyState}><p>{busqueda ? "No hay clientes con esa búsqueda." : "Todavía no hay clientes."}</p></div>
             )}
             {clientesFiltrados.map((c) => (
-              <TarjetaCliente key={c.clave} cliente={c} onAbrir={onAbrirAuto} />
+              <TarjetaCliente key={c.clave} cliente={c} onAbrir={abrir} />
             ))}
           </>
         )}
@@ -192,7 +195,7 @@ export default function Clientes({ onAbrirAuto }) {
               <div style={{ ...S.card, cursor: "default", padding: "0 14px" }}>
                 {autosFiltrados.map((a, idx) => (
                   <div key={a.patente || a.ultimo.id} style={idx === 0 ? { marginTop: -1 } : null}>
-                    <FilaAuto auto={a} onAbrir={onAbrirAuto} mostrarCliente />
+                    <FilaAuto auto={a} onAbrir={abrir} mostrarCliente />
                   </div>
                 ))}
               </div>
