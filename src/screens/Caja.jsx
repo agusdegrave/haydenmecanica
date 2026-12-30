@@ -298,6 +298,24 @@ export default function Caja({ onAbrirAuto }) {
   const tenemos = grupos.filter((g) => g.id !== grupoDiferidosId).reduce((a, g) => a + g.cards.reduce((x, c) => x + c.valor, 0), 0);
 
   const cajasReales = (datos?.cajas || []).filter(esReal);
+  // Arqueo en todas las cajas (etapa 18). "Nos deben" y "A pagar" no tienen
+  // plata para contar: su arqueo es de control (compara y anota, sin ajustar).
+  const arqueoNosDeben = {
+    id: "nos-deben",
+    nombre: "Nos deben (clientes)",
+    saldo: nosDeben,
+    control: "nos_deben",
+    detalle: (datos?.porCobrar || []).map((a) => ({ texto: `${a.patente?.toUpperCase() || "S/P"} · ${a.cliente_nombre || "Sin titular"}`, monto: a.falta })),
+  };
+  const conControl = (c) =>
+    c.tipo === "a_pagar"
+      ? { ...c, saldo: -debemos, control: "a_pagar", detalle: (datos?.deudas || []).map((d) => ({ texto: d.nombre, monto: d.deuda })) }
+      : c;
+  const cuentasArqueo = [
+    ...cajasReales,
+    ...(datos?.cajas || []).filter((c) => esCajaTitus(c) || c.tipo === "a_pagar").map(conControl),
+    arqueoNosDeben,
+  ];
   // Transferencias y movimientos manuales también con Titus (compensaciones).
   const cajasMov = (datos?.cajas || []).filter((c) => esReal(c) || esCajaTitus(c));
   const arqueosMes = (datos?.arqueos || []).filter((a) => mesDeTimestamp(a.created_at) === mesActual()).length;
@@ -374,7 +392,7 @@ export default function Caja({ onAbrirAuto }) {
 
   function accionMenu(caja, accion) {
     if (accion === "detalle") setModal({ tipo: "detalle", caja });
-    if (accion === "arqueo") setModal({ tipo: "arqueo", caja });
+    if (accion === "arqueo") setModal({ tipo: "arqueo", caja: conControl(caja) });
     if (accion === "transferir") setModal({ tipo: "mov", mov: "transferencia", origen: caja.id });
     if (accion === "editar") setModal({ tipo: "caja", caja });
   }
@@ -443,6 +461,9 @@ export default function Caja({ onAbrirAuto }) {
                   <div id="caja-nos-deben" style={{ scrollMarginTop: 80 }}>
                     <Card titulo={`Nos deben (${datos.porCobrar.length})`} accion={<span style={{ ...F.num, color: COLORS.amber }}>{fmtPlata(nosDeben)}</span>}>
                       {datos.porCobrar.length === 0 && <p style={F.tarjetaSub}>Nadie nos debe nada.</p>}
+                      <button type="button" style={{ ...F.btnChico, marginBottom: 6 }} onClick={() => setModal({ tipo: "arqueo", caja: arqueoNosDeben })}>
+                        Hacer arqueo
+                      </button>
                       {datos.porCobrar.map((a) => {
                         const dias = Math.floor((hoy - new Date(a.fecha_egreso).getTime()) / DIA);
                         return (
@@ -471,6 +492,15 @@ export default function Caja({ onAbrirAuto }) {
                   <div id="caja-debemos" style={{ scrollMarginTop: 80 }}>
                     <Card titulo={`Debemos (${datos.deudas.length})`} accion={<span style={{ ...F.num, color: COLORS.danger }}>{fmtPlata(debemos)}</span>}>
                       {datos.deudas.length === 0 && <p style={F.tarjetaSub}>No le debemos nada a ningún proveedor.</p>}
+                      {datos.cajas.some((c) => c.tipo === "a_pagar") && (
+                        <button
+                          type="button"
+                          style={{ ...F.btnChico, marginBottom: 6 }}
+                          onClick={() => setModal({ tipo: "arqueo", caja: conControl(datos.cajas.find((c) => c.tipo === "a_pagar")) })}
+                        >
+                          Hacer arqueo
+                        </button>
+                      )}
                       {datos.deudas.map((d) => (
                         <div key={d.proveedor_id || "sin"} style={F.fila}>
                           <div style={{ flex: 1, minWidth: 0 }}>
@@ -606,7 +636,7 @@ export default function Caja({ onAbrirAuto }) {
       {sub?.tipo === "mov" && <EditarMovimientoModal mov={sub.mov} onClose={() => setSub(null)} onGuardado={subListo} />}
       {modal?.tipo === "menuCelu" && <MenuCajaCelu arqueosMes={arqueosMes} onElegir={elegirMenu} onClose={cerrar} />}
       {modal?.tipo === "elegirArqueo" && (
-        <ElegirCajaModal titulo="¿De qué caja es el arqueo?" cajas={cajasReales} onElegir={(c) => setModal({ tipo: "arqueo", caja: c })} onClose={cerrar} />
+        <ElegirCajaModal titulo="¿De qué caja es el arqueo?" cajas={cuentasArqueo} onElegir={(c) => setModal({ tipo: "arqueo", caja: c })} onClose={cerrar} />
       )}
       {modal?.tipo === "arqueos" && (
         <Modal title={`Arqueos (${datos.arqueos.length})`} onClose={cerrar}>

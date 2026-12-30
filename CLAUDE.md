@@ -163,6 +163,15 @@ SQL: `supabase/etapa14.sql`. Pantalla `src/screens/Caja.jsx`; piezas en `src/com
 - **Movimientos**: una sola lista de todo lo que entra y sale (cada gasto en un renglón con sus cajas, cobros, pagos a proveedores, transferencias, retiros, saldos iniciales, ajustes), filtros por caja, tipo, auto y texto. Tocar uno: gasto → `GastoModal` (editar / eliminar), cobro → editar / borrar, movimiento de caja → monto, fecha, nota o borrar; pago a proveedor solo borrar (vuelve a la deuda); el ajuste por arqueo no se toca.
 - Debajo: Nos deben (Registrar cobro), Debemos (Pagar) y la lista de cobros editables.
 
+## Arqueos en todas las cajas (etapa 18)
+
+SQL: `supabase/etapa18.sql`. `ArqueoModal` (`caja/Modales.jsx`).
+
+- Caja real: se cuenta la plata y, si no coincide, se ajusta el saldo (`hacer_arqueo`).
+- Titus: igual, eligiendo si la cuenta da "A favor del taller" o "A favor de Titus" (lo contado puede ser negativo).
+- **Nos deben** y **A pagar**: arqueo de **control** (`registrar_arqueo_control`, `arqueos_caja.sin_ajuste`; el de Nos deben va sin caja, con `cuenta = 'nos_deben'`). Muestra el detalle (autos o proveedores), se escribe lo real y se anota la diferencia; no ajusta nada (se corrige en cada auto o proveedor).
+- Desde: ⋯ de cada caja, ☰ › Hacer arqueo (lista todas) y el botón "Hacer arqueo" de las listas Nos deben y Debemos.
+
 ## Comprobante de los cobros (etapa 15)
 
 SQL: `supabase/etapa15.sql` (`cobros.comprobante_url`, bucket `comprobantes`, carpeta `cobros/<auto_id>/`).

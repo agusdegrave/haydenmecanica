@@ -67,6 +67,23 @@ export async function hacerArqueo(cajaId, contado) {
   return data;
 }
 
+// Arqueo de control (etapa 18): "Nos deben" (cuenta: "nos_deben", sin caja) y
+// "A pagar" (cajaId). Anota lo real, lo que decía la app y la diferencia; no
+// ajusta nada. Devuelve { saldo_app, contado, diferencia }.
+export async function registrarArqueoControl({ cajaId = null, cuenta = null, contado, saldoApp }) {
+  const { data, error } = await supabase.rpc("registrar_arqueo_control", {
+    p_caja_id: cajaId,
+    p_cuenta: cuenta,
+    p_contado: contado,
+    p_saldo_app: saldoApp,
+  });
+  if (error) throw error;
+  return data;
+}
+
+// Nombre de un arqueo del historial (el de "Nos deben" no tiene caja).
+export const nombreArqueo = (a) => a.cajas?.nombre || (a.cuenta === "nos_deben" ? "Nos deben (clientes)" : "Caja borrada");
+
 // Últimos movimientos de una caja (cobros, pagos de gastos y movimientos),
 // del más nuevo al más viejo. 4 consultas.
 export async function traerMovimientosCaja(cajaId, limite = 40) {
@@ -278,7 +295,7 @@ export async function borrarCobro(id) {
 export async function traerArqueos(limite = 200) {
   const { data, error } = await supabase
     .from("arqueos_caja")
-    .select("id, caja_id, contado, saldo_app, diferencia, created_at, cajas(nombre)")
+    .select("*, cajas(nombre)")
     .order("created_at", { ascending: false })
     .limit(limite);
   if (error) throw error;

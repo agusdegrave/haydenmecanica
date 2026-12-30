@@ -12,6 +12,7 @@ import {
   editarMovimiento,
   guardarMovimiento,
   hacerArqueo,
+  registrarArqueoControl,
   renombrarGrupoCaja,
   textoArqueo,
   textoTitus,
@@ -144,18 +145,53 @@ export function MovimientoModal({ tipo, cajas, origen = null, embebido = false, 
   );
 }
 
+// Arqueo de cualquier caja (etapa 18):
+// - Caja real: se cuenta la plata; si no coincide, se ajusta el saldo.
+// - Titus: igual, pero la cuenta puede dar a favor del taller o de Titus.
+// - De control (caja.control: "nos_deben" | "a_pagar"): no hay plata para
+//   contar. Se compara lo que dice la app con la cuenta real y se anota la
+//   diferencia, sin ajustar nada (se corrige en cada auto o proveedor).
+//   caja.detalle: [{ texto, monto }] para repasar renglón por renglón.
+const TEXTO_CONTROL = {
+  nos_deben: {
+    app: "La app dice que nos deben",
+    pregunta: "¿Cuánto nos deben de verdad?",
+    revisar: "No se ajustó nada: revisá los cobros de cada auto y corregí el que no coincida.",
+  },
+  a_pagar: {
+    app: "La app dice que debemos",
+    pregunta: "¿Cuánto debemos de verdad?",
+    revisar: "No se ajustó nada: revisá las compras a pagar y los pagos de cada proveedor.",
+  },
+};
+
 export function ArqueoModal({ caja, onClose, onGuardado }) {
   const [contado, setContado] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [error, setError] = useState(null);
+  const control = caja.control ? TEXTO_CONTROL[caja.control] : null;
+  const titus = !control && esCajaTitus(caja);
+  // Titus: a favor del taller (+) o a compensarle a Titus (−).
+  const [aFavor, setAFavor] = useState(Number(caja.saldo) >= 0);
 
   async function guardar() {
-    if (contado === null) return setError("Escribí cuánto contaste.");
+    if (contado === null) return setError(control ? "Escribí el monto." : "Escribí cuánto contaste.");
     setGuardando(true);
     setError(null);
     try {
-      setResultado(await hacerArqueo(caja.id, contado));
+      if (control) {
+        setResultado(
+          await registrarArqueoControl({
+            cajaId: caja.control === "nos_deben" ? null : caja.id,
+            cuenta: caja.control === "nos_deben" ? "nos_deben" : null,
+            contado,
+            saldoApp: Math.abs(Number(caja.saldo)),
+          })
+        );
+      } else {
+        setResultado(await hacerArqueo(caja.id, titus && !aFavor ? -contado : contado));
+      }
     } catch (err) {
       setError(err.message);
     }
@@ -171,7 +207,9 @@ export function ArqueoModal({ caja, onClose, onGuardado }) {
         </p>
         {dif !== 0 && (
           <p style={{ ...S.rowSub, whiteSpace: "normal" }}>
-            Se registró un ajuste por la diferencia: el saldo de la caja ahora es {fmtPlata(resultado.contado)}.
+            {control
+              ? control.revisar
+              : `Se registró un ajuste por la diferencia: el saldo de la caja ahora es ${fmtPlata(resultado.contado)}.`}
           </p>
         )}
         <button style={{ ...S.btnPrimary, marginTop: 16 }} onClick={onGuardado}>Listo</button>
@@ -181,9 +219,31 @@ export function ArqueoModal({ caja, onClose, onGuardado }) {
 
   return (
     <Modal title={`Arqueo de ${caja.nombre}`} onClose={() => !guardando && onClose()}>
-      <p style={{ ...S.rowSub, marginBottom: 12 }}>La app dice {fmtPlata(caja.saldo)}</p>
+      <p style={{ ...S.rowSub, marginBottom: 12, whiteSpace: "normal" }}>
+        {control
+          ? `${control.app} ${fmtPlata(Math.abs(Number(caja.saldo)))}`
+          : titus
+            ? `La app dice ${fmtPlata(caja.saldo)} · ${textoTitus(caja.saldo)}`
+            : `La app dice ${fmtPlata(caja.saldo)}`}
+      </p>
+      {control && caja.detalle?.length > 0 && (
+        <div style={{ maxHeight: 190, overflowY: "auto", border: `1px solid ${COLORS.cardBorder}`, borderRadius: 12, padding: "2px 12px", marginBottom: 14 }}>
+          {caja.detalle.map((d, i) => (
+            <div key={i} style={{ display: "flex", gap: 10, padding: "8px 0", borderTop: i ? `1px solid ${COLORS.cardBorder}` : "none", fontSize: 13.5 }}>
+              <span style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{d.texto}</span>
+              <span style={{ ...F.num, fontWeight: 800, flexShrink: 0 }}>{fmtPlata(d.monto)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {titus && (
+        <div style={{ ...S.tabs, marginBottom: 14 }}>
+          <button type="button" style={S.tab(aFavor)} onClick={() => setAFavor(true)}>A favor del taller</button>
+          <button type="button" style={S.tab(!aFavor)} onClick={() => setAFavor(false)}>A favor de Titus</button>
+        </div>
+      )}
       <div style={S.field}>
-        <label style={S.label}>¿Cuánto contaste?</label>
+        <label style={S.label}>{control ? control.pregunta : titus ? "¿Cuánto da la cuenta con Titus?" : "¿Cuánto contaste?"}</label>
         <MontoInput value={contado} onChange={setContado} placeholder="Monto" autoFocus />
       </div>
       <Error_ error={error} />
@@ -271,7 +331,6 @@ export function MenuCajaModal({ caja, grupos, onClose, onAccion, onMover, onList
   const [paso, setPaso] = useState("menu"); // menu | mover | quitar
   const [usada, setUsada] = useState(null);
   const { guardando, error, setError, correr } = useGuardar(onListo);
-  const titus = esCajaTitus(caja);
 
   function pedirQuitar() {
     setPaso("quitar");
@@ -328,7 +387,7 @@ export function MenuCajaModal({ caja, grupos, onClose, onAccion, onMover, onList
   return (
     <Modal title={caja.nombre} onClose={onClose}>
       <button style={itemMenu} onClick={() => onAccion("detalle")}>Ver movimientos</button>
-      {!titus && <button style={itemMenu} onClick={() => onAccion("arqueo")}>Hacer arqueo</button>}
+      <button style={itemMenu} onClick={() => onAccion("arqueo")}>Hacer arqueo</button>
       <button style={itemMenu} onClick={() => onAccion("transferir")}>Transferir desde esta caja</button>
       <button style={itemMenu} onClick={() => onAccion("editar")}>Editar</button>
       <button style={itemMenu} onClick={() => setPaso("mover")}>
@@ -363,8 +422,8 @@ export function DetalleCajaModal({ caja, onClose, onArqueo, onTransferir }) {
         {titus ? textoTitus(caja.saldo) : textoArqueo(caja)}
       </p>
       <div style={{ display: "flex", gap: 10, marginBottom: 14 }}>
-        {!titus && <button style={S.btnPrimary} onClick={onArqueo}>Hacer arqueo</button>}
-        <button style={titus ? S.btnPrimary : S.btnSecondary} onClick={onTransferir}>Transferir</button>
+        <button style={S.btnPrimary} onClick={onArqueo}>Hacer arqueo</button>
+        <button style={S.btnSecondary} onClick={onTransferir}>Transferir</button>
       </div>
       <p style={S.sectionTitle}>Movimientos</p>
       {error && <p style={{ color: COLORS.danger, fontSize: 13 }}>{error}</p>}
