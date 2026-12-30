@@ -43,6 +43,15 @@ const IconoCaja = () => (
   </Icono>
 );
 
+const IconoClientes = () => (
+  <Icono>
+    <circle cx="9" cy="8" r="3.25" />
+    <path d="M3 19.5c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
+    <path d="M15.5 5.2a3.25 3.25 0 0 1 0 5.6" />
+    <path d="M17.5 14.4c2 .7 3.5 2.5 3.5 5.1" />
+  </Icono>
+);
+
 const IconoCalendario = () => (
   <Icono>
     <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
@@ -55,6 +64,7 @@ const IconoCalendario = () => (
 const PESTANAS = [
   { id: "taller", Icono: IconoAuto, label: "En taller" },
   { id: "calendario", Icono: IconoCalendario, label: "Calendario" },
+  { id: "clientes", Icono: IconoClientes, label: "Clientes" },
   { id: "caja", Icono: IconoCaja, label: "Caja" },
   { id: "finanzas", Icono: IconoGrafico, label: "Finanzas" },
 ];

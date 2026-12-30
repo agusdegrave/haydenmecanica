@@ -19,6 +19,7 @@ const Finanzas = lazy(() => import("./screens/Finanzas"));
 const Caja = lazy(() => import("./screens/Caja"));
 const Ajustes = lazy(() => import("./screens/Ajustes"));
 const Calendario = lazy(() => import("./screens/Calendario"));
+const Clientes = lazy(() => import("./screens/Clientes"));
 const NuevoTurno = lazy(() => import("./screens/NuevoTurno"));
 const NuevoAuto = lazy(() => import("./screens/NuevoAuto"));
 const DetalleOt = lazy(() => import("./screens/DetalleOt"));
@@ -34,7 +35,7 @@ const HOME = { nombre: "taller" };
 
 // Pantallas donde se puede ofrecer "Actualizar": listas y fichas, nunca en
 // el medio de un ingreso, una edición o un peritaje.
-const PANTALLAS_SIN_CARGA = ["taller", "caja", "calendario", "finanzas", "ficha", "detalle", "ot"];
+const PANTALLAS_SIN_CARGA = ["taller", "caja", "calendario", "clientes", "finanzas", "ficha", "detalle", "ot"];
 
 function pushHistory(state) {
   try { window.history.pushState(state, "", window.location.pathname); } catch { /* noop */ }
@@ -259,7 +260,7 @@ function AppInterna() {
 
   // Pestañas principales (con la barra de abajo). Cambiar de pestaña no suma
   // pasos al historial: "Volver" no recorre las pestañas.
-  const pestana = ["caja", "calendario", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
+  const pestana = ["caja", "calendario", "clientes", "finanzas"].includes(pantalla.nombre) ? pantalla.nombre : "taller";
   const cambiarPestana = (nombre) => reemplazarPantalla({ nombre });
   // En la compu el menú va arriba; en el celular, la barra fija de abajo.
   return conAviso(
@@ -271,6 +272,11 @@ function AppInterna() {
             onNuevoTurno={(fecha) => navegarA({ nombre: "nuevoTurno", fecha })}
             onIngresar={(turno) => navegarA({ nombre: "nuevoAuto", turno })}
           />
+        </Suspense>
+      )}
+      {pestana === "clientes" && (
+        <Suspense fallback={CARGANDO}>
+          <Clientes onAbrirAuto={(autoId) => navegarA({ nombre: "ficha", autoId })} />
         </Suspense>
       )}
       {pestana === "caja" && (
