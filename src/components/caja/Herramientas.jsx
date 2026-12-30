@@ -160,7 +160,7 @@ function MenuMas({ items }) {
         ⋯
       </button>
       {abierto && (
-        <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", zIndex: 60, minWidth: 170, background: "#1f1f1f", border: `1px solid ${COLORS.cardBorder}`, borderRadius: 10, padding: 4, boxShadow: "0 8px 24px rgba(0,0,0,.5)" }}>
+        <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", zIndex: 60, minWidth: 170, background: COLORS.card, border: `1px solid ${COLORS.cardBorder}`, borderRadius: 10, padding: 4, boxShadow: "0 8px 24px rgba(0,0,0,.15)" }}>
           {items.map((it) => (
             <button
               key={it.texto}

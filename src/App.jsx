@@ -26,7 +26,7 @@ const EditarAuto = lazy(() => import("./screens/EditarAuto"));
 
 const CARGANDO = (
   <div style={S.app}>
-    <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+    <div style={S.spinnerWrap}><p style={{ color: "#5F5F5F" }}>Cargando...</p></div>
   </div>
 );
 
@@ -164,7 +164,7 @@ function AppInterna() {
   if (session === undefined) {
     return conAviso(
       <div style={S.app}>
-        <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+        <div style={S.spinnerWrap}><p style={{ color: "#5F5F5F" }}>Cargando...</p></div>
       </div>
     );
   }

@@ -280,7 +280,7 @@ export default function GruposCajas({ compu, grupos, onAbrir, onMenu, onMenuGrup
             zIndex: 500,
             pointerEvents: "none",
             borderColor: COLORS.accent,
-            boxShadow: "0 10px 30px rgba(0,0,0,.5)",
+            boxShadow: "0 10px 30px rgba(0,0,0,.18)",
             transform: "rotate(-2deg)",
           })}
         >

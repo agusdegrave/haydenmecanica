@@ -117,7 +117,7 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
           Los repuestos se cargan aparte (+ Agregar repuesto) y se suman solos al total.
         </p>
 
-        {error && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{error}</p>}
+        {error && <p style={{ color: "#DC2626", fontSize: 13, marginBottom: 12 }}>{error}</p>}
 
         <button style={S.btnPrimary} type="submit" disabled={guardando}>
           {guardando ? "Guardando..." : "Guardar"}

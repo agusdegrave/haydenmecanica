@@ -79,7 +79,7 @@ export default function Ajustes({ onBack }) {
                 flexShrink: 0,
                 cursor: "pointer",
                 position: "relative",
-                background: prueba.prendido ? COLORS.amber : "#3a3a3a",
+                background: prueba.prendido ? COLORS.amber : "#D4D4D0",
                 transition: "background .15s",
               }}
             >

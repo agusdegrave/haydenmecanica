@@ -38,7 +38,7 @@ export function Reparto({ mes, fila, alertas }) {
   return (
     <Card titulo="Reparto entre socios" accion={<span style={F.estado(fila.cerrado)}>{fila.cerrado ? "Cerrado" : "Provisorio"}</span>}>
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 10 }}>
-        <div style={{ ...F.card, background: "#181818", padding: 12 }}>
+        <div style={{ ...F.card, background: COLORS.inputBg, padding: 12 }}>
           <p style={{ ...F.filaTexto, fontWeight: 800 }}>Agustín Hayden</p>
           <p style={{ ...F.tarjetaSub, marginTop: 2 }}>Le toca (50%) {fmtPlata(fila.parte)}</p>
           <p style={F.tarjetaValor(COLORS.text)}>{fmtPlata(fila.retiroHayden)}</p>
@@ -46,7 +46,7 @@ export function Reparto({ mes, fila, alertas }) {
           {cambioDeuda > 0 && <p style={{ ...F.tarjetaSub, color: rojo, marginTop: 4 }}>Suma deuda {fmtPlata(cambioDeuda)}</p>}
           {cambioDeuda < 0 && <p style={{ ...F.tarjetaSub, color: verde, marginTop: 4 }}>Baja deuda {fmtPlata(-cambioDeuda)}</p>}
         </div>
-        <div style={{ ...F.card, background: "#181818", padding: 12 }}>
+        <div style={{ ...F.card, background: COLORS.inputBg, padding: 12 }}>
           <p style={{ ...F.filaTexto, fontWeight: 800 }}>Titus SAS</p>
           <p style={{ ...F.tarjetaSub, marginTop: 2 }}>Le toca (50%) {fmtPlata(fila.parte)}</p>
           <p style={F.tarjetaValor(fila.titusRecibe < 0 ? rojo : COLORS.text)}>{fmtPlata(fila.titusRecibe)}</p>

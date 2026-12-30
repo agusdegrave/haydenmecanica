@@ -115,9 +115,9 @@ export default function VistaCliente({ token }) {
       </div>
 
       <div style={S.page}>
-        {error && <p style={{ color: "#EF4444", textAlign: "center", marginTop: 40 }}>{error}</p>}
+        {error && <p style={{ color: "#DC2626", textAlign: "center", marginTop: 40 }}>{error}</p>}
         {!error && !datos && (
-          <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+          <div style={S.spinnerWrap}><p style={{ color: "#5F5F5F" }}>Cargando...</p></div>
         )}
 
         {datos && (
@@ -201,7 +201,7 @@ export default function VistaCliente({ token }) {
                 {(t.repuestos || []).map((r, j) => (
                   <div key={j} style={filaMonto}>
                     <span style={S.lineaRecortada}>{r.concepto}</span>
-                    <span style={{ flexShrink: 0, color: r.pago_el_cliente && !r.monto ? "#22C55E" : undefined }}>{r.pago_el_cliente && !r.monto ? "Lo pagó el cliente" : fmtMoney(r.monto)}</span>
+                    <span style={{ flexShrink: 0, color: r.pago_el_cliente && !r.monto ? "#16A34A" : undefined }}>{r.pago_el_cliente && !r.monto ? "Lo pagó el cliente" : fmtMoney(r.monto)}</span>
                   </div>
                 ))}
               </div>
@@ -235,7 +235,7 @@ export default function VistaCliente({ token }) {
               {(datos.otros_repuestos || []).map((r, i) => (
                 <div key={`r${i}`} style={filaMonto}>
                   <span style={S.lineaRecortada}>{r.concepto}</span>
-                  <span style={{ flexShrink: 0, color: r.pago_el_cliente && !r.monto ? "#22C55E" : undefined }}>{r.pago_el_cliente && !r.monto ? "Lo pagó el cliente" : fmtMoney(r.monto)}</span>
+                  <span style={{ flexShrink: 0, color: r.pago_el_cliente && !r.monto ? "#16A34A" : undefined }}>{r.pago_el_cliente && !r.monto ? "Lo pagó el cliente" : fmtMoney(r.monto)}</span>
                 </div>
               ))}
               <div style={S.totalRow}>

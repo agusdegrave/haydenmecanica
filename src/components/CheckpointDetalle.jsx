@@ -110,7 +110,7 @@ export default function CheckpointDetalle({ checkpoint, onClose, onUpdate }) {
         </label>
       </div>
 
-      {error && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{error}</p>}
+      {error && <p style={{ color: "#DC2626", fontSize: 13, marginBottom: 12 }}>{error}</p>}
 
       <button style={S.btnPrimary} onClick={onClose}>Listo</button>
 

@@ -98,7 +98,7 @@ export default function SelectorCatalogo({
         {agregando ? "Cancelar" : textoNuevo}
       </button>
 
-      {(error || errorCarga) && <p style={{ color: "#EF4444", fontSize: 13, marginTop: 6 }}>{error || errorCarga}</p>}
+      {(error || errorCarga) && <p style={{ color: "#DC2626", fontSize: 13, marginTop: 6 }}>{error || errorCarga}</p>}
     </div>
   );
 }

@@ -306,7 +306,7 @@ export default function NuevoAuto({ onCancel, onCreado, turno = null }) {
             }
           />
 
-          {error && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{error}</p>}
+          {error && <p style={{ color: "#DC2626", fontSize: 14, marginBottom: 12 }}>{error}</p>}
 
           <button style={S.btnPrimary} type="submit" disabled={paso !== null}>
             {paso === "foto" ? "Subiendo foto..." : paso === "auto" ? "Guardando auto..." : "Guardar"}

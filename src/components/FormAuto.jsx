@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { S } from "../styles";
+import { S, COLORS } from "../styles";
 import { comprimirImagen } from "../lib/imagen";
 import { limpiarPatente } from "../lib/formAuto";
 import SelectorOrigen from "./SelectorOrigen";
@@ -86,7 +86,7 @@ function FotoAuto({ form, setForm, obligatoria }) {
       ) : mostrar ? (
         <img src={mostrar} alt="Foto del auto" style={{ ...S.fotoGrande, cursor: "default", marginBottom: 8 }} />
       ) : null}
-      {errorFoto && <p style={{ color: "#EF4444", fontSize: 14, margin: "0 0 8px" }}>{errorFoto}</p>}
+      {errorFoto && <p style={{ color: "#DC2626", fontSize: 14, margin: "0 0 8px" }}>{errorFoto}</p>}
       <div style={{ display: "flex", gap: 10 }}>
         <label
           htmlFor="input-foto-auto"
@@ -95,7 +95,7 @@ function FotoAuto({ form, setForm, obligatoria }) {
           {mostrar || procesando ? "📷 Cambiar foto" : obligatoria ? "📷 Sacar foto del frente" : "📷 Agregar foto"}
         </label>
         {form.fotoArchivo && (
-          <button type="button" style={{ ...S.btnSecondary, width: "auto", color: "#A3A3A3", borderColor: "#333" }} onClick={quitarNueva}>
+          <button type="button" style={{ ...S.btnSecondary, width: "auto", color: COLORS.textDim, borderColor: COLORS.inputBorder }} onClick={quitarNueva}>
             Quitar
           </button>
         )}

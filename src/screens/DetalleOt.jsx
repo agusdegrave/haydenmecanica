@@ -121,9 +121,9 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
       />
       <PullIndicador {...pull} />
       <div style={S.page}>
-        {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
+        {error && <p style={{ color: "#DC2626" }}>Error: {error}</p>}
         {!error && !ot && (
-          <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+          <div style={S.spinnerWrap}><p style={{ color: "#5F5F5F" }}>Cargando...</p></div>
         )}
 
         {ot && (
@@ -138,7 +138,7 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
 
             <Rentabilidad ot={ot} gastos={ot.gastos || []} now={now} />
 
-            {accionError && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
+            {accionError && <p style={{ color: "#DC2626", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
 
             <div style={{ marginBottom: 20 }}>
               <BotoneraOt ot={ot} onAccion={handleAccion} busy={busy} />

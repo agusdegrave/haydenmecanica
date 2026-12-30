@@ -124,7 +124,7 @@ export default function ParteFirma({ ctx, faltantes, guardarYa, onFirmado }) {
             {paso === "pdf" ? "Armando el PDF..." : paso === "guardando" ? "Firmando..." : "Confirmar"}
           </button>
         </div>
-        {error && <p style={{ color: "#EF4444", fontSize: 14, marginTop: 12 }}>{error}</p>}
+        {error && <p style={{ color: "#DC2626", fontSize: 14, marginTop: 12 }}>{error}</p>}
       </div>
     </>
   );

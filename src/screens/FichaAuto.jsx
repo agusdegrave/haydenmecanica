@@ -154,7 +154,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
       <Header title={titulo} subtitle={auto?.patente?.toUpperCase()} onBack={onBack} />
       <PullIndicador {...pull} />
       <div style={S.page}>
-        {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
+        {error && <p style={{ color: "#DC2626" }}>Error: {error}</p>}
         {aviso && (
           <div style={S.aviso}>
             <span style={{ flex: 1, minWidth: 0 }}>⚠ {aviso}</span>
@@ -164,7 +164,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
           </div>
         )}
         {!error && !auto && (
-          <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+          <div style={S.spinnerWrap}><p style={{ color: "#5F5F5F" }}>Cargando...</p></div>
         )}
 
         {auto && (
@@ -401,7 +401,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
 
             <VisitasAnteriores autoId={auto.id} patente={auto.patente} onAbrir={onAbrirVisita} />
 
-            {accionError && <p style={{ color: "#EF4444", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
+            {accionError && <p style={{ color: "#DC2626", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
 
             {!entregado && (
               <button
