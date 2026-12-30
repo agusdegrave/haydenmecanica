@@ -35,6 +35,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
   - `DetalleOt` — una OT: cronómetro, rentabilidad, botonera, checkpoints, repuestos (gastos asignados al trabajo), editar/eliminar la OT.
   - `Calendario` (pestaña: mes con ocupación, día con turnos y trabajos hechos), `NuevoTurno` (+ Turno), `Ajustes` (horario del taller, desde el engranaje de En taller). Ver "Turnos (etapa 12)" y "Etapa 13".
   - `Caja` (pestaña: cajas, Nos deben, Debemos, y también donde se cargan los gastos; piezas en `src/components/caja/`). Ya no hay pestaña Gastos.
+  - `Clientes` (pestaña) — ver "Pestaña Clientes".
   - `Finanzas` — selector de mes y 4 secciones (Resumen, Trabajos, Gastos, Socios); piezas en `src/components/finanzas/`. Ver sección "Finanzas (etapa 11)".
   - `NuevoAuto` (ingreso en este orden: 1) cliente, 2) trabajos con sus montos, 3) auto + **foto del frente obligatoria**; sin foto no deja guardar), `EditarAuto`, `VistaCliente`, `Login`.
   - `Peritaje` — peritaje de entrada en 3 pantallas (se carga aparte, con `lazy`, porque trae el generador de PDF).
@@ -86,7 +87,7 @@ Para qué: (A) dejar registrado cómo entró el auto, **firmado por el dueño**,
 
 ## Gastos y repuestos (etapa 10)
 
-- Pestañas de abajo (`TabBar`, íconos SVG de línea fina): En taller / Calendario / Caja / Finanzas (la pestaña Gastos se sacó: los gastos se cargan en Caja › "Nuevo movimiento"). Cambiar de pestaña no suma pasos al historial. En la compu (>= 900px, `useEsCompu`) el mismo menú va arriba (`<TabBar arriba>`) y la variable CSS `--tabbar-h` pasa a 0 para que el botón fijo de abajo no deje el hueco.
+- Pestañas de abajo (`TabBar`, íconos SVG de línea fina): En taller / Calendario / Clientes / Caja / Finanzas (la pestaña Gastos se sacó: los gastos se cargan en Caja › "Nuevo movimiento"). Cambiar de pestaña no suma pasos al historial. En la compu (>= 900px, `useEsCompu`) el mismo menú va arriba (`<TabBar arriba>`) y la variable CSS `--tabbar-h` pasa a 0 para que el botón fijo de abajo no deje el hueco.
 - `gastos` (fecha, `tipo` general|asignado, concepto, `auto_id`, `ot_id`, `proveedor_id`, `cobrar_al_cliente`, `es_herramienta`, `total`, `comprobante_url`) + `gasto_pagos` (una o más cajas con su monto). El total es la suma de los pagos. **Se guarda siempre con la función `guardar_gasto`** (gasto + pagos juntos, alta o edición). Comprobantes en el bucket público `comprobantes`, nombre único por foto.
 - **Los repuestos de un auto SON sus gastos asignados.** Se le cobran al cliente al costo (`cobrar_al_cliente`) o los absorbe el taller. Total a cobrar del auto = mano de obra de sus trabajos + gastos asignados que se cobran (también los que no tienen trabajo). Ganancia de un trabajo = mano de obra − repuestos que absorbe el taller.
 - Formulario único: `GastoForm` (Caja › "Nuevo movimiento", editar desde Caja › Movimientos, y "+ Agregar repuesto" en la ficha y en el trabajo con `preset` asignado). Si se borra un auto o un trabajo, sus gastos quedan (auto_id / ot_id pasan a null) para las finanzas.
@@ -175,6 +176,14 @@ SQL: `supabase/etapa15.sql` (`cobros.comprobante_url`, bucket `comprobantes`, ca
 - Cada ingreso es una fila nueva de `autos` (con su peritaje, trabajos, fechas y km). Se reconocen por la patente (índice `idx_autos_patente`; ver `src/lib/visitas.js`).
 - "Ingresar auto": al escribir la patente avisa las visitas anteriores y completa los datos vacíos con los del último ingreso. Los km no pueden ser menores a los de visitas anteriores.
 - Ficha: "Visitas anteriores" (fecha, km, trabajos y total). Abierta desde ahí y ya entregada, la ficha es de solo lectura.
+
+## Pestaña Clientes
+
+- Pantalla `src/screens/Clientes.jsx`, lógica en `src/lib/clientes.js`. Sin SQL: no hay tabla de clientes, se arma de `autos` (una consulta).
+- Pestañas Clientes / Autos + buscador (nombre, teléfono, patente, marca, modelo).
+- **Autos**: una entrada por patente (todas sus visitas juntas; datos del ingreso más nuevo).
+- **Clientes**: los ingresos con el mismo nombre (sin mayúsculas, tildes ni espacios de más) o el mismo teléfono real (8 dígitos o más y no de relleno como 0000000) son la misma persona; sus autos van juntos en una tarjeta (borde naranja y "N autos" si tiene más de uno). Orden alfabético.
+- Tocar un auto abre la ficha de su último ingreso.
 
 ## Link del cliente (`/c/:token`)
 
