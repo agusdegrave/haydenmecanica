@@ -123,7 +123,7 @@ export default function SelectorOrigen({ value, onChange }) {
         {agregando ? "Cancelar" : "+ Nuevo origen"}
       </button>
 
-      {error && <p style={{ color: "#EF4444", fontSize: 13, marginTop: 6 }}>{error}</p>}
+      {error && <p style={{ color: "#DC2626", fontSize: 13, marginTop: 6 }}>{error}</p>}
     </div>
   );
 }

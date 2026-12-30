@@ -59,12 +59,12 @@ export default function Peritaje({ autoId, paso, onPaso, onBack }) {
       <div style={S.page}>
         {error && (
           <>
-            <p style={{ color: "#EF4444" }}>Error: {error}</p>
+            <p style={{ color: "#DC2626" }}>Error: {error}</p>
             <button style={S.btnSecondary} onClick={() => setIntento((n) => n + 1)}>Reintentar</button>
           </>
         )}
         {!error && !peritaje && (
-          <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+          <div style={S.spinnerWrap}><p style={{ color: "#5F5F5F" }}>Cargando...</p></div>
         )}
         {peritaje?.estado === "firmado" && (
           <VerPeritaje auto={auto} peritaje={peritaje} pdfBlobInicial={pdfBlob} verFoto={setFotoAmpliada} />
@@ -236,7 +236,7 @@ function EditorPeritaje({ auto, inicial, paso, onPaso, onFirmado }) {
           <Faltantes lista={faltan} />
           <ParteRevision ctx={ctx} />
           <Faltantes lista={faltan} />
-          {errorPaso && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{errorPaso}</p>}
+          {errorPaso && <p style={{ color: "#DC2626", fontSize: 14, marginBottom: 12 }}>{errorPaso}</p>}
           <button type="button" style={S.btnPrimary} onClick={() => irA(3)} disabled={finalizando}>
             {finalizando ? "Guardando..." : "Finalizar revisión →"}
           </button>

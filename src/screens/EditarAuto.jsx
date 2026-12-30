@@ -82,16 +82,16 @@ export default function EditarAuto({ autoId, onCancel, onGuardado }) {
     <div style={S.app}>
       <Header title="Editar datos" subtitle={form?.patente || null} onBack={onCancel} />
       <div style={S.page}>
-        {errorCarga && <p style={{ color: "#EF4444" }}>Error: {errorCarga}</p>}
+        {errorCarga && <p style={{ color: "#DC2626" }}>Error: {errorCarga}</p>}
         {!errorCarga && !form && (
-          <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+          <div style={S.spinnerWrap}><p style={{ color: "#5F5F5F" }}>Cargando...</p></div>
         )}
 
         {form && (
           <form onSubmit={guardar}>
             <FormAuto form={form} setForm={setForm} />
 
-            {error && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{error}</p>}
+            {error && <p style={{ color: "#DC2626", fontSize: 14, marginBottom: 12 }}>{error}</p>}
 
             <button style={S.btnPrimary} type="submit" disabled={paso !== null}>
               {paso === "foto" ? "Subiendo foto..." : paso === "datos" ? "Guardando datos..." : "Guardar cambios"}

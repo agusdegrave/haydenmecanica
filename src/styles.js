@@ -1,17 +1,17 @@
 export const COLORS = {
-  bg: "#111111",
-  card: "#1d1d1d",
-  cardBorder: "#2a2a2a",
+  bg: "#F4F4F2",
+  card: "#FFFFFF",
+  cardBorder: "#E4E4E0",
   accent: "#F97316",
-  text: "#F5F5F5",
-  textDim: "#A3A3A3",
-  textFaint: "#6B6B6B",
-  inputBg: "#262626",
-  inputBorder: "#333333",
-  green: "#22C55E",
-  amber: "#EAB308",
-  blue: "#3B82F6",
-  danger: "#EF4444",
+  text: "#1A1A1A",
+  textDim: "#5F5F5F",
+  textFaint: "#8E8E8E",
+  inputBg: "#F7F7F5",
+  inputBorder: "#D6D6D1",
+  green: "#16A34A",
+  amber: "#D97706",
+  blue: "#2563EB",
+  danger: "#DC2626",
 };
 
 const ellipsis = {
@@ -31,7 +31,7 @@ export const S = {
     boxSizing: "border-box",
   },
   header: {
-    background: "rgba(17,17,17,0.92)",
+    background: "rgba(244,244,242,0.92)",
     backdropFilter: "blur(12px)",
     WebkitBackdropFilter: "blur(12px)",
     borderBottom: `1px solid ${COLORS.cardBorder}`,
@@ -73,7 +73,7 @@ export const S = {
   headerTitle: {
     fontSize: 18,
     fontWeight: 800,
-    color: "#fff",
+    color: COLORS.text,
     margin: 0,
     ...ellipsis,
   },
@@ -153,7 +153,7 @@ export const S = {
   rowTitle: {
     fontSize: 15,
     fontWeight: 800,
-    color: "#fff",
+    color: COLORS.text,
     margin: 0,
     ...ellipsis,
   },
@@ -273,7 +273,7 @@ export const S = {
     left: 0,
     right: 0,
     padding: "12px 16px 10px",
-    background: "linear-gradient(to top, #111111 60%, rgba(17,17,17,0))",
+    background: "linear-gradient(to top, #F4F4F2 60%, rgba(244,244,242,0))",
     zIndex: 90,
   },
   // Barra de pestañas de abajo (En taller / Gastos / Finanzas).
@@ -283,7 +283,7 @@ export const S = {
     left: 0,
     right: 0,
     display: "flex",
-    background: "rgba(22,22,22,0.97)",
+    background: "rgba(255,255,255,0.97)",
     backdropFilter: "blur(12px)",
     WebkitBackdropFilter: "blur(12px)",
     borderTop: `1px solid ${COLORS.cardBorder}`,
@@ -330,7 +330,7 @@ export const S = {
   },
   // Compu: el menú de pestañas va arriba (no fijo).
   menuArriba: {
-    background: "#161616",
+    background: COLORS.card,
     borderBottom: `1px solid ${COLORS.cardBorder}`,
     width: "100%",
   },
@@ -418,7 +418,7 @@ export const S = {
   modalOverlay: {
     position: "fixed",
     inset: 0,
-    background: "rgba(0,0,0,0.65)",
+    background: "rgba(0,0,0,0.4)",
     display: "flex",
     alignItems: "flex-end",
     justifyContent: "center",
@@ -441,7 +441,7 @@ export const S = {
   modalTitle: {
     fontSize: 17,
     fontWeight: 800,
-    color: "#fff",
+    color: COLORS.text,
     margin: "0 0 14px",
   },
   historialItem: {
@@ -943,7 +943,7 @@ export const S = {
     height: 42,
     padding: ancho ? "0 10px" : 0,
     borderRadius: 10,
-    border: `1.5px solid ${activo ? color : "#4A4A4A"}`,
+    border: `1.5px solid ${activo ? color : COLORS.inputBorder}`,
     background: activo ? color : "transparent",
     color: activo ? "#fff" : COLORS.textFaint,
     fontSize: 14,
@@ -1124,7 +1124,7 @@ export const F = {
   nombreMes: {
     fontSize: 18,
     fontWeight: 800,
-    color: "#fff",
+    color: COLORS.text,
     minWidth: 170,
     textAlign: "center",
     whiteSpace: "nowrap",

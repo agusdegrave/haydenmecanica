@@ -44,7 +44,7 @@ export default function AutoCard({ auto, now, onClick, onPeritaje }) {
         <div style={{ ...S.cardBody, paddingRight: 12 }}>
           <p style={{ ...S.rowTitle, fontSize: 14.5 }}>
             {titulo}
-            {auto.color ? <span style={{ fontWeight: 600, color: "#A3A3A3" }}> · {auto.color}</span> : null}
+            {auto.color ? <span style={{ fontWeight: 600, color: "#5F5F5F" }}> · {auto.color}</span> : null}
           </p>
 
           <div style={{ ...S.lineaFlex, marginTop: 2 }}>

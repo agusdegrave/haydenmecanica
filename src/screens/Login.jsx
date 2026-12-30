@@ -33,7 +33,7 @@ export default function Login() {
           >
             H
           </div>
-          <h1 style={{ fontSize: 20, fontWeight: 800, color: "#fff", margin: 0 }}>
+          <h1 style={{ fontSize: 20, fontWeight: 800, color: COLORS.text, margin: 0 }}>
             Hayden Mecánica
           </h1>
         </div>

@@ -93,10 +93,10 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
           </button>
         </div>
 
-        {error && <p style={{ color: "#EF4444" }}>Error: {error}</p>}
+        {error && <p style={{ color: "#DC2626" }}>Error: {error}</p>}
 
         {!error && autos === null && (
-          <div style={S.spinnerWrap}><p style={{ color: "#A3A3A3" }}>Cargando...</p></div>
+          <div style={S.spinnerWrap}><p style={{ color: "#5F5F5F" }}>Cargando...</p></div>
         )}
 
         {autos && lista.length === 0 && (

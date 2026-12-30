@@ -182,7 +182,7 @@ export default function ParteRevision({ ctx }) {
   return (
     <>
       {/* Barra de progreso fija arriba, debajo del encabezado */}
-      <div style={{ position: "sticky", top: "calc(64px + env(safe-area-inset-top))", zIndex: 50, background: "#111111", padding: "6px 0 10px", marginBottom: 6 }}>
+      <div style={{ position: "sticky", top: "calc(64px + env(safe-area-inset-top))", zIndex: 50, background: COLORS.bg, padding: "6px 0 10px", marginBottom: 6 }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
           <span style={{ ...S.rowSub, margin: 0, fontWeight: 800, color: COLORS.text }}>{hechos} de {total}</span>
           <span style={{ ...S.rowMeta, margin: 0 }}>{Math.round((hechos / total) * 100)}%</span>

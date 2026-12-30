@@ -48,7 +48,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 
 ## Diseño
 
-- Fondo `#111111`, cards `#1d1d1d`, acento naranja `#F97316`, tipografía Plus Jakarta Sans.
+- **Diseño claro** (desde dic 2026): fondo `#F4F4F2`, cards blancas `#FFFFFF` con borde `#E4E4E0`, texto `#1A1A1A`, acento naranja `#F97316`, tipografía Plus Jakarta Sans. Todos los colores salen de `COLORS` en `src/styles.js`: no escribir colores sueltos en los componentes. Lo único que sigue oscuro: la patente (estilo chapa) y el visor de fotos.
 - Mobile-first, botones grandes (manos sucias de taller).
 - **Regla dura: ningún renglón de lista se parte en dos líneas.** Usar `whiteSpace: nowrap` + `overflow: hidden` + `textOverflow: ellipsis` (ya está en `S.rowTitle`, `S.rowSub`, `S.rowMeta`, `S.badge`).
 

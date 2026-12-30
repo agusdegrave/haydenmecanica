@@ -284,12 +284,12 @@ export function progresoB(items) {
 }
 
 export const VALOR_INFO = {
-  bien: { label: "Bien", color: "#22C55E" },
-  regular: { label: "Regular", color: "#EAB308" },
-  mal: { label: "Mal", color: "#EF4444" },
-  no_aplica: { label: "No aplica", color: "#6B6B6B" },
-  si: { label: "Sí", color: "#22C55E" },
-  no: { label: "No", color: "#A3A3A3" },
+  bien: { label: "Bien", color: "#16A34A" },
+  regular: { label: "Regular", color: "#D97706" },
+  mal: { label: "Mal", color: "#DC2626" },
+  no_aplica: { label: "No aplica", color: "#8E8E8E" },
+  si: { label: "Sí", color: "#16A34A" },
+  no: { label: "No", color: "#5F5F5F" },
 };
 
 // Texto del valor tal como se muestra (en pantalla y en el PDF).
@@ -312,10 +312,10 @@ export function textoExtra(def, fila) {
 
 // Puntaje → color (verde / amarillo / rojo).
 export function colorPuntaje(p) {
-  if (p == null) return "#A3A3A3";
-  if (p >= 80) return "#22C55E";
-  if (p >= 60) return "#EAB308";
-  return "#EF4444";
+  if (p == null) return "#5F5F5F";
+  if (p >= 80) return "#16A34A";
+  if (p >= 60) return "#D97706";
+  return "#DC2626";
 }
 
 export const KM_PROXIMO_SERVICE = 10000;

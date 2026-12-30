@@ -92,7 +92,7 @@ export default function VerPeritaje({ auto, peritaje, pdfBlobInicial, verFoto })
           El peritaje quedó firmado, pero el PDF no se llegó a armar. Tocá «Generar PDF».
         </p>
       )}
-      {aviso && <p style={{ color: "#EF4444", fontSize: 14, marginBottom: 12 }}>{aviso}</p>}
+      {aviso && <p style={{ color: "#DC2626", fontSize: 14, marginBottom: 12 }}>{aviso}</p>}
 
       <ResumenPeritaje campos={peritaje} items={items} fotos={fotos} puntaje={peritaje.puntaje} verFoto={verFoto} />
     </>

@@ -112,7 +112,7 @@ export default function Calendario({ onNuevoTurno, onIngresar }) {
                 height: compu ? 74 : 56,
                 borderRadius: 10,
                 border: `1.5px solid ${elegido ? COLORS.accent : dia === hoy ? `${COLORS.accent}66` : COLORS.cardBorder}`,
-                background: elegido ? `${COLORS.accent}1A` : laborable ? "#181818" : "transparent",
+                background: elegido ? `${COLORS.accent}1A` : laborable ? COLORS.inputBg : "transparent",
                 color: laborable ? COLORS.text : COLORS.textFaint,
                 fontFamily: "inherit",
                 cursor: "pointer",
