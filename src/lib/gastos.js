@@ -7,9 +7,10 @@ import { comprimirImagen, conLimite, LIMITE_FOTO_MS } from "./imagen";
 // costo; si no, los absorbe el taller (bajan la ganancia del trabajo).
 // Se paga con una o más cajas (gasto_pagos). El total = suma de los pagos.
 
+// "*": trae todas las columnas del gasto (también es_extra, etapa 19; si esa
+// columna todavía no existe en la base, la consulta no se rompe).
 export const SELECT_GASTO =
-  "id, fecha, tipo, concepto, auto_id, ot_id, proveedor_id, cobrar_al_cliente, es_herramienta, total, " +
-  "comprobante_url, created_at, gasto_pagos(id, caja_id, monto, cajas(tipo)), proveedores(nombre), autos(patente, marca, modelo), " +
+  "*, gasto_pagos(id, caja_id, monto, cajas(tipo)), proveedores(nombre), autos(patente, marca, modelo), " +
   "ordenes_trabajo(titulo)";
 
 // Fecha de hoy en el celular, "YYYY-MM-DD".
