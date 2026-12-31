@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { S, COLORS } from "../styles";
 import { comprimirImagen } from "../lib/imagen";
 import { limpiarPatente } from "../lib/formAuto";
-import SelectorOrigen from "./SelectorOrigen";
 import KmInput from "./KmInput";
 
 // Campos del auto y del titular, más la foto. Lo usan "Ingresar auto" y
@@ -112,7 +111,7 @@ function useSet(setForm) {
 // frente: es la de la card y también la foto "frente" del peritaje.
 // avisoPatente / avisoKm: renglones opcionales debajo de esos campos (los usa
 // "Ingresar auto" para los autos que vuelven).
-// sinNotas: el ingreso pide los síntomas en su paso 2 (es el mismo campo).
+// sinNotas: el ingreso no pide notas (los síntomas van en el diagnóstico).
 export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObligatoria = false, avisoPatente = null, avisoKm = null, sinNotas = false }) {
   const set = useSet(setForm);
 
@@ -165,16 +164,11 @@ export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObl
         {avisoKm}
       </div>
 
-      <SelectorOrigen
-        value={form.origen_id}
-        onChange={(id) => setForm((f) => ({ ...f, origen_id: id }))}
-      />
-
       <FotoAuto form={form} setForm={setForm} obligatoria={fotoObligatoria} />
 
       {!sinNotas && (
         <div style={S.field}>
-          <label style={S.label}>Síntomas o notas de ingreso</label>
+          <label style={S.label}>Notas</label>
           <textarea style={S.textarea} value={form.notas_ingreso} onChange={set("notas_ingreso")} placeholder="Viene con ruido en el tren delantero..." />
         </div>
       )}

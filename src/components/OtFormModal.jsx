@@ -7,6 +7,8 @@ import Modal from "./Modal";
 import MontoInput from "./MontoInput";
 import SelectorCatalogo from "./SelectorCatalogo";
 import HorasInput from "./HorasInput";
+import { CampoSintomas, ElegirClaseTrabajo } from "./ClaseTrabajo";
+import { camposDiagnostico, TITULO_DIAGNOSTICO } from "../lib/diagnostico";
 
 // Alta y edición de una orden de trabajo (un trabajo dentro del auto).
 // - Para crear: pasar autoId (sin ot).
@@ -22,11 +24,32 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
     mano_obra: ot?.mano_obra ?? null,
     horas_estimadas: ot?.horas_estimadas ?? null,
   });
+  // Al agregar: Trabajo o Diagnóstico (solo síntomas, sin precio ni horas).
+  const [diagnostico, setDiagnostico] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(null);
 
   async function guardar(e) {
     e.preventDefault();
+    if (diagnostico) {
+      if (!form.descripcion.trim()) {
+        setError("Escribí los síntomas.");
+        return;
+      }
+      setGuardando(true);
+      setError(null);
+      const camposDiag = await camposDiagnostico(form.descripcion);
+      const { error: errDiag } = await supabase
+        .from("ordenes_trabajo")
+        .insert({ ...camposDiag, auto_id: autoId, estado: "en_espera" });
+      if (errDiag) {
+        setError(errDiag.message);
+        setGuardando(false);
+        return;
+      }
+      onGuardado(camposDiag);
+      return;
+    }
     if (!form.titulo.trim()) {
       setError("El título es obligatorio.");
       return;
@@ -68,6 +91,14 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
   return (
     <Modal title={editando ? "Editar trabajo" : "Agregar orden de trabajo"} onClose={onClose}>
       <form onSubmit={guardar}>
+        {!editando && <ElegirClaseTrabajo diagnostico={diagnostico} onChange={setDiagnostico} />}
+
+        {diagnostico ? (
+          <div style={{ marginBottom: 16 }}>
+            <CampoSintomas value={form.descripcion} onChange={(v) => setForm((f) => ({ ...f, descripcion: v }))} />
+          </div>
+        ) : (
+          <>
         <div style={S.field}>
           <label style={S.label}>Título *</label>
           <input
@@ -90,7 +121,7 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
         />
 
         <div style={S.field}>
-          <label style={S.label}>Descripción</label>
+          <label style={S.label}>{ot?.titulo === TITULO_DIAGNOSTICO ? "Síntomas" : "Descripción"}</label>
           <textarea
             style={{ ...S.textarea, minHeight: 64 }}
             value={form.descripcion}
@@ -119,6 +150,8 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
         <p style={{ ...S.rowMeta, whiteSpace: "normal", margin: "0 0 16px" }}>
           {verPlata ? "Los repuestos se cargan aparte (+ Agregar repuesto) y se suman solos al total." : "El precio lo carga dirección."}
         </p>
+          </>
+        )}
 
         {error && <p style={{ color: "#DC2626", fontSize: 13, marginBottom: 12 }}>{error}</p>}
 
