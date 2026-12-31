@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S, COLORS } from "../styles";
 import { useNow } from "../lib/useNow";
+import { usePlata } from "../lib/plata";
 import Header from "../components/Header";
 import AutoCard from "../components/AutoCard";
 import PullIndicador from "../components/PullIndicador";
@@ -13,17 +14,17 @@ import { coincide, patenteSirve } from "../lib/clientes";
 
 // Solo las columnas que usa la lista. El estado general del auto sale del
 // estado de cada OT; para la lista no hacen falta los eventos.
-const SELECT_LISTA =
+const selectLista = (verPlata) =>
   "id, patente, marca, modelo, anio, color, foto_url, cliente_nombre, fecha_ingreso, fecha_egreso, created_at, " +
   // token_publico: para compartir el link del cliente desde la tarjeta.
-  "ordenes_trabajo(id, titulo, estado, mano_obra, token_publico, created_at), " +
+  `ordenes_trabajo(id, titulo, estado, ${verPlata ? "mano_obra, " : ""}token_publico, created_at), ` +
   // Para la ganancia de los entregados (mano de obra − repuestos absorbidos).
-  "gastos(tipo, total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo))), " +
+  (verPlata ? "gastos(tipo, total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo))), " : "") +
   "recomendaciones(urgencia, resuelta), " +
   "peritajes(estado)";
 
-function traerAutos() {
-  return supabase.from("autos").select(SELECT_LISTA).order("fecha_ingreso", { ascending: false });
+function traerAutos(verPlata) {
+  return supabase.from("autos").select(selectLista(verPlata)).order("fecha_ingreso", { ascending: false });
 }
 
 // La pestaña elegida (taller | ingresar | entregados) se recuerda al ir y
@@ -36,7 +37,8 @@ let busquedaGuardada = "";
 // Turnos pendientes ("Por ingresar"): se recuerdan al ir y volver.
 let capacidadGuardada = null;
 
-export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje, onAjustes, onVerCalendario, onNuevoTurno, onIngresarTurno, verGanancia = true }) {
+export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje, onAjustes, onVerCalendario, onNuevoTurno, onIngresarTurno }) {
+  const verPlata = usePlata();
   const [autos, setAutos] = useState(leerCacheTaller);
   const [error, setError] = useState(null);
   const [pestana, setPestana] = useState(pestanaGuardada);
@@ -65,13 +67,13 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
 
   useEffect(() => {
     let activo = true;
-    traerAutos().then((res) => { if (activo) aplicar(res); });
+    traerAutos(verPlata).then((res) => { if (activo) aplicar(res); });
     cargarCapacidad();
     return () => { activo = false; };
-  }, []);
+  }, [verPlata]);
 
   const pull = usePullToRefresh(async () => {
-    aplicar(await traerAutos());
+    aplicar(await traerAutos(verPlata));
     await cargarCapacidad();
   });
 
@@ -199,7 +201,6 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
                 onClick={() => onSelectAuto(auto.id)}
                 onPeritaje={() => onPeritaje(auto.id)}
                 visita={visitaDe.get(auto.id) || null}
-                verGanancia={verGanancia}
               />
             ))}
           </>

@@ -3,7 +3,8 @@ import { supabase } from "../lib/supabaseClient";
 import { S, COLORS } from "../styles";
 import { useNow } from "../lib/useNow";
 import { fmtMoney, repuestosCobrados, totalOt } from "../lib/dinero";
-import { SELECT_GASTO } from "../lib/gastos";
+import { SELECT_GASTO, SELECT_GASTO_SIN_PLATA } from "../lib/gastos";
+import { usePlata } from "../lib/plata";
 import Header from "../components/Header";
 import Cronometro from "../components/Cronometro";
 import BotoneraOt from "../components/BotoneraOt";
@@ -20,15 +21,19 @@ import { textoEstimado } from "../lib/capacidad";
 
 // Pantalla de UNA orden de trabajo (un trabajo dentro del auto): cronómetro,
 // botonera, checkpoints, repuestos. Se llega desde la ficha del auto.
-function traerOt(otId) {
+// verPlata: false (ayudante) = no se piden los montos.
+const OT_SIN_PLATA = "id, auto_id, titulo, descripcion, estado, created_at, tipo_trabajo_id, horas_estimadas";
+
+function traerOt(otId, verPlata) {
   return supabase
     .from("ordenes_trabajo")
-    .select(`*, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), gastos(${SELECT_GASTO}), autos(id, patente, marca, modelo, fecha_egreso)`)
+    .select(`${verPlata ? "*" : OT_SIN_PLATA}, ot_eventos(*), checkpoints(*, checkpoint_fotos(*)), gastos(${verPlata ? SELECT_GASTO : SELECT_GASTO_SIN_PLATA}), autos(id, patente, marca, modelo, fecha_egreso)`)
     .eq("id", otId)
     .single();
 }
 
 export default function DetalleOt({ otId, onBack, onEliminada }) {
+  const verPlata = usePlata();
   const [ot, setOt] = useState(null);
   const [error, setError] = useState(null);
   const [accionError, setAccionError] = useState(null);
@@ -48,13 +53,13 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
 
   useEffect(() => {
     let activo = true;
-    traerOt(otId).then((res) => { if (activo) aplicar(res); });
+    traerOt(otId, verPlata).then((res) => { if (activo) aplicar(res); });
     return () => { activo = false; };
-  }, [otId]);
+  }, [otId, verPlata]);
 
   // Recarga manual (después de un error a medias, o al tirar para actualizar).
   async function cargar() {
-    aplicar(await traerOt(otId));
+    aplicar(await traerOt(otId, verPlata));
   }
 
   const pull = usePullToRefresh(cargar);
@@ -136,7 +141,7 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
               </p>
             )}
 
-            <Rentabilidad ot={ot} gastos={ot.gastos || []} now={now} />
+            {verPlata && <Rentabilidad ot={ot} gastos={ot.gastos || []} now={now} />}
 
             {accionError && <p style={{ color: "#DC2626", fontSize: 13, marginBottom: 12 }}>{accionError}</p>}
 
@@ -169,12 +174,16 @@ export default function DetalleOt({ otId, onBack, onEliminada }) {
               </div>
               <p style={S.rowTitle}>{ot.titulo}</p>
               {ot.descripcion && <p style={{ ...S.rowSub, whiteSpace: "normal" }}>{ot.descripcion}</p>}
-              <p style={S.rowMeta}>Mano de obra: {fmtMoney(ot.mano_obra)}</p>
-              <p style={S.rowMeta}>Repuestos: {fmtMoney(repuestosCobrados(ot.gastos))}</p>
-              <div style={S.totalRow}>
-                <span>Total</span>
-                <span>{fmtMoney(totalOt(ot, ot.gastos))}</span>
-              </div>
+              {verPlata && (
+                <>
+                  <p style={S.rowMeta}>Mano de obra: {fmtMoney(ot.mano_obra)}</p>
+                  <p style={S.rowMeta}>Repuestos: {fmtMoney(repuestosCobrados(ot.gastos))}</p>
+                  <div style={S.totalRow}>
+                    <span>Total</span>
+                    <span>{fmtMoney(totalOt(ot, ot.gastos))}</span>
+                  </div>
+                </>
+              )}
             </div>
 
             <div style={S.card}>

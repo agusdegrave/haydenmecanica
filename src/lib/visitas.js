@@ -25,13 +25,16 @@ export function kmMaximo(visitas) {
   return kms.length ? Math.max(...kms) : null;
 }
 
-// Visitas anteriores para la ficha: fecha, km, trabajos y total.
-export async function visitasAnteriores(auto) {
+// Visitas anteriores para la ficha: fecha, km, trabajos y total (sin verPlata,
+// no se piden los montos).
+export async function visitasAnteriores(auto, verPlata = true) {
   const { data, error } = await supabase
     .from("autos")
     .select(
-      "id, fecha_ingreso, fecha_egreso, km_ingreso, ordenes_trabajo(titulo, mano_obra, created_at), " +
-        "gastos(total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo)))"
+      verPlata
+        ? "id, fecha_ingreso, fecha_egreso, km_ingreso, ordenes_trabajo(titulo, mano_obra, created_at), " +
+            "gastos(total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo)))"
+        : "id, fecha_ingreso, fecha_egreso, km_ingreso, ordenes_trabajo(titulo, created_at)"
     )
     .eq("patente", auto.patente)
     .neq("id", auto.id)

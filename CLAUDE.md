@@ -203,7 +203,9 @@ SQL: `supabase/etapa15.sql` (`cobros.comprobante_url`, bucket `comprobantes`, ca
 
 SQL: `supabase/etapa17.sql` (tabla `perfiles`: `user_id`, `nombre`, `rol`). Lógica: `src/lib/perfil.js` (`useRol`).
 
-- `completo` (o sin fila en la tabla) = ve todo. `limitado` = no ve las pestañas Caja ni Finanzas, ni la ganancia en verde de Entregados (`AutoCard verGanancia`). Lo demás, igual.
+- `completo` (o sin fila en la tabla) = ve todo.
+- `limitado` = **ayudante: no ve NADA de plata**. Sin pestañas Caja ni Finanzas, y sin montos en ninguna pantalla: ni ganancia, ni mano de obra, ni resumen y cobros de la ficha, ni rentabilidad del trabajo, ni gastos extras, ni totales de las visitas. De los repuestos ve solo el nombre y la fecha (no los carga ni los edita). Ingresa autos y carga trabajos y turnos sin precio (lo carga dirección). Comparte el link `/a/` (sin plata) en vez de `/c/`. Al entregar, la app le avisa que confirme con dirección que esté cobrado.
+- **Toda pantalla o componente nuevo que muestre, pida o consulte plata tiene que usar `usePlata()`** (`src/lib/plata.js`; el valor lo pone `App.jsx`): no mostrar el monto y tampoco pedirlo en la consulta. Al guardar sin plata, no mandar `mano_obra` (pisaría el monto cargado).
 - Cada usuario solo lee su fila; los perfiles se cargan por SQL (el alta no va en el repo porque lleva el mail).
 - Es una restricción de pantallas, no de la base: las políticas RLS siguen dejando leer todo a cualquier usuario con sesión.
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S } from "../styles";
 import { modoPrueba } from "../lib/modoPrueba";
+import { usePlata } from "../lib/plata";
 import Modal from "./Modal";
 import MontoInput from "./MontoInput";
 import SelectorCatalogo from "./SelectorCatalogo";
@@ -13,6 +14,7 @@ import HorasInput from "./HorasInput";
 // onGuardado recibe los campos guardados.
 export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
   const editando = Boolean(ot);
+  const verPlata = usePlata();
   const [form, setForm] = useState({
     titulo: ot?.titulo || "",
     tipo_trabajo_id: ot?.tipo_trabajo_id || null,
@@ -46,7 +48,8 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
       titulo: form.titulo.trim(),
       tipo_trabajo_id: form.tipo_trabajo_id,
       descripcion: form.descripcion.trim(),
-      mano_obra: form.mano_obra,
+      // El ayudante no ve el monto: no se manda, así no pisa el que ya está.
+      ...(verPlata ? { mano_obra: form.mano_obra } : null),
       horas_estimadas: form.horas_estimadas,
     };
 
@@ -96,8 +99,8 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
           />
         </div>
 
-        <div style={{ display: "flex", gap: 10 }}>
-          <div style={{ ...S.field, flex: 1, minWidth: 0 }}>
+        {verPlata && (
+          <div style={S.field}>
             <label style={S.label}>Mano de obra</label>
             <MontoInput
               value={form.mano_obra}
@@ -105,7 +108,7 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
               placeholder="150.000"
             />
           </div>
-        </div>
+        )}
 
         <HorasInput
           value={form.horas_estimadas}
@@ -114,7 +117,7 @@ export default function OtFormModal({ autoId, ot, onClose, onGuardado }) {
         />
 
         <p style={{ ...S.rowMeta, whiteSpace: "normal", margin: "0 0 16px" }}>
-          Los repuestos se cargan aparte (+ Agregar repuesto) y se suman solos al total.
+          {verPlata ? "Los repuestos se cargan aparte (+ Agregar repuesto) y se suman solos al total." : "El precio lo carga dirección."}
         </p>
 
         {error && <p style={{ color: "#DC2626", fontSize: 13, marginBottom: 12 }}>{error}</p>}

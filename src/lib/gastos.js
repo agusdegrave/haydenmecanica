@@ -9,6 +9,8 @@ import { comprimirImagen, conLimite, LIMITE_FOTO_MS } from "./imagen";
 
 // "*": trae todas las columnas del gasto (también es_extra, etapa 19; si esa
 // columna todavía no existe en la base, la consulta no se rompe).
+// Lo único que se pide de un gasto si el usuario no ve plata (ayudante).
+export const SELECT_GASTO_SIN_PLATA = "id, concepto, fecha, tipo, es_extra, ot_id, created_at";
 export const SELECT_GASTO =
   "*, gasto_pagos(id, caja_id, monto, cajas(tipo)), proveedores(nombre), autos(patente, marca, modelo), " +
   "ordenes_trabajo(titulo)";

@@ -14,6 +14,7 @@ import SelectorCatalogo from "../components/SelectorCatalogo";
 import HorasInput from "../components/HorasInput";
 import { cambiarEstadoTurno } from "../lib/capacidad";
 import { useDireccion } from "../lib/perfil";
+import { usePlata } from "../lib/plata";
 import { SugerenciasCliente, SugerenciasPatente } from "../components/SugerenciasIngreso";
 import { useClientesYAutos } from "../lib/useClientesYAutos";
 
@@ -65,6 +66,7 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
   // Dirección (Matías y Agustín) puede guardar sin foto y con menos km que la
   // visita anterior (cuando el km viejo estaba mal cargado).
   const direccion = useDireccion();
+  const verPlata = usePlata(); // el ayudante carga los trabajos sin precio
   const [kmConfirmado, setKmConfirmado] = useState(false);
 
   useEffect(() => {
@@ -325,14 +327,14 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
                 vacioLabel="Elegir tipo..."
               />
 
-              <div style={{ display: "flex", gap: 10 }}>
-                <div style={{ ...S.field, flex: 1, minWidth: 0, marginBottom: 0 }}>
+              {verPlata && (
+                <div style={S.field}>
                   <label style={S.label}>Mano de obra</label>
                   <MontoInput value={t.mano_obra} onChange={(n) => setTrabajo(i, "mano_obra", n)} placeholder="150.000" />
                 </div>
-              </div>
+              )}
 
-              <div style={{ marginTop: 14 }}>
+              <div>
                 <HorasInput value={t.horas_estimadas} onChange={(h) => setTrabajo(i, "horas_estimadas", h)} obligatorio />
               </div>
             </div>
@@ -342,10 +344,14 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
             + Agregar otro trabajo
           </button>
 
-          <div style={{ ...S.totalRow, marginBottom: 24 }}>
-            <span>Total mano de obra</span>
-            <span>{fmtMoney(totalGeneral)}</span>
-          </div>
+          {verPlata ? (
+            <div style={{ ...S.totalRow, marginBottom: 24 }}>
+              <span>Total mano de obra</span>
+              <span>{fmtMoney(totalGeneral)}</span>
+            </div>
+          ) : (
+            <p style={{ ...S.rowMeta, margin: "0 0 24px" }}>El precio de los trabajos lo carga dirección.</p>
+          )}
 
           <FormVehiculo
             form={form}

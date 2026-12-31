@@ -6,6 +6,7 @@ import CompartirCliente from "../components/CompartirCliente";
 import PullIndicador from "../components/PullIndicador";
 import { usePullToRefresh } from "../lib/usePullToRefresh";
 import { useNow } from "../lib/useNow";
+import { usePlata } from "../lib/plata";
 import { traerPerfilAuto } from "../lib/perfilAuto";
 import { ESTADO_OT, msEnTaller, otsOrdenadas } from "../lib/estadoAuto";
 import { fmtEstadiaCorta, fmtFechaHora, tiempoTrabajadoNeto } from "../lib/tiempo";
@@ -32,13 +33,14 @@ function Dato({ label, valor }) {
 const km = (n) => (n != null ? `${n.toLocaleString("es-AR")} km` : null);
 
 export default function PerfilAuto({ patente, onBack, onAbrirVisita }) {
+  const verPlata = usePlata();
   const [visitas, setVisitas] = useState(() => cache.get(patente) || null);
   const [error, setError] = useState(null);
   const [foto, setFoto] = useState(null);
   const now = useNow();
 
   function cargar() {
-    return traerPerfilAuto(patente).then(
+    return traerPerfilAuto(patente, verPlata).then(
       (v) => {
         cache.set(patente, v);
         setVisitas(v);
@@ -50,7 +52,7 @@ export default function PerfilAuto({ patente, onBack, onAbrirVisita }) {
 
   useEffect(() => {
     let vivo = true;
-    traerPerfilAuto(patente).then(
+    traerPerfilAuto(patente, verPlata).then(
       (v) => {
         if (!vivo) return;
         cache.set(patente, v);
@@ -61,7 +63,7 @@ export default function PerfilAuto({ patente, onBack, onAbrirVisita }) {
     return () => {
       vivo = false;
     };
-  }, [patente]);
+  }, [patente, verPlata]);
 
   const pull = usePullToRefresh(cargar);
 
@@ -158,10 +160,12 @@ export default function PerfilAuto({ patente, onBack, onAbrirVisita }) {
                       );
                     })}
                   </div>
-                  <div style={{ ...S.totalRow, marginTop: 8 }}>
-                    <span>Total</span>
-                    <span>{fmtMoney(totalAuto(ots, v.gastos || []))}</span>
-                  </div>
+                  {verPlata && (
+                    <div style={{ ...S.totalRow, marginTop: 8 }}>
+                      <span>Total</span>
+                      <span>{fmtMoney(totalAuto(ots, v.gastos || []))}</span>
+                    </div>
+                  )}
                 </button>
               );
             })}
