@@ -454,7 +454,8 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               </button>
             )}
 
-            {!soloLectura && (
+            {/* El ayudante no elimina autos (se borrarían también sus cobros). */}
+            {!soloLectura && verPlata && (
               <button style={S.btnPeligro} onClick={() => setModal("eliminar")}>
                 Eliminar auto
               </button>
@@ -504,16 +505,33 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
         </Modal>
       )}
 
-      {modal === "entregar" && faltan.length === 0 && (!verPlata || faltaCobrar <= 0) && (
+      {/* Ayudante: no ve cuánto falta, pero carga lo que le pagaron al entregar. */}
+      {modal === "entregar" && faltan.length === 0 && !verPlata && (
+        <Modal title="¿Entregar el auto?" onClose={() => !procesando && setModal(null)}>
+          <p style={{ ...S.rowSub, whiteSpace: "normal", marginBottom: 14 }}>
+            Si el cliente te paga ahora, cargá el cobro. El auto pasa a la lista de Entregados.
+          </p>
+          <button
+            style={{ ...S.btnPrimary, background: COLORS.green, marginBottom: 10 }}
+            onClick={() => setModal("cobroEntrega")}
+            disabled={procesando}
+          >
+            Cargar cobro y entregar
+          </button>
+          <button style={{ ...S.btnSecondary, marginBottom: 10 }} onClick={() => entregar()} disabled={procesando}>
+            {procesando ? "Guardando..." : "Entregar sin cobrar ahora"}
+          </button>
+          <button style={{ ...S.linkBtn, width: "100%", padding: "10px 0" }} onClick={() => setModal(null)} disabled={procesando}>
+            Cancelar
+          </button>
+        </Modal>
+      )}
+
+      {modal === "entregar" && faltan.length === 0 && verPlata && faltaCobrar <= 0 && (
         <Modal title="¿Entregar el auto?" onClose={() => !procesando && setModal(null)}>
           <p style={{ ...S.rowSub, whiteSpace: "normal" }}>
             Se guarda la fecha y hora de egreso (ahora) y el auto pasa a la lista de Entregados.
           </p>
-          {!verPlata && (
-            <p style={{ ...S.rowSub, whiteSpace: "normal", fontWeight: 700, marginTop: 8 }}>
-              Antes de entregarlo, confirmá con dirección que esté cobrado.
-            </p>
-          )}
           <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
             <button style={S.btnSecondary} onClick={() => setModal(null)} disabled={procesando}>Cancelar</button>
             <button style={{ ...S.btnPrimary, background: COLORS.green }} onClick={() => entregar()} disabled={procesando}>
@@ -547,7 +565,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
       {(modal === "cobro" || modal === "cobroEntrega") && (
         <CobroModal
           autoId={autoId}
-          falta={faltaCobrar}
+          falta={verPlata ? faltaCobrar : 0}
           textoGuardar={modal === "cobroEntrega" ? "Guardar y entregar" : undefined}
           textoCancelar={modal === "cobroEntrega" ? "Volver" : undefined}
           onClose={() => setModal(modal === "cobroEntrega" ? "entregar" : null)}

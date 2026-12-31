@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { S, COLORS } from "../styles";
 import { useNow } from "../lib/useNow";
@@ -11,6 +11,9 @@ import { guardarCacheTaller, leerCacheTaller } from "../lib/cacheTaller";
 import { traerDatosCapacidad } from "../lib/capacidad";
 import TurnoCard from "../components/TurnoCard";
 import { coincide, patenteSirve } from "../lib/clientes";
+
+// El formulario de gasto se baja recién al usarlo.
+const GastoModal = lazy(() => import("../components/GastoModal"));
 
 // Solo las columnas que usa la lista. El estado general del auto sale del
 // estado de cada OT; para la lista no hacen falta los eventos.
@@ -45,6 +48,8 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
   const [busqueda, setBusqueda] = useState(busquedaGuardada);
   const now = useNow();
   const [datosCap, setDatosCap] = useState(capacidadGuardada);
+  // El ayudante no tiene la pestaña Caja: carga los gastos desde acá.
+  const [cargandoGasto, setCargandoGasto] = useState(false);
 
   function cargarCapacidad() {
     return traerDatosCapacidad().then(
@@ -236,10 +241,24 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
       </div>
 
       <div style={S.fabBar}>
-        <div style={S.fabInner}>
+        <div style={{ ...S.fabInner, display: "flex", gap: 10 }}>
+          {!verPlata && (
+            <button
+              style={{ ...S.btnSecondary, width: "auto", flexShrink: 0, padding: "14px 18px", background: COLORS.card, whiteSpace: "nowrap" }}
+              onClick={() => setCargandoGasto(true)}
+            >
+              + Gasto
+            </button>
+          )}
           <button style={S.btnPrimary} onClick={onNuevoAuto}>+ Ingresar auto</button>
         </div>
       </div>
+
+      {cargandoGasto && (
+        <Suspense fallback={null}>
+          <GastoModal onClose={() => setCargandoGasto(false)} onGuardado={() => setCargandoGasto(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

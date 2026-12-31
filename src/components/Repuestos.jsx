@@ -13,8 +13,9 @@ const GastoModal = lazy(() => import("./GastoModal"));
 // Tocar uno lo abre para editar o eliminar. onCambio() = volver a cargar.
 // extras: la misma lista para los "Gastos extras" del auto (etapa 19): nafta,
 // lavado, pulido, trabajos de terceros... La plata se calcula igual.
-// El ayudante (sin plata) solo ve qué repuestos hay: nada de montos,
-// proveedores, quién paga, comprobantes ni gastos extras, y no carga ni edita.
+// El ayudante (sin plata) puede CARGAR repuestos y gastos extras, pero de los
+// ya cargados ve solo el nombre y la fecha (sin montos, proveedores, quién
+// paga ni comprobantes) y no los edita.
 export default function Repuestos({ gastos, preset, onCambio, soloLectura = false, extras = false }) {
   const txt = extras
     ? { titulo: "Gastos extras", vacio: "Sin gastos extras. Acá van nafta, lavado, pulido, trabajos que hace otro...", agregar: "+ Agregar gasto extra", nuevo: "Agregar gasto extra", editar: "Editar gasto extra" }
@@ -32,16 +33,34 @@ export default function Repuestos({ gastos, preset, onCambio, soloLectura = fals
   }
 
   if (!verPlata) {
-    if (extras || gastos.length === 0) return null;
+    if (soloLectura && gastos.length === 0) return null;
     return (
       <div style={S.card}>
         <p style={S.sectionTitle}>{txt.titulo}</p>
+        {gastos.length === 0 && <p style={{ ...S.rowMeta, whiteSpace: "normal" }}>{txt.vacio}</p>}
         {gastos.map((g) => (
           <div key={g.id} style={S.checkpointRow}>
             <p style={{ ...S.rowTitle, margin: 0, flex: 1 }}>{g.concepto}</p>
             <span style={{ ...S.rowMeta, margin: 0, flexShrink: 0 }}>{fmtFechaCorta(g.fecha)}</span>
           </div>
         ))}
+        {!soloLectura && (
+          <button style={{ ...S.btnSecondary, marginTop: 14 }} onClick={() => setModal("nuevo")}>
+            {txt.agregar}
+          </button>
+        )}
+        {modal === "nuevo" && (
+          <Suspense fallback={null}>
+            <GastoModal
+              titulo={txt.nuevo}
+              inicial={null}
+              preset={{ ...preset, es_extra: extras }}
+              onClose={() => setModal(null)}
+              onGuardado={listo}
+              onEliminado={listo}
+            />
+          </Suspense>
+        )}
       </div>
     );
   }
