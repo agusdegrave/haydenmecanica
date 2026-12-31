@@ -247,7 +247,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                 />
               </div>
               {auto.notas_ingreso && (
-                <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 8 }}>Notas: {auto.notas_ingreso}</p>
+                <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 8 }}>Síntomas / notas: {auto.notas_ingreso}</p>
               )}
               {/* La patente es el auto; esta ficha es UNA de sus visitas. */}
               {onPerfil && patenteSirve(auto.patente) && (

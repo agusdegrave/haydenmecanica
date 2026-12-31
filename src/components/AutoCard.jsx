@@ -68,7 +68,12 @@ export default function AutoCard({ auto, now, onClick, onPeritaje, visita = null
         </div>
 
         {/* Renglón 3: trabajos */}
-        <span style={{ ...S.textoLista, color: COLORS.text, fontWeight: 600 }}>{resumenTrabajos(auto)}</span>
+        <span style={{ ...S.textoLista, color: COLORS.text, fontWeight: 600 }}>
+          {/* Ingresó solo con síntomas (todavía sin trabajos): se muestran. */}
+          {(auto.ordenes_trabajo || []).length === 0 && auto.notas_ingreso
+            ? `Síntomas: ${auto.notas_ingreso}`
+            : resumenTrabajos(auto)}
+        </span>
 
         {/* Renglón 4: etiquetas + tiempo en el taller + color */}
         <div style={S.renglonLista}>

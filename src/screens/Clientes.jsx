@@ -56,18 +56,16 @@ function FilaAuto({ auto, onAbrir, mostrarCliente = false }) {
       </span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
-          <span style={{ ...S.rowTitle, fontSize: 14 }}>
-            {titulo}
-            {u.color ? <span style={{ fontWeight: 600, color: COLORS.textDim }}> · {u.color}</span> : null}
-          </span>
+          <span style={{ ...S.rowTitle, fontSize: 14 }}>{titulo}</span>
           {auto.patente && <span style={S.patenteChip}>{auto.patente}</span>}
         </span>
         <span style={{ ...S.rowMeta, display: "block" }}>
           {mostrarCliente ? `${(u.cliente_nombre || "Sin nombre").trim()} · ` : ""}
           {textoVisitas(auto)}
+          {u.color ? ` · ${u.color}` : ""}
         </span>
       </span>
-      {auto.enTaller && <span style={S.badge(`${COLORS.accent}22`, COLORS.accent)}>En el taller</span>}
+      {auto.enTaller && <span style={S.pildoraLista(COLORS.accent)}>En el taller</span>}
       <span style={{ color: COLORS.textFaint, fontSize: 18, flexShrink: 0 }}>›</span>
     </button>
   );

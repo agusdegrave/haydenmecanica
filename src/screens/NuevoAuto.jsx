@@ -171,8 +171,9 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
       setError(`Faltan las horas estimadas del trabajo ${sinHoras + 1}.`);
       return;
     }
-    if (cargados.length === 0) {
-      setError("Cargá al menos un trabajo con su título.");
+    // Alcanza con los síntomas: el trabajo se puede cargar después, desde la ficha.
+    if (cargados.length === 0 && !form.notas_ingreso.trim()) {
+      setError("Cargá al menos un trabajo o los síntomas del auto.");
       return;
     }
     if (yaEnTaller) {
@@ -224,7 +225,7 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
     const t0 = ahoraMs();
     let errOt;
     try {
-      ({ error: errOt } = await conLimite(
+      if (cargados.length > 0) ({ error: errOt } = await conLimite(
         supabase.from("ordenes_trabajo").insert(
           cargados.map((t, i) => ({
             auto_id: autoId,
@@ -294,7 +295,20 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
             }
           />
 
-          <p style={S.sectionTitle}>2 · Trabajos que pide</p>
+          <p style={S.sectionTitle}>2 · Trabajos o síntomas</p>
+
+          <div style={S.field}>
+            <label style={S.label}>Síntomas (lo que cuenta el cliente)</label>
+            <textarea
+              style={{ ...S.textarea, minHeight: 72 }}
+              value={form.notas_ingreso}
+              onChange={(e) => setForm((f) => ({ ...f, notas_ingreso: e.target.value }))}
+              placeholder="Hace ruido adelante al frenar, pierde aceite..."
+            />
+            <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 6 }}>
+              Si todavía no se sabe qué trabajo es, alcanza con los síntomas: el trabajo se carga después desde la ficha.
+            </p>
+          </div>
 
           {trabajos.map((t, i) => (
             <div key={i} style={{ ...S.card, cursor: "default", padding: 14 }}>
@@ -308,7 +322,7 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
               </div>
 
               <div style={S.field}>
-                <label style={S.label}>Título{i === 0 ? " *" : ""}</label>
+                <label style={S.label}>Título</label>
                 <input
                   style={S.input}
                   value={t.titulo}
@@ -358,6 +372,7 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
             setForm={setForm}
             titulo="3 · Datos del auto"
             fotoObligatoria
+            sinNotas
             avisoPatente={
               <>
                 <SugerenciasPatente texto={form.patente} autos={autos} onElegir={(a) => usarAuto(a, true)} />

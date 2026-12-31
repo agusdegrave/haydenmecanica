@@ -18,7 +18,7 @@ const GastoModal = lazy(() => import("../components/GastoModal"));
 // Solo las columnas que usa la lista. El estado general del auto sale del
 // estado de cada OT; para la lista no hacen falta los eventos.
 const selectLista = (verPlata) =>
-  "id, patente, marca, modelo, anio, color, foto_url, cliente_nombre, fecha_ingreso, fecha_egreso, created_at, " +
+  "id, patente, marca, modelo, anio, color, foto_url, cliente_nombre, notas_ingreso, fecha_ingreso, fecha_egreso, created_at, " +
   // token_publico: para compartir el link del cliente desde la tarjeta.
   `ordenes_trabajo(id, titulo, estado, ${verPlata ? "mano_obra, " : ""}token_publico, created_at), ` +
   // Para la ganancia de los entregados (mano de obra − repuestos absorbidos).
@@ -118,6 +118,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
         a.cliente_nombre,
         [a.marca, a.modelo, a.anio].filter(Boolean).join(" "),
         a.color,
+        a.notas_ingreso,
         ...(a.ordenes_trabajo || []).map((o) => o.titulo)
       )
   );

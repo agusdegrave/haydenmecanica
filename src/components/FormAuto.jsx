@@ -112,7 +112,8 @@ function useSet(setForm) {
 // frente: es la de la card y también la foto "frente" del peritaje.
 // avisoPatente / avisoKm: renglones opcionales debajo de esos campos (los usa
 // "Ingresar auto" para los autos que vuelven).
-export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObligatoria = false, avisoPatente = null, avisoKm = null }) {
+// sinNotas: el ingreso pide los síntomas en su paso 2 (es el mismo campo).
+export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObligatoria = false, avisoPatente = null, avisoKm = null, sinNotas = false }) {
   const set = useSet(setForm);
 
   return (
@@ -171,10 +172,12 @@ export function FormVehiculo({ form, setForm, titulo = "Datos del auto", fotoObl
 
       <FotoAuto form={form} setForm={setForm} obligatoria={fotoObligatoria} />
 
-      <div style={S.field}>
-        <label style={S.label}>Notas de ingreso</label>
-        <textarea style={S.textarea} value={form.notas_ingreso} onChange={set("notas_ingreso")} placeholder="Viene con ruido en el tren delantero..." />
-      </div>
+      {!sinNotas && (
+        <div style={S.field}>
+          <label style={S.label}>Síntomas o notas de ingreso</label>
+          <textarea style={S.textarea} value={form.notas_ingreso} onChange={set("notas_ingreso")} placeholder="Viene con ruido en el tren delantero..." />
+        </div>
+      )}
     </>
   );
 }
