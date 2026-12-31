@@ -24,13 +24,14 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 - `src/lib/tiempo.js` — cálculo de tiempos a partir de eventos (`tiempoTrabajadoNeto`, `tiempoDesde`, `formatDuracion`). **Los tiempos nunca se guardan como contador**, siempre se recalculan de los timestamps de `ot_eventos` para que no se desincronicen.
 - `src/lib/useNow.js` — hook que fuerza re-render periódico para que los contadores en vivo avancen.
 - `src/lib/useBloquearScroll.js` — con un menú o modal abierto, el fondo no scrollea. `Modal` y `Lightbox` ya lo usan; **una capa nueva que no sea `Modal` tiene que llamar al hook y llevar `data-capa`**.
+- `src/lib/altoPantalla.js` — en el iPhone (app del inicio) evita que la barra de abajo quede levantada: la página mide siempre por lo menos la pantalla entera (`--alto-pantalla`) y, si el teclado dejó la vista achicada, la hace medir de nuevo. Cada pantalla arranca desde arriba (`App.jsx`).
 - `src/lib/estadoAuto.js` — estado general del auto a partir de sus OTs (`estadoAuto`), resumen de trabajos ("Enfriador de aceite + 4 más"), tiempo en el taller (`msEnTaller`), etiquetas de estado de cada OT (`ESTADO_OT`).
 - `src/lib/formAuto.js` — valores del formulario del auto y armado de la fila (`camposAuto`, `limpiarPatente`). `src/lib/fotoAuto.js` sube la foto principal al bucket `autos-fotos`.
 - `src/lib/cacheTaller.js` — última lista de autos (se borra al entregar o eliminar un auto).
 - Peritaje (ver sección propia más abajo): `src/lib/checklistPeritaje.js` (lista fija de ítems, puntaje, textos), `peritaje.js` (crear/traer, subir archivos, recomendaciones automáticas, PDF), `useAutoguardado.js`, `validarPeritaje.js`, `opcionesPeritaje.js`, `pdfPeritaje.js`, `compartirPeritaje.js`; componentes en `src/components/peritaje/`.
 - `src/components/` — piezas chicas reutilizables (`Header`, `AutoCard`, `FormAuto`, `OtFormModal`, ...).
 - `src/screens/` — una pantalla por archivo:
-  - `Taller` — lista de autos con pestañas **En el taller** / **Entregados** y un buscador (patente, auto, color, cliente o trabajo; con texto escrito no se muestra "Por ingresar") (card visual con foto, datos, titular, trabajos, estado general y tiempo en el taller).
+  - `Taller` — tres pestañas: **En taller** / **Por ingresar** (los turnos pendientes, `TurnoCard lista`, y "+ Turno") / **Entregados**, con un buscador (patente, auto, color, cliente o trabajo). Tarjetas (`AutoCard`) con el diseño de la lista de Peritajes Titus (estilos `cardLista`, `fotoLista`, `patenteChip`, `pildoraLista`...): sin borde y con sombra suave, foto de 88px, auto + patente en chip naranja, estado con puntito · cliente, trabajos, etiquetas (Peritaje, Visita, ganancia) · tiempo · color, y compartir con el cliente arriba a la derecha.
   - `FichaAuto` — ficha del auto: card con foto chica (72px, se amplía al tocarla; sin foto, ícono de cámara para agregarla) al lado de los datos, e íconos de editar y compartir arriba a la derecha; fechas, lista de sus OTs, resumen total de plata, recomendaciones, compartir, entregar y eliminar.
   - `DetalleOt` — una OT: cronómetro, rentabilidad, botonera, checkpoints, repuestos (gastos asignados al trabajo), editar/eliminar la OT.
   - `Calendario` (pestaña: mes con ocupación, día con turnos y trabajos hechos), `NuevoTurno` (+ Turno), `Ajustes` (horario del taller, desde el engranaje de En taller). Ver "Turnos (etapa 12)" y "Etapa 13".
@@ -49,7 +50,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
 
 ## Diseño
 
-- **Diseño claro** (desde dic 2026): fondo `#F4F4F2`, cards blancas `#FFFFFF` con borde `#E4E4E0`, texto `#1A1A1A`, acento naranja `#F97316`, tipografía Plus Jakarta Sans. Todos los colores salen de `COLORS` en `src/styles.js`: no escribir colores sueltos en los componentes. Lo único que sigue oscuro: la patente (estilo chapa) y el visor de fotos.
+- **Diseño claro** (desde dic 2026): fondo `#F4F4F2`, cards blancas `#FFFFFF` con borde `#E4E4E0`, texto `#1A1A1A`, acento naranja `#F97316`, tipografía Plus Jakarta Sans. Todos los colores salen de `COLORS` en `src/styles.js`: no escribir colores sueltos en los componentes. Lo único que sigue oscuro: la patente (estilo chapa; en las listas de En taller va en chip naranja claro) y el visor de fotos.
 - Mobile-first, botones grandes (manos sucias de taller).
 - **Regla dura: ningún renglón de lista se parte en dos líneas.** Usar `whiteSpace: nowrap` + `overflow: hidden` + `textOverflow: ellipsis` (ya está en `S.rowTitle`, `S.rowSub`, `S.rowMeta`, `S.badge`).
 
@@ -141,7 +142,7 @@ SQL: `supabase/etapa12.sql`. Lógica: `src/lib/capacidad.js`.
 5. Los **sobreturnos** no corren el cálculo de los demás: se muestran aparte (marcados en la agenda, sin ocupar la barra).
 - Un horario es "ocupado" si es antes de `finTrabajo`; ahí (o fuera del horario) el turno solo se guarda como sobreturno.
 - La ocupación de cada día de la agenda sale de los mismos bloques encadenados (`horasOcupadasDia`), sobre las horas del día.
-- Dónde se ve: arriba del Calendario (`ResumenCapacidad`) y "Por ingresar" en En taller, debajo de los autos (`TurnoCard` con Ingresar / WhatsApp / Cancelar).
+- Dónde se ve: arriba del Calendario (`ResumenCapacidad`) y la pestaña "Por ingresar" de En taller (`TurnoCard` con Ingresar / WhatsApp / Cancelar).
 
 ## Etapa 13 (cajas especiales, Caja, Calendario)
 

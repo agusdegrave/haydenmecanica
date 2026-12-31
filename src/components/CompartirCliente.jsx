@@ -4,7 +4,9 @@ import { S, COLORS } from "../styles";
 // Ícono chico "Compartir con el cliente" (arriba a la derecha de la card del
 // auto en la ficha): copia el link y abre WhatsApp con el mensaje.
 // ruta "c" = el estado de esta visita; "a" = el perfil del auto (historial).
-export default function CompartirCliente({ token, auto, ruta = "c", texto = "el estado de tu", titulo = "Compartir con el cliente" }) {
+// enLista: el ícono naranja chico de las tarjetas de En taller (como en
+// Peritajes Titus); el toque no abre la ficha.
+export default function CompartirCliente({ token, auto, ruta = "c", texto = "el estado de tu", titulo = "Compartir con el cliente", enLista = false }) {
   const [copiado, setCopiado] = useState(false);
 
   if (!token) return null;
@@ -13,7 +15,8 @@ export default function CompartirCliente({ token, auto, ruta = "c", texto = "el 
   const nombreAuto = [auto.marca, auto.modelo].filter(Boolean).join(" ") || "auto";
   const mensaje = `Hola! Te paso el link para ver ${texto} ${nombreAuto} (${auto.patente?.toUpperCase()}) en Hayden Mecánica: ${link}`;
 
-  async function compartir() {
+  async function compartir(e) {
+    if (enLista) e.stopPropagation();
     try {
       await navigator.clipboard.writeText(link);
       setCopiado(true);
@@ -27,13 +30,21 @@ export default function CompartirCliente({ token, auto, ruta = "c", texto = "el 
   return (
     <button
       type="button"
-      style={{ ...S.iconoBtn, color: copiado ? COLORS.green : COLORS.textDim }}
+      style={enLista ? { ...S.compartirLista, color: copiado ? COLORS.green : COLORS.accent } : { ...S.iconoBtn, color: copiado ? COLORS.green : COLORS.textDim }}
       onClick={compartir}
       aria-label={copiado ? "Link copiado" : titulo}
       title={copiado ? "Link copiado" : titulo}
     >
       {copiado ? (
         <span style={{ fontSize: 18, fontWeight: 800 }}>✓</span>
+      ) : enLista ? (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="18" cy="5" r="3" />
+          <circle cx="6" cy="12" r="3" />
+          <circle cx="18" cy="19" r="3" />
+          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+        </svg>
       ) : (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3v12" />

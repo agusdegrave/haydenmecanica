@@ -16,6 +16,8 @@ body {
 #root {
   width: 100%;
   min-height: 100svh;
+  /* En el iPhone (app del inicio) lo carga src/lib/altoPantalla.js */
+  min-height: max(100svh, var(--alto-pantalla, 0px));
   display: flex;
   flex-direction: column;
 }
