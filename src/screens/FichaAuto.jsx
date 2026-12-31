@@ -34,8 +34,8 @@ import { colorPuntaje } from "../lib/checklistPeritaje";
 // dentro de él. Desde acá se abre cada OT (cronómetro, checkpoints, repuestos).
 // verPlata: false (ayudante) = no se piden montos ni cobros.
 const selectFicha = (verPlata) =>
-  "*, origenes(nombre), " +
-  `ordenes_trabajo(id, titulo, estado, ${verPlata ? "mano_obra, " : ""}horas_estimadas, token_publico, created_at, ot_eventos(tipo, created_at)), ` +
+  "*, " +
+  `ordenes_trabajo(id, titulo, descripcion, estado, ${verPlata ? "mano_obra, " : ""}horas_estimadas, token_publico, created_at, ot_eventos(tipo, created_at)), ` +
   `gastos(${verPlata ? SELECT_GASTO : SELECT_GASTO_SIN_PLATA}), ` +
   "recomendaciones(*), " +
   (verPlata ? "cobros(id, fecha, caja_id, monto, nota, comprobante_url, created_at), " : "") +
@@ -237,7 +237,6 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                 <Dato label="Titular" valor={auto.cliente_nombre} />
                 <Dato label="Teléfono" valor={auto.cliente_telefono} />
                 <Dato label="Km de ingreso" valor={auto.km_ingreso != null ? auto.km_ingreso.toLocaleString("es-AR") : null} />
-                <Dato label="Origen" valor={auto.origenes?.nombre} />
                 <Dato label="Ingreso" valor={fmtFechaHora(auto.fecha_ingreso)} />
                 {entregado && <Dato label="Egreso" valor={fmtFechaHora(auto.fecha_egreso)} />}
                 {/* Estadía = de ingreso a egreso (o ahora); trabajo neto = cronómetro sin pausas. */}
@@ -247,7 +246,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                 />
               </div>
               {auto.notas_ingreso && (
-                <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 8 }}>Síntomas / notas: {auto.notas_ingreso}</p>
+                <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 8 }}>Notas: {auto.notas_ingreso}</p>
               )}
               {/* La patente es el auto; esta ficha es UNA de sus visitas. */}
               {onPerfil && patenteSirve(auto.patente) && (
@@ -310,9 +309,13 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                   >
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p style={S.rowTitle}>{ot.titulo}</p>
+                      {/* Síntomas del diagnóstico (o el detalle del trabajo) */}
+                      {ot.descripcion && <p style={S.rowSub}>{ot.descripcion}</p>}
                       {verPlata && (
                         <p style={S.rowSub}>
-                          MO {fmtMoney(ot.mano_obra)} + Rep. {fmtMoney(repuestosCobrados(gastosDeOt(gastos, ot.id)))} = {fmtMoney(totalOt(ot, gastosDeOt(gastos, ot.id)))}
+                          {ot.mano_obra == null && gastosDeOt(gastos, ot.id).length === 0
+                            ? "Sin precio todavía"
+                            : `MO ${fmtMoney(ot.mano_obra)} + Rep. ${fmtMoney(repuestosCobrados(gastosDeOt(gastos, ot.id)))} = ${fmtMoney(totalOt(ot, gastosDeOt(gastos, ot.id)))}`}
                         </p>
                       )}
                       <div style={{ ...S.lineaFlex, marginTop: 6 }}>

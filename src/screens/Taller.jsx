@@ -20,7 +20,7 @@ const GastoModal = lazy(() => import("../components/GastoModal"));
 const selectLista = (verPlata) =>
   "id, patente, marca, modelo, anio, color, foto_url, cliente_nombre, notas_ingreso, fecha_ingreso, fecha_egreso, created_at, " +
   // token_publico: para compartir el link del cliente desde la tarjeta.
-  `ordenes_trabajo(id, titulo, estado, ${verPlata ? "mano_obra, " : ""}token_publico, created_at), ` +
+  `ordenes_trabajo(id, titulo, descripcion, estado, ${verPlata ? "mano_obra, " : ""}token_publico, created_at), ` +
   // Para la ganancia de los entregados (mano de obra − repuestos absorbidos).
   (verPlata ? "gastos(tipo, total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo))), " : "") +
   "recomendaciones(urgencia, resuelta), " +
@@ -119,7 +119,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
         [a.marca, a.modelo, a.anio].filter(Boolean).join(" "),
         a.color,
         a.notas_ingreso,
-        ...(a.ordenes_trabajo || []).map((o) => o.titulo)
+        ...(a.ordenes_trabajo || []).flatMap((o) => [o.titulo, o.descripcion])
       )
   );
   // Pestaña "Por ingresar": los turnos pendientes, con el mismo buscador.

@@ -17,13 +17,17 @@ import { useDireccion } from "../lib/perfil";
 import { usePlata } from "../lib/plata";
 import { SugerenciasCliente, SugerenciasPatente } from "../components/SugerenciasIngreso";
 import { useClientesYAutos } from "../lib/useClientesYAutos";
+import { CampoSintomas, ElegirClaseTrabajo } from "../components/ClaseTrabajo";
+import { camposDiagnostico } from "../lib/diagnostico";
 
-const TRABAJO_VACIO = { titulo: "", tipo_trabajo_id: null, mano_obra: null, horas_estimadas: null };
+// diagnostico: en vez de un trabajo, solo los síntomas (sin precio ni horas).
+const TRABAJO_VACIO = { diagnostico: false, sintomas: "", titulo: "", tipo_trabajo_id: null, mano_obra: null, horas_estimadas: null };
 
 // (Fuera del componente: el lint no distingue que solo se usa al guardar.)
 const ahoraMs = () => Date.now();
 
 function trabajoVacio(t) {
+  if (t.diagnostico) return false;
   return !t.titulo.trim() && t.mano_obra == null && !t.tipo_trabajo_id && t.horas_estimadas == null;
 }
 
@@ -88,7 +92,6 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
             color: f.color || ultima.color || "",
             cliente_nombre: f.cliente_nombre || ultima.cliente_nombre || "",
             cliente_telefono: f.cliente_telefono || ultima.cliente_telefono || "",
-            origen_id: f.origen_id || ultima.origen_id || null,
           }));
         }
       } catch (err) {
@@ -120,7 +123,6 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
       modelo: u.modelo || "",
       anio: u.anio != null ? String(u.anio) : "",
       color: u.color || "",
-      origen_id: f.origen_id || u.origen_id || null,
       ...(conCliente
         ? {
             cliente_nombre: f.cliente_nombre || u.cliente_nombre || "",
@@ -154,26 +156,30 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
     }
     // Las filas que quedaron totalmente vacías se ignoran.
     const cargados = trabajos.filter((t) => !trabajoVacio(t));
-    const sinTitulo = trabajos.findIndex((t) => !trabajoVacio(t) && !t.titulo.trim());
+    const sinSintomas = trabajos.findIndex((t) => t.diagnostico && !t.sintomas.trim());
+    if (sinSintomas >= 0) {
+      setError(`Faltan los síntomas del diagnóstico (trabajo ${sinSintomas + 1}).`);
+      return;
+    }
+    const sinTitulo = trabajos.findIndex((t) => !t.diagnostico && !trabajoVacio(t) && !t.titulo.trim());
     if (sinTitulo >= 0) {
       setError(`Falta el título del trabajo ${sinTitulo + 1}.`);
       return;
     }
     // Modo prueba (solo administradores): tipo, horas y foto no son obligatorios.
     const prueba = modoPrueba();
-    const sinTipo = trabajos.findIndex((t) => !trabajoVacio(t) && !t.tipo_trabajo_id);
+    const sinTipo = trabajos.findIndex((t) => !t.diagnostico && !trabajoVacio(t) && !t.tipo_trabajo_id);
     if (sinTipo >= 0 && !prueba) {
       setError(`Falta el tipo del trabajo ${sinTipo + 1}.`);
       return;
     }
-    const sinHoras = trabajos.findIndex((t) => !trabajoVacio(t) && t.horas_estimadas == null);
+    const sinHoras = trabajos.findIndex((t) => !t.diagnostico && !trabajoVacio(t) && t.horas_estimadas == null);
     if (sinHoras >= 0 && !prueba) {
       setError(`Faltan las horas estimadas del trabajo ${sinHoras + 1}.`);
       return;
     }
-    // Alcanza con los síntomas: el trabajo se puede cargar después, desde la ficha.
-    if (cargados.length === 0 && !form.notas_ingreso.trim()) {
-      setError("Cargá al menos un trabajo o los síntomas del auto.");
+    if (cargados.length === 0) {
+      setError("Cargá al menos un trabajo o un diagnóstico.");
       return;
     }
     if (yaEnTaller) {
@@ -223,17 +229,23 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
     // cada uno para que la ficha los muestre en el orden en que se cargaron.
     const avisos = [];
     const t0 = ahoraMs();
+    // Los diagnósticos van con el tipo "Diagnóstico" (se busca una sola vez).
+    const diag = cargados.some((t) => t.diagnostico) ? await camposDiagnostico("") : null;
     let errOt;
     try {
       if (cargados.length > 0) ({ error: errOt } = await conLimite(
         supabase.from("ordenes_trabajo").insert(
           cargados.map((t, i) => ({
             auto_id: autoId,
-            titulo: t.titulo.trim(),
-            tipo_trabajo_id: t.tipo_trabajo_id,
-            descripcion: "",
-            mano_obra: t.mano_obra,
-            horas_estimadas: t.horas_estimadas,
+            ...(t.diagnostico
+              ? { ...diag, descripcion: t.sintomas.trim() }
+              : {
+                  titulo: t.titulo.trim(),
+                  tipo_trabajo_id: t.tipo_trabajo_id,
+                  descripcion: "",
+                  mano_obra: t.mano_obra,
+                  horas_estimadas: t.horas_estimadas,
+                }),
             estado: "en_espera",
             created_at: new Date(t0 + i).toISOString(),
           }))
@@ -295,20 +307,7 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
             }
           />
 
-          <p style={S.sectionTitle}>2 · Trabajos o síntomas</p>
-
-          <div style={S.field}>
-            <label style={S.label}>Síntomas (lo que cuenta el cliente)</label>
-            <textarea
-              style={{ ...S.textarea, minHeight: 72 }}
-              value={form.notas_ingreso}
-              onChange={(e) => setForm((f) => ({ ...f, notas_ingreso: e.target.value }))}
-              placeholder="Hace ruido adelante al frenar, pierde aceite..."
-            />
-            <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 6 }}>
-              Si todavía no se sabe qué trabajo es, alcanza con los síntomas: el trabajo se carga después desde la ficha.
-            </p>
-          </div>
+          <p style={S.sectionTitle}>2 · Trabajos o diagnóstico</p>
 
           {trabajos.map((t, i) => (
             <div key={i} style={{ ...S.card, cursor: "default", padding: 14 }}>
@@ -321,36 +320,44 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
                 )}
               </div>
 
-              <div style={S.field}>
-                <label style={S.label}>Título</label>
-                <input
-                  style={S.input}
-                  value={t.titulo}
-                  onChange={(e) => setTrabajo(i, "titulo", e.target.value)}
-                  placeholder={i === 0 ? "Cambio de enfriador de aceite" : "Service"}
-                />
-              </div>
+              <ElegirClaseTrabajo diagnostico={t.diagnostico} onChange={(d) => setTrabajo(i, "diagnostico", d)} />
 
-              <SelectorCatalogo
-                catalogo="tipos_trabajo"
-                label="Tipo de trabajo *"
-                value={t.tipo_trabajo_id}
-                onChange={(id) => setTrabajo(i, "tipo_trabajo_id", id)}
-                textoNuevo="+ Nuevo tipo"
-                placeholderNuevo="Ej: Caja automática"
-                vacioLabel="Elegir tipo..."
-              />
-
-              {verPlata && (
+              {t.diagnostico ? (
+                <CampoSintomas value={t.sintomas} onChange={(v) => setTrabajo(i, "sintomas", v)} />
+              ) : (
+                <>
                 <div style={S.field}>
-                  <label style={S.label}>Mano de obra</label>
-                  <MontoInput value={t.mano_obra} onChange={(n) => setTrabajo(i, "mano_obra", n)} placeholder="150.000" />
+                  <label style={S.label}>Título</label>
+                  <input
+                    style={S.input}
+                    value={t.titulo}
+                    onChange={(e) => setTrabajo(i, "titulo", e.target.value)}
+                    placeholder={i === 0 ? "Cambio de enfriador de aceite" : "Service"}
+                  />
                 </div>
-              )}
 
-              <div>
-                <HorasInput value={t.horas_estimadas} onChange={(h) => setTrabajo(i, "horas_estimadas", h)} obligatorio />
-              </div>
+                <SelectorCatalogo
+                  catalogo="tipos_trabajo"
+                  label="Tipo de trabajo *"
+                  value={t.tipo_trabajo_id}
+                  onChange={(id) => setTrabajo(i, "tipo_trabajo_id", id)}
+                  textoNuevo="+ Nuevo tipo"
+                  placeholderNuevo="Ej: Caja automática"
+                  vacioLabel="Elegir tipo..."
+                />
+
+                {verPlata && (
+                  <div style={S.field}>
+                    <label style={S.label}>Mano de obra</label>
+                    <MontoInput value={t.mano_obra} onChange={(n) => setTrabajo(i, "mano_obra", n)} placeholder="150.000" />
+                  </div>
+                )}
+
+                <div>
+                  <HorasInput value={t.horas_estimadas} onChange={(h) => setTrabajo(i, "horas_estimadas", h)} obligatorio />
+                </div>
+                </>
+              )}
             </div>
           ))}
 

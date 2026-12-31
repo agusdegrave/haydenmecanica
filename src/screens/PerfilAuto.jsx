@@ -120,7 +120,6 @@ export default function PerfilAuto({ patente, onBack, onAbrirVisita }) {
                 <Dato label="Titular" valor={ultimo.cliente_nombre} />
                 <Dato label="Teléfono" valor={ultimo.cliente_telefono} />
                 <Dato label="Km (último ingreso)" valor={kmUltimo != null ? kmUltimo.toLocaleString("es-AR") : null} />
-                <Dato label="Origen" valor={ultimo.origenes?.nombre} />
               </div>
             </div>
 

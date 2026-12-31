@@ -55,7 +55,10 @@ export function resumenTrabajos(auto) {
   const abiertas = todas.filter((o) => o.estado !== "terminada");
   const lista = abiertas.length > 0 ? abiertas : todas;
   const resto = lista.length - 1;
-  return resto > 0 ? `${lista[0].titulo} + ${resto} más` : lista[0].titulo;
+  // Un diagnóstico se muestra con sus síntomas ("Diagnóstico: no arranca").
+  const o = lista[0];
+  const nombre = o.titulo === "Diagnóstico" && o.descripcion ? `${o.titulo}: ${o.descripcion}` : o.titulo;
+  return resto > 0 ? `${nombre} + ${resto} más` : nombre;
 }
 
 // Desde que entró hasta ahora, o hasta que se entregó.
