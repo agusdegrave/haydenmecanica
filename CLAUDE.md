@@ -228,6 +228,14 @@ SQL: `supabase/etapa17.sql` (tabla `perfiles`: `user_id`, `nombre`, `rol`). Lóg
 
 - **Sugerencias al cargar** ("Ingresar auto" y "+ Turno"; `components/SugerenciasIngreso.jsx`, datos con `lib/useClientesYAutos.js`): al escribir la patente (desde 2 letras) aparecen los autos que ya vinieron; al escribir el nombre, los clientes que ya tenemos y, elegido uno, sus autos ("¿cuál trae?"). "Usar" completa los datos (se pueden corregir).
 
+## Datacar (etapa 21)
+
+SQL: `supabase/etapa21.sql` (tabla `consultas_datacar`). Función `api/datacar/[patente].js`, cliente `src/lib/datacar.js`, botón `components/BotonDatacar.jsx`.
+
+- Botón **"Buscar en Datacar"** debajo de la patente en "Ingresar auto" y "+ Turno": aparece con la patente completa y mientras falte la marca o el modelo; completa marca, modelo y año.
+- **Cada consulta nueva gasta un crédito** (el plan es compartido con la agencia): **nunca se busca solo**, siempre con el botón. La función controla la sesión del usuario antes de gastar, y lo ya consultado queda en `consultas_datacar` (la misma patente no se paga dos veces; escribe solo el servidor).
+- La clave va en Vercel como secreto `DATACAR_API_KEY`, **sin** el prefijo `VITE_` (igual que la service_role key). Nunca en el repo ni en un chat. Sin la clave, el botón avisa que falta configurarlo.
+
 ## Pestaña Clientes
 
 - Pantalla `src/screens/Clientes.jsx`, lógica en `src/lib/clientes.js`. Sin SQL: no hay tabla de clientes, se arma de `autos` (una consulta).
