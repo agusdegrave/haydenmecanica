@@ -16,6 +16,7 @@ import { cambiarEstadoTurno } from "../lib/capacidad";
 import { useDireccion } from "../lib/perfil";
 import { usePlata } from "../lib/plata";
 import { SugerenciasCliente, SugerenciasPatente } from "../components/SugerenciasIngreso";
+import { BotonDatacar } from "../components/BotonDatacar";
 import { useClientesYAutos } from "../lib/useClientesYAutos";
 import { CampoSintomas, ElegirClaseTrabajo } from "../components/ClaseTrabajo";
 import { camposDiagnostico } from "../lib/diagnostico";
@@ -383,6 +384,11 @@ export default function NuevoAuto({ onCancel, onCreado, onAbrirAuto, turno = nul
             avisoPatente={
               <>
                 <SugerenciasPatente texto={form.patente} autos={autos} onElegir={(a) => usarAuto(a, true)} />
+                <BotonDatacar
+                  patente={limpiarPatente(form.patente)}
+                  falta={!form.marca.trim() || !form.modelo.trim()}
+                  onDatos={(d) => setForm((f) => ({ ...f, marca: d.marca || f.marca, modelo: d.modelo || f.modelo, anio: d.anio ? String(d.anio) : f.anio }))}
+                />
                 {visitas?.length > 0 && <AvisoVisitas visitas={visitas} yaEnTaller={yaEnTaller} onAbrir={onAbrirAuto} />}
               </>
             }

@@ -9,6 +9,7 @@ import { visitasDePatente } from "../lib/visitas";
 import { useNow } from "../lib/useNow";
 import { usePlata } from "../lib/plata";
 import { SugerenciasCliente, SugerenciasPatente } from "../components/SugerenciasIngreso";
+import { BotonDatacar } from "../components/BotonDatacar";
 import { useClientesYAutos } from "../lib/useClientesYAutos";
 import {
   abrirWhatsappTurno,
@@ -232,6 +233,11 @@ export default function NuevoTurno({ onBack, fechaInicial = null }) {
                 <label style={S.label}>Patente</label>
                 <input style={S.input} value={form.patente} onChange={set("patente")} placeholder="AB123CD" autoCapitalize="characters" autoComplete="off" />
                 <SugerenciasPatente texto={form.patente} autos={autos} onElegir={(a) => usarAuto(a, true)} />
+                <BotonDatacar
+                  patente={patente}
+                  falta={!form.marca.trim() || !form.modelo.trim()}
+                  onDatos={(d) => setForm((f) => ({ ...f, marca: d.marca || f.marca, modelo: [d.modelo, d.anio].filter(Boolean).join(" ") || f.modelo }))}
+                />
                 {vino?.patente === patente && (
                   <p style={{ ...S.rowMeta, color: COLORS.amber, marginTop: 6 }}>
                     Ya vino al taller ({vino.cantidad} {vino.cantidad === 1 ? "visita" : "visitas"}): completamos los datos.
