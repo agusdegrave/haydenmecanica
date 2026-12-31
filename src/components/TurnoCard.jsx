@@ -23,7 +23,9 @@ const btnAccion = (color, lleno = false) => ({
 
 // Un turno pendiente: cuándo, patente y auto; debajo cliente, qué hay que hacerle y horas,
 // con "Ingresar", "WhatsApp" y "Cancelar" (con confirmación).
-export default function TurnoCard({ turno, onIngresar, onCambio, sinHora = false }) {
+// lista: en la pestaña "Por ingresar" de En taller va con el mismo diseño que
+// las tarjetas de los autos (sombra y patente en chip naranja).
+export default function TurnoCard({ turno, onIngresar, onCambio, sinHora = false, lista = false }) {
   const [confirmar, setConfirmar] = useState(false);
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState(null);
@@ -46,10 +48,10 @@ export default function TurnoCard({ turno, onIngresar, onCambio, sinHora = false
   }
 
   return (
-    <div style={{ ...S.card, cursor: "default", padding: 14 }}>
+    <div style={lista ? { ...S.cardLista, display: "block", cursor: "default", padding: 14 } : { ...S.card, cursor: "default", padding: 14 }}>
       <div style={{ ...S.lineaFlex }}>
         <span style={{ fontWeight: 800, color: COLORS.accent, fontSize: 14, flexShrink: 0 }}>{cuando}</span>
-        {turno.patente && <span style={{ ...S.patenteMini, flexShrink: 0 }}>{turno.patente}</span>}
+        {turno.patente && <span style={lista ? S.patenteChip : { ...S.patenteMini, flexShrink: 0 }}>{turno.patente}</span>}
         <span style={{ ...S.rowTitle, fontSize: 14 }}>{auto || (turno.patente ? "Auto sin datos" : "Sin auto")}</span>
         {turno.sobreturno && (
           <span style={{ ...S.badge(`${COLORS.amber}22`, COLORS.amber), marginTop: 0, flexShrink: 0 }}>Sobreturno</span>

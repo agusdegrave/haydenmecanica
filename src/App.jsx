@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import Taller from "./screens/Taller";
 import FichaAuto from "./screens/FichaAuto";
 import VistaCliente from "./screens/VistaCliente";
@@ -12,6 +12,7 @@ import { useSession } from "./lib/useSession";
 import { revisarAdmin, useModoPrueba } from "./lib/modoPrueba";
 import { useEsCompu } from "./lib/useEsCompu";
 import { useRol } from "./lib/perfil";
+import { corregirAlto } from "./lib/altoPantalla";
 import { supabase } from "./lib/supabaseClient";
 import { S } from "./styles";
 
@@ -148,6 +149,12 @@ function AppInterna() {
       window.removeEventListener("touchcancel", soltar);
     };
   }, []);
+
+  // Cada pantalla o pestaña arranca desde arriba de todo.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    corregirAlto();
+  }, [pantalla]);
 
   function navegarA(nuevaPantalla) {
     setAvisoFicha(null);

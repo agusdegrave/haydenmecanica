@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
-import { S } from "../styles";
+import { S, COLORS } from "../styles";
 import { useNow } from "../lib/useNow";
 import Header from "../components/Header";
 import AutoCard from "../components/AutoCard";
@@ -15,7 +15,8 @@ import { coincide, patenteSirve } from "../lib/clientes";
 // estado de cada OT; para la lista no hacen falta los eventos.
 const SELECT_LISTA =
   "id, patente, marca, modelo, anio, color, foto_url, cliente_nombre, fecha_ingreso, fecha_egreso, created_at, " +
-  "ordenes_trabajo(id, titulo, estado, mano_obra, created_at), " +
+  // token_publico: para compartir el link del cliente desde la tarjeta.
+  "ordenes_trabajo(id, titulo, estado, mano_obra, token_publico, created_at), " +
   // Para la ganancia de los entregados (mano de obra − repuestos absorbidos).
   "gastos(tipo, total, cobrar_al_cliente, gasto_pagos(monto, cajas(tipo))), " +
   "recomendaciones(urgencia, resuelta), " +
@@ -25,7 +26,8 @@ function traerAutos() {
   return supabase.from("autos").select(SELECT_LISTA).order("fecha_ingreso", { ascending: false });
 }
 
-// La pestaña elegida se recuerda al ir y volver de la ficha.
+// La pestaña elegida (taller | ingresar | entregados) se recuerda al ir y
+// volver de la ficha.
 let pestanaGuardada = "taller";
 
 // Lo que se estaba buscando también se recuerda al ir y volver de la ficha.
@@ -100,7 +102,7 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
 
   // Buscador: patente, marca, modelo, color, cliente o algún trabajo.
   const buscando = busqueda.trim().length > 0;
-  const lista = (pestana === "taller" ? enTaller : entregados).filter(
+  const lista = (pestana === "entregados" ? entregados : enTaller).filter(
     (a) =>
       !buscando ||
       coincide(
@@ -112,76 +114,120 @@ export default function Taller({ onSelectAuto, onNuevoAuto, onLogout, onPeritaje
         ...(a.ordenes_trabajo || []).map((o) => o.titulo)
       )
   );
+  // Pestaña "Por ingresar": los turnos pendientes, con el mismo buscador.
+  const turnosPendientes = datosCap?.turnos || [];
+  const turnos = turnosPendientes.filter(
+    (t) =>
+      !buscando ||
+      coincide(busqueda, t.patente, t.cliente_nombre, [t.marca, t.modelo].filter(Boolean).join(" "), t.descripcion)
+  );
+  // Tres pestañas en el ancho del celular: cada una ocupa lo que mide su texto.
+  const tab = (p) => ({
+    ...S.tab(pestana === p),
+    flex: "1 1 auto",
+    fontSize: 13,
+    padding: "10px 4px",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    minWidth: 0,
+  });
 
   return (
     <div style={S.app}>
       <Header title="Autos en el taller" subtitle="Hayden Mecánica" onLogout={onLogout} onAjustes={onAjustes} />
       <PullIndicador {...pull} />
       <div style={S.pageConTabs}>
-        <div style={S.tabs}>
-          <button style={S.tab(pestana === "taller")} onClick={() => elegirPestana("taller")}>
-            En el taller{autos ? ` (${enTaller.length})` : ""}
+        <div style={{ ...S.tabs, gap: 4 }}>
+          <button style={tab("taller")} onClick={() => elegirPestana("taller")}>
+            En taller{autos ? ` (${enTaller.length})` : ""}
           </button>
-          <button style={S.tab(pestana === "entregados")} onClick={() => elegirPestana("entregados")}>
+          <button style={tab("ingresar")} onClick={() => elegirPestana("ingresar")}>
+            Por ingresar{datosCap ? ` (${turnosPendientes.length})` : ""}
+          </button>
+          <button style={tab("entregados")} onClick={() => elegirPestana("entregados")}>
             Entregados{autos ? ` (${entregados.length})` : ""}
           </button>
         </div>
 
-        <input
-          style={{ ...S.input, marginBottom: 14 }}
-          type="search"
-          placeholder="Buscar patente, auto, cliente o trabajo"
-          value={busqueda}
-          onChange={(e) => {
-            busquedaGuardada = e.target.value;
-            setBusqueda(e.target.value);
-          }}
-          autoComplete="off"
-        />
-
-        {error && <p style={{ color: "#DC2626" }}>Error: {error}</p>}
-
-        {!error && autos === null && (
-          <div style={S.spinnerWrap}><p style={{ color: "#5F5F5F" }}>Cargando...</p></div>
-        )}
-
-        {autos && lista.length === 0 && (
-          <div style={S.emptyState}>
-            <p>
-              {buscando
-                ? `Ningún auto ${pestana === "taller" ? "en el taller" : "entregado"} coincide con la búsqueda.`
-                : pestana === "taller"
-                  ? "No hay autos en el taller."
-                  : "Todavía no se entregó ningún auto."}
-            </p>
-          </div>
-        )}
-
-        {lista.map((auto) => (
-          <AutoCard
-            key={auto.id}
-            auto={auto}
-            now={now}
-            onClick={() => onSelectAuto(auto.id)}
-            onPeritaje={() => onPeritaje(auto.id)}
-            visita={visitaDe.get(auto.id) || null}
-            verGanancia={verGanancia}
+        <div style={{ position: "relative", marginBottom: 12 }}>
+          <svg
+            width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={COLORS.textFaint} strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+            style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }}
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            style={S.buscadorLista}
+            type="search"
+            placeholder="Buscar patente, auto o cliente"
+            value={busqueda}
+            onChange={(e) => {
+              busquedaGuardada = e.target.value;
+              setBusqueda(e.target.value);
+            }}
+            autoComplete="off"
           />
-        ))}
+        </div>
 
-        {pestana === "taller" && datosCap && !buscando && (
+        {pestana !== "ingresar" && (
           <>
-            <div style={{ ...S.recoHead, margin: "20px 0 12px" }}>
-              <p style={{ ...S.sectionTitle, marginBottom: 0 }}>Por ingresar ({datosCap.turnos.length})</p>
-              <button type="button" style={S.linkBtn} onClick={onNuevoTurno}>+ Turno</button>
-            </div>
-            {datosCap.turnos.length === 0 && <p style={S.rowMeta}>No hay turnos pendientes.</p>}
-            {datosCap.turnos.slice(0, 10).map((t) => (
-              <TurnoCard key={t.id} turno={t} onIngresar={onIngresarTurno} onCambio={cargarCapacidad} />
+            {error && <p style={{ color: COLORS.danger }}>Error: {error}</p>}
+
+            {!error && autos === null && (
+              <div style={S.spinnerWrap}><p style={{ color: COLORS.textDim }}>Cargando...</p></div>
+            )}
+
+            {autos && lista.length === 0 && (
+              <div style={S.emptyState}>
+                <p>
+                  {buscando
+                    ? `Ningún auto ${pestana === "taller" ? "en el taller" : "entregado"} coincide con la búsqueda.`
+                    : pestana === "taller"
+                      ? "No hay autos en el taller."
+                      : "Todavía no se entregó ningún auto."}
+                </p>
+              </div>
+            )}
+
+            {lista.map((auto) => (
+              <AutoCard
+                key={auto.id}
+                auto={auto}
+                now={now}
+                onClick={() => onSelectAuto(auto.id)}
+                onPeritaje={() => onPeritaje(auto.id)}
+                visita={visitaDe.get(auto.id) || null}
+                verGanancia={verGanancia}
+              />
             ))}
-            {datosCap.turnos.length > 10 && (
+          </>
+        )}
+
+        {pestana === "ingresar" && (
+          <>
+            <div style={{ ...S.recoHead, margin: "2px 0 12px" }}>
+              <p style={{ ...S.rowMeta, margin: 0 }}>Turnos pendientes, por fecha</p>
+              <button type="button" style={{ ...S.linkBtn, fontSize: 14, flexShrink: 0 }} onClick={onNuevoTurno}>+ Turno</button>
+            </div>
+
+            {!datosCap && (
+              <div style={S.spinnerWrap}><p style={{ color: COLORS.textDim }}>Cargando...</p></div>
+            )}
+
+            {datosCap && turnos.length === 0 && (
+              <div style={S.emptyState}>
+                <p>{buscando ? "Ningún turno coincide con la búsqueda." : "No hay turnos pendientes."}</p>
+              </div>
+            )}
+
+            {turnos.slice(0, 30).map((t) => (
+              <TurnoCard key={t.id} turno={t} lista onIngresar={onIngresarTurno} onCambio={cargarCapacidad} />
+            ))}
+            {turnos.length > 30 && (
               <button type="button" style={{ ...S.btnSecondary, marginTop: 4 }} onClick={onVerCalendario}>
-                Ver los {datosCap.turnos.length} turnos en el calendario
+                Ver los {turnos.length} turnos en el calendario
               </button>
             )}
           </>
