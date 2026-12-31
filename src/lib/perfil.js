@@ -3,7 +3,7 @@ import { supabase } from "./supabaseClient";
 
 // Perfil del usuario (etapa 17, tabla `perfiles`): qué puede ver.
 //   "completo" = todo (también quien no tiene fila en la tabla).
-//   "limitado" = sin Caja ni Finanzas, y sin la ganancia en Entregados.
+//   "limitado" = ayudante: nada de plata en ninguna pantalla (ver lib/plata.js).
 // El último rol conocido se guarda en el celular para no esperar a la red
 // cada vez que se abre la app. Si no se puede consultar y no hay nada
 // guardado, se muestra lo mínimo (limitado).

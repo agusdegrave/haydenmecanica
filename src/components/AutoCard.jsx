@@ -4,6 +4,7 @@ import { estadoAuto, msEnTaller, otsOrdenadas, resumenTrabajos, tieneRecomendaci
 import { peritajePendiente } from "../lib/peritaje";
 import { fmtMoney, repuestosAbsorbidos } from "../lib/dinero";
 import CompartirCliente from "./CompartirCliente";
+import { usePlata } from "../lib/plata";
 
 // Card de un auto en la lista principal, con el diseño de la lista de
 // Peritajes Titus: foto a la izquierda, auto + patente en chip naranja,
@@ -11,15 +12,16 @@ import CompartirCliente from "./CompartirCliente";
 // Cada renglón es de UNA línea (nowrap + ellipsis), nunca se parte en dos.
 // Es un div (no un <button>) porque adentro van "Peritaje" y compartir, que
 // también se tocan.
-// verGanancia: false para el perfil limitado (no ve lo que se ganó).
+// La ganancia no la ve el ayudante (usePlata).
 // visita: { n, total } si el auto (la patente) vino más de una vez.
-export default function AutoCard({ auto, now, onClick, onPeritaje, verGanancia = true, visita = null }) {
+export default function AutoCard({ auto, now, onClick, onPeritaje, visita = null }) {
+  const verPlata = usePlata();
   const estado = estadoAuto(auto);
   const titulo = [auto.marca, auto.modelo, auto.anio].filter(Boolean).join(" ") || "Auto sin datos";
   const entregado = Boolean(auto.fecha_egreso);
   const conPeritajePendiente = !entregado && peritajePendiente(auto);
   // Entregados: cuánto se le ganó (mano de obra − repuestos que absorbió el taller).
-  const ganancia = entregado && verGanancia
+  const ganancia = entregado && verPlata
     ? (auto.ordenes_trabajo || []).reduce((acc, o) => acc + Number(o.mano_obra || 0), 0) -
       repuestosAbsorbidos((auto.gastos || []).filter((g) => g.tipo === "asignado"))
     : null;
@@ -66,7 +68,12 @@ export default function AutoCard({ auto, now, onClick, onPeritaje, verGanancia =
         </div>
 
         {/* Renglón 3: trabajos */}
-        <span style={{ ...S.textoLista, color: COLORS.text, fontWeight: 600 }}>{resumenTrabajos(auto)}</span>
+        <span style={{ ...S.textoLista, color: COLORS.text, fontWeight: 600 }}>
+          {/* Ingresó solo con síntomas (todavía sin trabajos): se muestran. */}
+          {(auto.ordenes_trabajo || []).length === 0 && auto.notas_ingreso
+            ? `Síntomas: ${auto.notas_ingreso}`
+            : resumenTrabajos(auto)}
+        </span>
 
         {/* Renglón 4: etiquetas + tiempo en el taller + color */}
         <div style={S.renglonLista}>

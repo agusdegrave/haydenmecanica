@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { S, COLORS } from "../styles";
 import { fmtMoney, montoDelTaller, pagadoPorCliente, repuestosAbsorbidos, repuestosCobrados } from "../lib/dinero";
 import { fmtFechaCorta } from "../lib/gastos";
+import { usePlata } from "../lib/plata";
 import Lightbox from "./Lightbox";
 
 // El formulario de gasto se baja recién al usarlo (la app abre más rápido).
@@ -12,10 +13,14 @@ const GastoModal = lazy(() => import("./GastoModal"));
 // Tocar uno lo abre para editar o eliminar. onCambio() = volver a cargar.
 // extras: la misma lista para los "Gastos extras" del auto (etapa 19): nafta,
 // lavado, pulido, trabajos de terceros... La plata se calcula igual.
+// El ayudante (sin plata) puede CARGAR repuestos y gastos extras, pero de los
+// ya cargados ve solo el nombre y la fecha (sin montos, proveedores, quién
+// paga ni comprobantes) y no los edita.
 export default function Repuestos({ gastos, preset, onCambio, soloLectura = false, extras = false }) {
   const txt = extras
     ? { titulo: "Gastos extras", vacio: "Sin gastos extras. Acá van nafta, lavado, pulido, trabajos que hace otro...", agregar: "+ Agregar gasto extra", nuevo: "Agregar gasto extra", editar: "Editar gasto extra" }
     : { titulo: "Repuestos", vacio: "Todavía no hay repuestos cargados.", agregar: "+ Agregar repuesto", nuevo: "Agregar repuesto", editar: "Editar repuesto" };
+  const verPlata = usePlata();
   const [modal, setModal] = useState(null); // null | "nuevo" | gasto
   const [comprobante, setComprobante] = useState(null);
 
@@ -25,6 +30,39 @@ export default function Repuestos({ gastos, preset, onCambio, soloLectura = fals
   function listo() {
     setModal(null);
     onCambio();
+  }
+
+  if (!verPlata) {
+    if (soloLectura && gastos.length === 0) return null;
+    return (
+      <div style={S.card}>
+        <p style={S.sectionTitle}>{txt.titulo}</p>
+        {gastos.length === 0 && <p style={{ ...S.rowMeta, whiteSpace: "normal" }}>{txt.vacio}</p>}
+        {gastos.map((g) => (
+          <div key={g.id} style={S.checkpointRow}>
+            <p style={{ ...S.rowTitle, margin: 0, flex: 1 }}>{g.concepto}</p>
+            <span style={{ ...S.rowMeta, margin: 0, flexShrink: 0 }}>{fmtFechaCorta(g.fecha)}</span>
+          </div>
+        ))}
+        {!soloLectura && (
+          <button style={{ ...S.btnSecondary, marginTop: 14 }} onClick={() => setModal("nuevo")}>
+            {txt.agregar}
+          </button>
+        )}
+        {modal === "nuevo" && (
+          <Suspense fallback={null}>
+            <GastoModal
+              titulo={txt.nuevo}
+              inicial={null}
+              preset={{ ...preset, es_extra: extras }}
+              onClose={() => setModal(null)}
+              onGuardado={listo}
+              onEliminado={listo}
+            />
+          </Suspense>
+        )}
+      </div>
+    );
   }
 
   return (

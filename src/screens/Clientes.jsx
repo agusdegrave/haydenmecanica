@@ -23,6 +23,7 @@ function textoVisitas(auto) {
 function FilaAuto({ auto, onAbrir, mostrarCliente = false }) {
   const u = auto.ultimo;
   const titulo = [u.marca, u.modelo, u.anio].filter(Boolean).join(" ") || "Auto sin datos";
+  const foto = u.foto_url || auto.foto_url;
   return (
     <button
       type="button"
@@ -42,18 +43,29 @@ function FilaAuto({ auto, onAbrir, mostrarCliente = false }) {
         minWidth: 0,
       }}
     >
-      <span style={S.patenteMini}>{auto.patente || "S/P"}</span>
+      {/* Foto del frente (la del ingreso más nuevo que tenga) y la patente al lado del auto. */}
+      <span style={{ ...S.fotoLista, width: 52, height: 52, borderRadius: 10 }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 17H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h2" />
+          <path d="M19 17h2a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" />
+          <rect x="5" y="5" width="14" height="12" rx="2" />
+          <circle cx="8.5" cy="13.5" r="1" />
+          <circle cx="15.5" cy="13.5" r="1" />
+        </svg>
+        {foto && <img src={foto} style={S.fotoListaImg} alt="" loading="lazy" decoding="async" />}
+      </span>
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ ...S.rowTitle, display: "block", fontSize: 14 }}>
-          {titulo}
-          {u.color ? <span style={{ fontWeight: 600, color: COLORS.textDim }}> · {u.color}</span> : null}
+        <span style={{ display: "flex", alignItems: "baseline", gap: 6, minWidth: 0 }}>
+          <span style={{ ...S.rowTitle, fontSize: 14 }}>{titulo}</span>
+          {auto.patente && <span style={S.patenteChip}>{auto.patente}</span>}
         </span>
         <span style={{ ...S.rowMeta, display: "block" }}>
           {mostrarCliente ? `${(u.cliente_nombre || "Sin nombre").trim()} · ` : ""}
           {textoVisitas(auto)}
+          {u.color ? ` · ${u.color}` : ""}
         </span>
       </span>
-      {auto.enTaller && <span style={S.badge(`${COLORS.accent}22`, COLORS.accent)}>En el taller</span>}
+      {auto.enTaller && <span style={S.pildoraLista(COLORS.accent)}>En el taller</span>}
       <span style={{ color: COLORS.textFaint, fontSize: 18, flexShrink: 0 }}>›</span>
     </button>
   );

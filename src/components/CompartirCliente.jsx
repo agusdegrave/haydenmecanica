@@ -1,12 +1,17 @@
 import { useState } from "react";
 import { S, COLORS } from "../styles";
+import { usePlata } from "../lib/plata";
 
 // Ícono chico "Compartir con el cliente" (arriba a la derecha de la card del
 // auto en la ficha): copia el link y abre WhatsApp con el mensaje.
 // ruta "c" = el estado de esta visita; "a" = el perfil del auto (historial).
 // enLista: el ícono naranja chico de las tarjetas de En taller (como en
 // Peritajes Titus); el toque no abre la ficha.
-export default function CompartirCliente({ token, auto, ruta = "c", texto = "el estado de tu", titulo = "Compartir con el cliente", enLista = false }) {
+// El link "c" muestra el total a cobrar: el ayudante (sin plata) comparte
+// siempre el "a", que tiene los trabajos y las fotos sin montos.
+export default function CompartirCliente({ token, auto, ruta: rutaPedida = "c", texto = "el estado de tu", titulo = "Compartir con el cliente", enLista = false }) {
+  const verPlata = usePlata();
+  const ruta = verPlata ? rutaPedida : "a";
   const [copiado, setCopiado] = useState(false);
 
   if (!token) return null;

@@ -3,7 +3,8 @@ import { supabase } from "../lib/supabaseClient";
 import { S, COLORS } from "../styles";
 import { useNow } from "../lib/useNow";
 import { fmtMoney, gastosDeOt, repuestosAbsorbidos, repuestosCobrados, totalAuto, totalOt } from "../lib/dinero";
-import { SELECT_GASTO } from "../lib/gastos";
+import { SELECT_GASTO, SELECT_GASTO_SIN_PLATA } from "../lib/gastos";
+import { usePlata } from "../lib/plata";
 import Repuestos from "../components/Repuestos";
 import VisitasAnteriores from "../components/VisitasAnteriores";
 import { formatDuracion, fmtEstadiaCorta, fmtFechaHora, tiempoTrabajadoNeto } from "../lib/tiempo";
@@ -31,16 +32,17 @@ import { colorPuntaje } from "../lib/checklistPeritaje";
 
 // Ficha del AUTO: el auto es el centro y cada orden de trabajo es un trabajo
 // dentro de él. Desde acá se abre cada OT (cronómetro, checkpoints, repuestos).
-const SELECT_FICHA =
+// verPlata: false (ayudante) = no se piden montos ni cobros.
+const selectFicha = (verPlata) =>
   "*, origenes(nombre), " +
-  "ordenes_trabajo(id, titulo, estado, mano_obra, horas_estimadas, token_publico, created_at, ot_eventos(tipo, created_at)), " +
-  `gastos(${SELECT_GASTO}), ` +
+  `ordenes_trabajo(id, titulo, estado, ${verPlata ? "mano_obra, " : ""}horas_estimadas, token_publico, created_at, ot_eventos(tipo, created_at)), ` +
+  `gastos(${verPlata ? SELECT_GASTO : SELECT_GASTO_SIN_PLATA}), ` +
   "recomendaciones(*), " +
-  "cobros(id, fecha, caja_id, monto, nota, comprobante_url, created_at), " +
+  (verPlata ? "cobros(id, fecha, caja_id, monto, nota, comprobante_url, created_at), " : "") +
   "peritajes(id, estado, puntaje, firmado_at)";
 
-function traerAuto(autoId) {
-  return supabase.from("autos").select(SELECT_FICHA).eq("id", autoId).single();
+function traerAuto(autoId, verPlata) {
+  return supabase.from("autos").select(selectFicha(verPlata)).eq("id", autoId).single();
 }
 
 // Última ficha vista: al volver de una OT se muestra al instante y se
@@ -59,6 +61,7 @@ function Dato({ label, valor }) {
 // soloLectura: se abrió desde "Visitas anteriores"; si ese ingreso ya se
 // entregó, la ficha solo se mira (no se edita nada).
 export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbrirOt, onEliminado, onEditar, onPeritaje, onAbrirVisita, onPerfil, soloLectura: desdeVisitas = false }) {
+  const verPlata = usePlata();
   const [auto, setAuto] = useState(() => cacheFichas.get(autoId) || null);
   const [error, setError] = useState(null);
   const [agregandoOt, setAgregandoOt] = useState(false);
@@ -84,14 +87,14 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
 
   useEffect(() => {
     let activo = true;
-    traerAuto(autoId).then((res) => { if (activo) aplicar(res); });
+    traerAuto(autoId, verPlata).then((res) => { if (activo) aplicar(res); });
     return () => { activo = false; };
     // aplicar solo usa setters y autoId
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoId]);
+  }, [autoId, verPlata]);
 
   async function cargar() {
-    aplicar(await traerAuto(autoId));
+    aplicar(await traerAuto(autoId, verPlata));
   }
 
   const pull = usePullToRefresh(cargar);
@@ -244,7 +247,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                 />
               </div>
               {auto.notas_ingreso && (
-                <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 8 }}>Notas: {auto.notas_ingreso}</p>
+                <p style={{ ...S.rowMeta, whiteSpace: "normal", marginTop: 8 }}>Síntomas / notas: {auto.notas_ingreso}</p>
               )}
               {/* La patente es el auto; esta ficha es UNA de sus visitas. */}
               {onPerfil && patenteSirve(auto.patente) && (
@@ -307,9 +310,11 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                   >
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p style={S.rowTitle}>{ot.titulo}</p>
-                      <p style={S.rowSub}>
-                        MO {fmtMoney(ot.mano_obra)} + Rep. {fmtMoney(repuestosCobrados(gastosDeOt(gastos, ot.id)))} = {fmtMoney(totalOt(ot, gastosDeOt(gastos, ot.id)))}
-                      </p>
+                      {verPlata && (
+                        <p style={S.rowSub}>
+                          MO {fmtMoney(ot.mano_obra)} + Rep. {fmtMoney(repuestosCobrados(gastosDeOt(gastos, ot.id)))} = {fmtMoney(totalOt(ot, gastosDeOt(gastos, ot.id)))}
+                        </p>
+                      )}
                       <div style={{ ...S.lineaFlex, marginTop: 6 }}>
                         <span style={{ ...S.badge(`${info.color}22`, info.color), marginTop: 0, flexShrink: 0 }}>
                           {info.label}
@@ -350,7 +355,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               soloLectura={soloLectura}
             />
 
-            <div style={S.card}>
+            {verPlata && <div style={S.card}>
               <p style={S.sectionTitle}>Resumen del auto</p>
               <div style={S.statGrid}>
                 <div style={S.statTile}>
@@ -426,7 +431,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
                   Registrar cobro
                 </button>
               )}
-            </div>
+            </div>}
 
             <Recomendaciones
               autoId={auto.id}
@@ -449,7 +454,8 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
               </button>
             )}
 
-            {!soloLectura && (
+            {/* El ayudante no elimina autos (se borrarían también sus cobros). */}
+            {!soloLectura && verPlata && (
               <button style={S.btnPeligro} onClick={() => setModal("eliminar")}>
                 Eliminar auto
               </button>
@@ -478,7 +484,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
         </Modal>
       )}
 
-      {modal === "entregar" && faltan.length === 0 && faltaCobrar > 0 && (
+      {modal === "entregar" && faltan.length === 0 && verPlata && faltaCobrar > 0 && (
         <Modal title={`Falta cobrar ${fmtMoney(faltaCobrar)}`} onClose={() => !procesando && setModal(null)}>
           <p style={{ ...S.rowSub, whiteSpace: "normal", marginBottom: 14 }}>
             Cobrado {fmtMoney(cobrado)} de {fmtMoney(totalCobrar)}.
@@ -499,7 +505,29 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
         </Modal>
       )}
 
-      {modal === "entregar" && faltan.length === 0 && faltaCobrar <= 0 && (
+      {/* Ayudante: no ve cuánto falta, pero carga lo que le pagaron al entregar. */}
+      {modal === "entregar" && faltan.length === 0 && !verPlata && (
+        <Modal title="¿Entregar el auto?" onClose={() => !procesando && setModal(null)}>
+          <p style={{ ...S.rowSub, whiteSpace: "normal", marginBottom: 14 }}>
+            Si el cliente te paga ahora, cargá el cobro. El auto pasa a la lista de Entregados.
+          </p>
+          <button
+            style={{ ...S.btnPrimary, background: COLORS.green, marginBottom: 10 }}
+            onClick={() => setModal("cobroEntrega")}
+            disabled={procesando}
+          >
+            Cargar cobro y entregar
+          </button>
+          <button style={{ ...S.btnSecondary, marginBottom: 10 }} onClick={() => entregar()} disabled={procesando}>
+            {procesando ? "Guardando..." : "Entregar sin cobrar ahora"}
+          </button>
+          <button style={{ ...S.linkBtn, width: "100%", padding: "10px 0" }} onClick={() => setModal(null)} disabled={procesando}>
+            Cancelar
+          </button>
+        </Modal>
+      )}
+
+      {modal === "entregar" && faltan.length === 0 && verPlata && faltaCobrar <= 0 && (
         <Modal title="¿Entregar el auto?" onClose={() => !procesando && setModal(null)}>
           <p style={{ ...S.rowSub, whiteSpace: "normal" }}>
             Se guarda la fecha y hora de egreso (ahora) y el auto pasa a la lista de Entregados.
@@ -537,7 +565,7 @@ export default function FichaAuto({ autoId, aviso, onCerrarAviso, onBack, onAbri
       {(modal === "cobro" || modal === "cobroEntrega") && (
         <CobroModal
           autoId={autoId}
-          falta={faltaCobrar}
+          falta={verPlata ? faltaCobrar : 0}
           textoGuardar={modal === "cobroEntrega" ? "Guardar y entregar" : undefined}
           textoCancelar={modal === "cobroEntrega" ? "Volver" : undefined}
           onClose={() => setModal(modal === "cobroEntrega" ? "entregar" : null)}

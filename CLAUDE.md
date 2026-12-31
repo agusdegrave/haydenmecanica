@@ -38,7 +38,7 @@ El dueño (Agustín) **no es programador**. Instrucciones en lenguaje natural, c
   - `Caja` (pestaña: cajas, Nos deben, Debemos, y también donde se cargan los gastos; piezas en `src/components/caja/`). Ya no hay pestaña Gastos.
   - `Clientes` (pestaña) — ver "Pestaña Clientes".
   - `Finanzas` — selector de mes y 4 secciones (Resumen, Trabajos, Gastos, Socios); piezas en `src/components/finanzas/`. Ver sección "Finanzas (etapa 11)".
-  - `NuevoAuto` (ingreso en este orden: 1) cliente, 2) trabajos con sus montos, 3) auto + **foto del frente obligatoria**; sin foto no deja guardar), `EditarAuto`, `VistaCliente`, `Login`.
+  - `NuevoAuto` (ingreso en este orden: 1) cliente, 2) **trabajos o síntomas** (alcanza con uno de los dos; los síntomas van en `autos.notas_ingreso` y, sin trabajos, la tarjeta de En taller muestra "Síntomas: ..."), 3) auto + **foto del frente obligatoria**; sin foto no deja guardar), `EditarAuto`, `VistaCliente`, `Login`.
   - `Peritaje` — peritaje de entrada en 3 pantallas (se carga aparte, con `lazy`, porque trae el generador de PDF).
 - `src/App.jsx` — navegación por estado (`useState`), sin react-router: Taller → FichaAuto → DetalleOt (y EditarAuto desde la ficha). Peritaje se abre desde la card o la ficha; cada pantalla del peritaje (`paso` 1, 2, 3) va al historial.
 
@@ -203,11 +203,13 @@ SQL: `supabase/etapa15.sql` (`cobros.comprobante_url`, bucket `comprobantes`, ca
 
 SQL: `supabase/etapa17.sql` (tabla `perfiles`: `user_id`, `nombre`, `rol`). Lógica: `src/lib/perfil.js` (`useRol`).
 
-- `completo` (o sin fila en la tabla) = ve todo. `limitado` = no ve las pestañas Caja ni Finanzas, ni la ganancia en verde de Entregados (`AutoCard verGanancia`). Lo demás, igual.
+- `completo` (o sin fila en la tabla) = ve todo.
+- `limitado` = **ayudante: no ve NADA de plata, pero la puede cargar**. Sin pestañas Caja ni Finanzas, y sin montos en ninguna pantalla: ni ganancia, ni mano de obra, ni resumen y cobros de la ficha, ni rentabilidad del trabajo, ni totales de las visitas. Lo que SÍ hace: **cargar el cobro al entregar** ("Cargar cobro y entregar"; no ve cuánto falta, escribe lo que le pagaron), **cargar repuestos y gastos extras** de un auto y **gastos generales** (botón "+ Gasto" al lado de "+ Ingresar auto"); de los ya cargados ve solo el nombre y la fecha y no los edita. Ingresa autos y carga trabajos y turnos sin precio (lo carga dirección). Comparte el link `/a/` (sin plata) en vez de `/c/`. **No elimina autos.**
+- **Toda pantalla o componente nuevo que muestre, pida o consulte plata tiene que usar `usePlata()`** (`src/lib/plata.js`; el valor lo pone `App.jsx`): no mostrar el monto y tampoco pedirlo en la consulta. Al guardar sin plata, no mandar `mano_obra` (pisaría el monto cargado).
 - Cada usuario solo lee su fila; los perfiles se cargan por SQL (el alta no va en el repo porque lleva el mail).
 - Es una restricción de pantallas, no de la base: las políticas RLS siguen dejando leer todo a cualquier usuario con sesión.
 
-## Dirección (Matías y Agustín)
+## Dirección (Matías, Agustín y Hayden)
 
 - Es la marca `perfiles.aprueba_arqueos` (etapa 20; no hay otra columna). `src/lib/perfil.js`: `esDireccion()` / `useDireccion()`.
 - Qué puede hacer de más: aprobar o rechazar arqueos; **editar o borrar un cobro desde la ficha** ("Editar" en cada cobro; `components/EditarCobroModal.jsx`, el mismo de Caja); en "Ingresar auto", **guardar sin la foto del frente** y **con menos km que la visita anterior** (tildando "Los km de antes estaban mal").
@@ -229,7 +231,7 @@ SQL: `supabase/etapa17.sql` (tabla `perfiles`: `user_id`, `nombre`, `rol`). Lóg
 
 - Pantalla `src/screens/Clientes.jsx`, lógica en `src/lib/clientes.js`. Sin SQL: no hay tabla de clientes, se arma de `autos` (una consulta).
 - Pestañas Clientes / Autos + buscador (nombre, teléfono, patente, marca, modelo).
-- **Autos**: una entrada por patente (todas sus visitas juntas; datos del ingreso más nuevo).
+- **Autos**: una entrada por patente (todas sus visitas juntas; datos del ingreso más nuevo). Cada renglón (`FilaAuto`, también dentro de la tarjeta del cliente): foto del frente a la izquierda, y la patente en chip naranja al lado del auto.
 - **Clientes**: los ingresos con el mismo nombre (sin mayúsculas, tildes ni espacios de más) o el mismo teléfono real (8 dígitos o más y no de relleno como 0000000) son la misma persona; sus autos van juntos en una tarjeta (borde naranja y "N autos" si tiene más de uno). Orden alfabético.
 - Tocar un auto abre su **perfil** (`src/screens/PerfilAuto.jsx`, `lib/perfilAuto.js`): datos del auto (km del último ingreso, origen) y cada visita con ingreso, egreso, tiempo, km, trabajos y total; tocar una visita abre su ficha. Sin patente (o patente de relleno como 000000) abre la ficha.
 - **Perfil para el cliente** (`/a/:token`, `api/a/[token].js`, `screens/PerfilAutoCliente.jsx`): el token es el de cualquier trabajo del auto. Muestra el auto y todas sus visitas (fechas, km, trabajos, checkpoints y fotos). Lista blanca: **nunca plata, origen, datos del cliente ni tiempos** (el auto pudo ser de otro dueño). Se comparte con el ícono del perfil y hay un link desde `/c/:token`.

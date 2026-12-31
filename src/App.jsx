@@ -12,6 +12,7 @@ import { useSession } from "./lib/useSession";
 import { revisarAdmin, useModoPrueba } from "./lib/modoPrueba";
 import { useEsCompu } from "./lib/useEsCompu";
 import { useRol } from "./lib/perfil";
+import { PlataContext } from "./lib/plata";
 import { corregirAlto } from "./lib/altoPantalla";
 import { supabase } from "./lib/supabaseClient";
 import { S } from "./styles";
@@ -56,7 +57,8 @@ function AppInterna() {
     revisarAdmin(emailSesion);
   }, [emailSesion]);
   const esCompu = useEsCompu();
-  // Perfil limitado (etapa 17): sin Caja ni Finanzas, sin ganancia en Entregados.
+  // Perfil limitado (ayudante): sin Caja ni Finanzas y sin ningún monto en
+  // las demás pantallas (PlataContext).
   const rol = useRol(session);
   const limitado = rol === "limitado";
   const [pantalla, setPantalla] = useState(HOME);
@@ -75,10 +77,12 @@ function AppInterna() {
       ? { actualizar: recargarConVersionNueva, cerrar: () => setAvisoCerrado(true) }
       : null;
   const conAviso = (el) => (
-    <AvisoVersionContext.Provider value={avisoVersion}>
-      {modoPruebaActivo && <FranjaModoPrueba />}
-      {el}
-    </AvisoVersionContext.Provider>
+    <PlataContext.Provider value={!limitado}>
+      <AvisoVersionContext.Provider value={avisoVersion}>
+        {modoPruebaActivo && <FranjaModoPrueba />}
+        {el}
+      </AvisoVersionContext.Provider>
+    </PlataContext.Provider>
   );
 
   useEffect(() => {
@@ -337,7 +341,6 @@ function AppInterna() {
           onVerCalendario={() => cambiarPestana("calendario")}
           onNuevoTurno={() => navegarA({ nombre: "nuevoTurno" })}
           onIngresarTurno={(turno) => navegarA({ nombre: "nuevoAuto", turno })}
-          verGanancia={!limitado}
         />
       )}
       {!esCompu && <TabBar actual={pestana} onCambiar={cambiarPestana} ocultas={PESTANAS_OCULTAS} />}
